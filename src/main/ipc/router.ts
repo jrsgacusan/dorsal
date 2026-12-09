@@ -1,7 +1,9 @@
 import { on } from "node:events";
 import { initTRPC } from "@trpc/server";
 import { z } from "zod";
+import type { EventEmitter } from "node:events";
 import type { AgentsView } from "../../shared/agents";
+import type { DisplayOption, Layout, Placement } from "../../shared/layout";
 import type { Poller } from "../agents/poller";
 
 export type RouterDeps = {
@@ -9,7 +11,12 @@ export type RouterDeps = {
   overlay: {
     setSize(size: { width: number; height: number }): void;
     setExpanded(expanded: boolean): void;
+    layout(): Layout;
+    events: EventEmitter;
   };
+  commands: EventEmitter;
+  displays(): DisplayOption[];
+  settings: { get(): Placement; set(next: Placement): void };
 };
 
 const t = initTRPC.create();
@@ -33,6 +40,19 @@ const sizeInput = z.object({
 
 const expandedInput = z.object({ expanded: z.boolean() });
 
+const placementInput = z.object({
+  anchor: z.enum(["menu-bar", "corner"]),
+  displayId: z.number().int().nullable(),
+});
+
+function isLayout(value: unknown): value is Layout {
+  return typeof value === "object" && value !== null && "shape" in value && "anchor" in value;
+}
+
+function isCommand(value: unknown): value is "open-settings" {
+  return value === "open-settings";
+}
+
 export function createAppRouter(deps: RouterDeps) {
   return t.router({
     agents: t.router({
@@ -55,6 +75,43 @@ export function createAppRouter(deps: RouterDeps) {
       }),
       setExpanded: t.procedure.input(expandedInput).mutation(({ input }) => {
         deps.overlay.setExpanded(input.expanded);
+      }),
+      layout: t.procedure.subscription(async function* ({ signal }) {
+        const changes = on(deps.overlay.events, "layout", { signal });
+        try {
+          yield deps.overlay.layout();
+          for await (const [layout] of changes) {
+            if (isLayout(layout)) yield layout;
+          }
+        } catch (error) {
+          if (!signal?.aborted) throw error;
+        }
+      }),
+      commands: t.procedure.subscription(async function* ({ signal }) {
+        const commands = on(deps.commands, "command", { signal });
+        try {
+          for await (const [command] of commands) {
+            if (isCommand(command)) yield command;
+          }
+        } catch (error) {
+          if (!signal?.aborted) throw error;
+        }
+      }),
+    }),
+    displays: t.router({
+      list: t.procedure.query((): DisplayOption[] => deps.displays()),
+    }),
+    settings: t.router({
+      placement: t.procedure.query((): Placement => deps.settings.get()),
+      setPlacement: t.procedure.input(placementInput).mutation(({ input }) => {
+        const saved = deps.settings.get();
+        const match = deps.displays().find((display) => display.id === input.displayId);
+        const keptLabel = saved.displayId === input.displayId ? saved.displayLabel : null;
+        deps.settings.set({
+          anchor: input.anchor,
+          displayId: input.displayId,
+          displayLabel: input.displayId === null ? null : (match?.label ?? keptLabel),
+        });
       }),
     }),
   });
