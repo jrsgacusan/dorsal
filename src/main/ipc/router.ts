@@ -14,6 +14,18 @@ export type RouterDeps = {
 
 const t = initTRPC.create();
 
+const VIEW_STATUSES: readonly string[] = ["loading", "ready", "orca-not-running", "error"];
+
+function isAgentsView(value: unknown): value is AgentsView {
+  return (
+    typeof value === "object" &&
+    value !== null &&
+    "status" in value &&
+    typeof value.status === "string" &&
+    VIEW_STATUSES.includes(value.status)
+  );
+}
+
 const sizeInput = z.object({
   width: z.number().int().positive(),
   height: z.number().int().positive(),
@@ -26,9 +38,11 @@ export function createAppRouter(deps: RouterDeps) {
     agents: t.router({
       snapshot: t.procedure.query((): AgentsView => deps.poller.current()),
       onChange: t.procedure.subscription(async function* ({ signal }) {
+        const changes = on(deps.poller.events, "change", { signal });
         try {
-          for await (const [view] of on(deps.poller.events, "change", { signal })) {
-            yield view as AgentsView;
+          yield deps.poller.current();
+          for await (const [view] of changes) {
+            if (isAgentsView(view)) yield view;
           }
         } catch (error) {
           if (!signal?.aborted) throw error;

@@ -25,6 +25,7 @@ describe("app router", () => {
     const controller = new AbortController();
     const stream = await createCaller({}, { signal: controller.signal }).agents.onChange();
     const iterator = stream[Symbol.asyncIterator]();
+    expect(await iterator.next()).toEqual({ done: false, value: ready });
     const first = iterator.next();
     const second: AgentsView = { status: "loading" };
     events.emit("change", ready);
@@ -36,6 +37,16 @@ describe("app router", () => {
     controller.abort();
     expect((await last).done).toBe(true);
     expect(events.listenerCount("change")).toBe(0);
+  });
+
+  it("onChange yields the current view first", async () => {
+    const current: AgentsView = { status: "error", message: "now" };
+    const { createCaller } = setup(current);
+    const controller = new AbortController();
+    const stream = await createCaller({}, { signal: controller.signal }).agents.onChange();
+    const iterator = stream[Symbol.asyncIterator]();
+    expect(await iterator.next()).toEqual({ done: false, value: current });
+    controller.abort();
   });
 
   it("setSize forwards the size", async () => {

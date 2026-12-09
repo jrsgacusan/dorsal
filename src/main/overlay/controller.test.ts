@@ -52,6 +52,14 @@ describe("createOverlayController", () => {
     error.mockRestore();
   });
 
+  it("a failed makeKey makes the window non-focusable again", () => {
+    const error = vi.spyOn(console, "error").mockImplementation(() => undefined);
+    const { controller, calls } = setup({ key: { ok: false, reason: "no window" } });
+    controller.setExpanded(true);
+    expect(calls).toEqual(["setFocusable:true", "makeKey", "setFocusable:false"]);
+    error.mockRestore();
+  });
+
   it("does nothing after the window is destroyed", () => {
     const { controller, win, makeKey } = setup({ destroyed: true });
     controller.setSize({ width: 300, height: 100 });
