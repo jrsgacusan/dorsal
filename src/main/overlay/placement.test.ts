@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { PILL_WINDOW, pillBounds } from "./placement";
+import { PILL_WINDOW, pillBounds, topCentreBounds } from "./placement";
 
 describe("pillBounds", () => {
   it("centers the pill on a wide display at the origin", () => {
@@ -26,5 +26,16 @@ describe("pillBounds", () => {
 
   it("exports the window size", () => {
     expect(PILL_WINDOW).toEqual({ width: 196, height: 34 });
+  });
+});
+
+describe("topCentreBounds", () => {
+  it("centres any size at the top of the display", () => {
+    expect(
+      topCentreBounds(
+        { bounds: { x: 0, y: 0, width: 5120, height: 1440 } },
+        { width: 420, height: 300 },
+      ),
+    ).toEqual({ x: 2350, y: 0, width: 420, height: 300 });
   });
 });

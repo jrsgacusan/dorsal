@@ -1,0 +1,155 @@
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
+import { describe, expect, it } from "vitest";
+import { PsResultSchema } from "./schema";
+import { toAgentRows } from "./snapshot";
+
+function loadPs(name: string) {
+  const raw: unknown = JSON.parse(
+    readFileSync(join(import.meta.dirname, "fixtures", name), "utf8"),
+  );
+  const envelope = raw as { result: unknown };
+  return PsResultSchema.parse(envelope.result);
+}
+
+describe("toAgentRows", () => {
+  it("maps ps-ready to rows", () => {
+    const rows = toAgentRows(loadPs("ps-ready.json"));
+    expect(rows.map((row) => [row.key, row.state, row.failed])).toEqual([
+      ["term_a1", "working", false],
+      ["term_a2", "needs-you", false],
+      ["term_b1", "needs-you", false],
+      ["term_b2", "done", false],
+      ["term_b3", "done", true],
+    ]);
+    expect(rows[0]).toEqual({
+      key: "term_a1",
+      state: "working",
+      failed: false,
+      title: "checkout fix",
+      repo: "api",
+      worktree: "checkout-fix",
+      lastMessage: "Running the checkout tests.",
+      updatedAt: 1796823000000,
+    });
+  });
+
+  it("parses extra unknown fields and maps an unknown state to working", () => {
+    const rows = toAgentRows(loadPs("ps-extra-fields.json"));
+    expect(rows).toHaveLength(5);
+    expect(rows[0]?.state).toBe("working");
+  });
+
+  it("parses missing optional fields", () => {
+    const rows = toAgentRows(loadPs("ps-missing-optional.json"));
+    expect(rows).toHaveLength(3);
+    expect(rows[0]).toEqual({
+      key: "term_a1",
+      state: "working",
+      failed: false,
+      title: "Agent",
+      repo: "api",
+      worktree: "checkout-fix",
+      lastMessage: "",
+      updatedAt: null,
+    });
+    expect(rows[2]).toMatchObject({ repo: "", worktree: "" });
+  });
+
+  it("falls back to agentType for the title and to the branch for the worktree", () => {
+    const rows = toAgentRows(
+      PsResultSchema.parse({
+        worktrees: [
+          {
+            branch: "refs/heads/feature-x",
+            agents: [{ address: "t1", state: "done", agentType: "codex", stateStartedAt: 42 }],
+          },
+        ],
+      }),
+    );
+    expect(rows).toEqual([
+      {
+        key: "t1",
+        state: "done",
+        failed: false,
+        title: "codex",
+        repo: "",
+        worktree: "feature-x",
+        lastMessage: "",
+        updatedAt: 42,
+      },
+    ]);
+  });
+
+  it("orders the title sources and skips blank ones", () => {
+    const rows = toAgentRows(
+      PsResultSchema.parse({
+        worktrees: [
+          {
+            agents: [
+              {
+                address: "t1",
+                state: "working",
+                taskTitle: "  ",
+                displayName: " Named ",
+                prompt: "p",
+              },
+              { address: "t2", state: "working", conversationName: "Chat", prompt: "p" },
+              { address: "t3", state: "working", activity: { title: "Act" }, prompt: "p" },
+              { address: "t4", state: "working", prompt: " do it " },
+            ],
+          },
+        ],
+      }),
+    );
+    expect(rows.map((row) => row.title)).toEqual(["Named", "Chat", "Act", "do it"]);
+  });
+
+  it("keys chat agents by orcaSessionId", () => {
+    const rows = toAgentRows(
+      PsResultSchema.parse({
+        worktrees: [
+          {
+            agents: [
+              { orcaSessionId: "sess-1", paneKey: "pane-1", state: "working" },
+              { paneKey: "pane-2", state: "working" },
+            ],
+          },
+        ],
+      }),
+    );
+    expect(rows.map((row) => row.key)).toEqual(["sess-1", "pane-2"]);
+  });
+
+  it("drops agents with no key and collapses duplicate keys", () => {
+    const rows = toAgentRows(
+      PsResultSchema.parse({
+        worktrees: [
+          {
+            agents: [
+              { state: "working", taskTitle: "no key" },
+              { address: "dup", state: "working", taskTitle: "first" },
+              { address: "dup", state: "done", taskTitle: "last" },
+              { address: "solo", state: "working" },
+            ],
+          },
+        ],
+      }),
+    );
+    expect(rows.map((row) => [row.key, row.title, row.state])).toEqual([
+      ["dup", "last", "done"],
+      ["solo", "Agent", "working"],
+    ]);
+  });
+
+  it("returns no rows for ps-empty", () => {
+    expect(toAgentRows(loadPs("ps-empty.json"))).toEqual([]);
+  });
+
+  it("an agent with state null maps to working and does not fail the reply", () => {
+    const ps = PsResultSchema.parse({
+      worktrees: [{ agents: [{ address: "t1", state: null }] }],
+    });
+    expect(toAgentRows(ps).map((row) => row.state)).toEqual(["working"]);
+  });
+});

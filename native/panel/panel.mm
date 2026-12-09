@@ -46,6 +46,13 @@ static Napi::Value MakeNonActivating(const Napi::CallbackInfo &info) {
   return Napi::Boolean::New(info.Env(), true);
 }
 
+static Napi::Value MakeKey(const Napi::CallbackInfo &info) {
+  NSWindow *window = WindowFrom(info);
+  if (!window) return Napi::Boolean::New(info.Env(), false);
+  [window makeKeyWindow];
+  return Napi::Boolean::New(info.Env(), window.isKeyWindow);
+}
+
 static Napi::Value Info(const Napi::CallbackInfo &info) {
   Napi::Env env = info.Env();
   NSWindow *window = WindowFrom(info);
@@ -68,6 +75,7 @@ static Napi::Value Info(const Napi::CallbackInfo &info) {
 
 static Napi::Object Init(Napi::Env env, Napi::Object exports) {
   exports.Set("makeNonActivating", Napi::Function::New(env, MakeNonActivating));
+  exports.Set("makeKey", Napi::Function::New(env, MakeKey));
   exports.Set("info", Napi::Function::New(env, Info));
   return exports;
 }

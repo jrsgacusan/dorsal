@@ -1,21 +1,36 @@
 import { createRequire } from "node:module";
 
-type PanelAddon = Pick<typeof import("@dorsal/panel"), "makeNonActivating">;
+type Addon = typeof import("@dorsal/panel");
+type NonActivatingAddon = Pick<Addon, "makeNonActivating">;
+type KeyAddon = Pick<Addon, "makeKey">;
 
 export type PanelResult = { ok: true } | { ok: false; reason: string };
 
-function loadAddon(): PanelAddon {
-  return createRequire(import.meta.url)("@dorsal/panel") as PanelAddon;
+function loadAddon(): Addon {
+  return createRequire(import.meta.url)("@dorsal/panel") as Addon;
+}
+
+function reasonOf(error: unknown): string {
+  return error instanceof Error ? error.message : String(error);
 }
 
 export function applyNonActivating(
   handle: Buffer,
-  load: () => PanelAddon = loadAddon,
+  load: () => NonActivatingAddon = loadAddon,
 ): PanelResult {
   try {
     if (load().makeNonActivating(handle)) return { ok: true };
     return { ok: false, reason: "makeNonActivating returned false" };
   } catch (error) {
-    return { ok: false, reason: error instanceof Error ? error.message : String(error) };
+    return { ok: false, reason: reasonOf(error) };
+  }
+}
+
+export function makeKeyWindow(handle: Buffer, load: () => KeyAddon = loadAddon): PanelResult {
+  try {
+    if (load().makeKey(handle)) return { ok: true };
+    return { ok: false, reason: "makeKey returned false" };
+  } catch (error) {
+    return { ok: false, reason: reasonOf(error) };
   }
 }

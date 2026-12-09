@@ -1,0 +1,20 @@
+{
+  "id": "status-2",
+  "ok": true,
+  "result": {
+    "target": {
+      "kind": "local"
+    },
+    "app": {
+      "running": false,
+      "pid": null,
+      "desktopWindowStatus": "unavailable"
+    },
+    "runtime": {
+      "state": "not_running",
+      "reachable": false,
+      "connectionState": "disconnected",
+      "appVersion": null
+    }
+  }
+}

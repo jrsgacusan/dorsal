@@ -31,6 +31,7 @@ function makeDeps(lock: boolean) {
     }),
     createPill: vi.fn(() => pill),
     createTray: vi.fn((): { id: string } => tray),
+    onReady: vi.fn((): void => undefined),
   };
   return { deps, calls, pill, tray, fireSecondInstance: () => secondInstance() };
 }
@@ -54,6 +55,17 @@ describe("start", () => {
     expect(deps.quit).not.toHaveBeenCalled();
     expect(deps.createPill).toHaveBeenCalledTimes(1);
     expect(deps.createTray).toHaveBeenCalledTimes(1);
+  });
+
+  it("calls onReady with the pill after the tray is created", async () => {
+    const { deps, pill } = makeDeps(true);
+    await start(deps);
+    expect(deps.onReady).toHaveBeenCalledTimes(1);
+    expect(deps.onReady).toHaveBeenCalledWith(pill);
+    const trayOrder = deps.createTray.mock.invocationCallOrder[0] ?? 0;
+    const readyOrder = deps.onReady.mock.invocationCallOrder[0] ?? 0;
+    expect(trayOrder).toBeGreaterThan(0);
+    expect(readyOrder).toBeGreaterThan(trayOrder);
   });
 
   it("shows the existing pill on a second launch without creating another", async () => {

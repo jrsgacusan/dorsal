@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { applyNonActivating } from "./panel";
+import { applyNonActivating, makeKeyWindow } from "./panel";
 
 const handle = Buffer.alloc(8);
 
@@ -31,5 +31,25 @@ describe("applyNonActivating", () => {
       },
     });
     expect(applyNonActivating(handle, load)).toEqual({ ok: false, reason: "bad handle" });
+  });
+});
+
+describe("makeKeyWindow", () => {
+  it("reports ok when the window became key", () => {
+    expect(makeKeyWindow(handle, () => ({ makeKey: () => true }))).toEqual({ ok: true });
+  });
+
+  it("reports the reason when the window did not become key", () => {
+    expect(makeKeyWindow(handle, () => ({ makeKey: () => false }))).toEqual({
+      ok: false,
+      reason: "makeKey returned false",
+    });
+  });
+
+  it("reports the reason when the addon fails to load", () => {
+    const load = () => {
+      throw new Error("not built");
+    };
+    expect(makeKeyWindow(handle, load)).toEqual({ ok: false, reason: "not built" });
   });
 });
