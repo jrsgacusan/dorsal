@@ -2,7 +2,12 @@ import { join } from "node:path";
 import { Menu, Tray, nativeImage } from "electron";
 import type { MenuItemConstructorOptions } from "electron";
 
-type Pill = { isVisible(): boolean; showInactive(): void; hide(): void };
+type Pill = {
+  isVisible(): boolean;
+  showInactive(): void;
+  hide(): void;
+  on(event: "show" | "hide", listener: () => void): unknown;
+};
 
 export function trayMenuTemplate(
   visible: boolean,
@@ -36,6 +41,8 @@ export function createTray(pill: Pill, quit: () => void): Tray {
     rebuild();
   };
 
+  pill.on("show", rebuild);
+  pill.on("hide", rebuild);
   tray.on("mouse-enter", rebuild);
   rebuild();
   return tray;
