@@ -1,19 +1,31 @@
 import { useEffect, useRef, useState } from "react";
 import type { AgentsView } from "../../../shared/agents";
+import type { DisplayOption, Layout, Placement } from "../../../shared/layout";
 import { AgentList } from "@/components/AgentList";
 import { Announcer } from "@/components/Announcer";
 import { Pill } from "@/components/Pill";
+import { PlacementSettings } from "@/components/PlacementSettings";
 
 export function Overlay({
   view,
+  layout,
+  displays,
+  placement,
+  settingsRequest,
+  onPlacementChange,
   setSize,
   setExpanded,
 }: {
   view: AgentsView;
+  layout: Layout;
+  displays: DisplayOption[];
+  placement: Placement;
+  settingsRequest: number;
+  onPlacementChange: (next: { anchor: Layout["anchor"]; displayId: number | null }) => void;
   setSize: (size: { width: number; height: number }) => void;
   setExpanded: (expanded: boolean) => void;
 }) {
-  const [expanded, setExpandedState] = useState(false);
+  const [mode, setMode] = useState<"pill" | "list" | "settings">("pill");
   const root = useRef<HTMLDivElement>(null);
   const lastSize = useRef<string>("");
 
@@ -36,18 +48,39 @@ export function Overlay({
     return () => observer.disconnect();
   }, [setSize]);
 
-  function change(next: boolean) {
-    setExpandedState(next);
-    setExpanded(next);
+  const setExpandedRef = useRef(setExpanded);
+  setExpandedRef.current = setExpanded;
+  const handled = useRef(0);
+
+  useEffect(() => {
+    if (settingsRequest === handled.current) return;
+    handled.current = settingsRequest;
+    setMode("settings");
+    setExpandedRef.current(true);
+  }, [settingsRequest]);
+
+  function change(next: "pill" | "list" | "settings") {
+    setMode(next);
+    setExpanded(next !== "pill");
   }
 
   return (
     <div ref={root} className="w-fit">
-      <div className="px-2.5">
-        {expanded ? (
-          <AgentList view={view} onCollapse={() => change(false)} />
-        ) : (
-          <Pill view={view} expanded={false} onToggle={() => change(true)} />
+      <div data-slot="inset" className={layout.shape === "capsule" ? "p-2" : "px-2.5"}>
+        {mode === "settings" && (
+          <PlacementSettings
+            displays={displays}
+            placement={placement}
+            corner={layout.anchor === "corner"}
+            onChange={onPlacementChange}
+            onClose={() => change("pill")}
+          />
+        )}
+        {mode === "list" && (
+          <AgentList view={view} layout={layout} onCollapse={() => change("pill")} />
+        )}
+        {mode === "pill" && (
+          <Pill view={view} layout={layout} expanded={false} onToggle={() => change("list")} />
         )}
       </div>
       <Announcer view={view} />
