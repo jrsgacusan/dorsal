@@ -27,6 +27,7 @@ export type Scheduler = (fn: () => void, ms: number) => { cancel(): void };
 export type OverlayControllerDeps = {
   placement: PlacementSource;
   makeKey: (handle: Buffer) => PanelResult;
+  resignKey: (handle: Buffer) => PanelResult;
   onExpanded?: (expanded: boolean) => void;
   log?: (message: string) => void;
   schedule?: Scheduler;
@@ -65,6 +66,7 @@ export function createOverlayController(win: OverlayWindow, deps: OverlayControl
   let current: Place = resolve();
   let placed: Place | null = null;
   let interactive = false;
+  let expanded = false;
   let pending: Pending | null = null;
   let seq = 0;
 
@@ -81,6 +83,15 @@ export function createOverlayController(win: OverlayWindow, deps: OverlayControl
     pending = null;
     target.timer.cancel();
     move(target.next);
+  }
+
+  function grabKeyboard() {
+    win.setFocusable(true);
+    const result = deps.makeKey(win.getNativeWindowHandle());
+    if (!result.ok) {
+      console.error(`overlay could not take the keyboard: ${result.reason}`);
+      win.setFocusable(false);
+    }
   }
 
   return {
@@ -132,21 +143,27 @@ export function createOverlayController(win: OverlayWindow, deps: OverlayControl
       interactive = next;
       win.setIgnoreMouseEvents(!next, { forward: true });
     },
-    setExpanded(expanded: boolean) {
+    setExpanded(next: boolean) {
       if (win.isDestroyed()) return;
-      if (expanded) {
-        win.setFocusable(true);
-        const result = deps.makeKey(win.getNativeWindowHandle());
-        if (!result.ok) {
-          console.error(`overlay could not take the keyboard: ${result.reason}`);
-          win.setFocusable(false);
-        }
+      expanded = next;
+      if (next) {
+        grabKeyboard();
         deps.onExpanded?.(true);
         return;
       }
       win.setFocusable(false);
       win.blur();
       deps.onExpanded?.(false);
+    },
+    takeKeyboard() {
+      if (win.isDestroyed()) return;
+      grabKeyboard();
+    },
+    releaseKeyboard() {
+      if (win.isDestroyed()) return;
+      const result = deps.resignKey(win.getNativeWindowHandle());
+      if (!result.ok) log(`overlay could not give the keyboard back: ${result.reason}`);
+      if (!expanded) win.setFocusable(false);
     },
   };
 }
