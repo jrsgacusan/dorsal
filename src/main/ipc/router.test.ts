@@ -1,0 +1,61 @@
+import { EventEmitter } from "node:events";
+import { initTRPC } from "@trpc/server";
+import { describe, expect, it, vi } from "vitest";
+import type { AgentsView } from "../../shared/agents";
+import { createAppRouter } from "./router";
+
+const ready: AgentsView = { status: "ready", agents: [], at: 1 };
+
+function setup(view: AgentsView = ready) {
+  const events = new EventEmitter();
+  const overlay = { setSize: vi.fn(), setExpanded: vi.fn() };
+  const router = createAppRouter({ poller: { current: () => view, events }, overlay });
+  const createCaller = initTRPC.create().createCallerFactory(router);
+  return { events, overlay, createCaller };
+}
+
+describe("app router", () => {
+  it("snapshot returns the poller's current view", async () => {
+    const { createCaller } = setup({ status: "error", message: "nope" });
+    expect(await createCaller({}).agents.snapshot()).toEqual({ status: "error", message: "nope" });
+  });
+
+  it("onChange yields each change and stops when aborted", async () => {
+    const { createCaller, events } = setup();
+    const controller = new AbortController();
+    const stream = await createCaller({}, { signal: controller.signal }).agents.onChange();
+    const iterator = stream[Symbol.asyncIterator]();
+    const first = iterator.next();
+    const second: AgentsView = { status: "loading" };
+    events.emit("change", ready);
+    expect(await first).toEqual({ done: false, value: ready });
+    const next = iterator.next();
+    events.emit("change", second);
+    expect(await next).toEqual({ done: false, value: second });
+    const last = iterator.next();
+    controller.abort();
+    expect((await last).done).toBe(true);
+    expect(events.listenerCount("change")).toBe(0);
+  });
+
+  it("setSize forwards the size", async () => {
+    const { createCaller, overlay } = setup();
+    await createCaller({}).overlay.setSize({ width: 400, height: 120 });
+    expect(overlay.setSize).toHaveBeenCalledWith({ width: 400, height: 120 });
+  });
+
+  it("setSize rejects non-positive sizes", async () => {
+    const { createCaller, overlay } = setup();
+    await expect(createCaller({}).overlay.setSize({ width: 0, height: 10 })).rejects.toThrow();
+    await expect(createCaller({}).overlay.setSize({ width: 10, height: -5 })).rejects.toThrow();
+    await expect(createCaller({}).overlay.setSize({ width: 10.5, height: 5 })).rejects.toThrow();
+    expect(overlay.setSize).not.toHaveBeenCalled();
+  });
+
+  it("setExpanded forwards the flag", async () => {
+    const { createCaller, overlay } = setup();
+    await createCaller({}).overlay.setExpanded({ expanded: true });
+    await createCaller({}).overlay.setExpanded({ expanded: false });
+    expect(overlay.setExpanded.mock.calls).toEqual([[true], [false]]);
+  });
+});

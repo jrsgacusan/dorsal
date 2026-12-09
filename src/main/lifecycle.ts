@@ -6,6 +6,7 @@ export type Deps<P extends { showInactive(): void }, T> = {
   whenReady(): Promise<void>;
   createPill(): P;
   createTray(pill: P): T;
+  onReady?(pill: P): void;
 };
 
 export type Running<P, T> = { pill: P; tray: T };
@@ -25,5 +26,6 @@ export async function start<P extends { showInactive(): void }, T>(
   await deps.whenReady();
   pill = deps.createPill();
   const tray = deps.createTray(pill);
+  deps.onReady?.(pill);
   return { pill, tray };
 }
