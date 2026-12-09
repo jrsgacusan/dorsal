@@ -19,7 +19,8 @@ import { createTray } from "./tray";
 
 let running: Running<ReturnType<typeof createPillWindow>, Tray> | undefined;
 
-const poller = createPoller({ runner: createOrcaRunner() });
+const orca = createOrcaRunner();
+const poller = createPoller({ runner: orca });
 let ipcHandler: Disposable | undefined;
 const disposers: (() => void)[] = [];
 const commands = new EventEmitter();
@@ -66,6 +67,7 @@ start({
         poller,
         overlay,
         commands,
+        orca,
         displays: () =>
           listDisplays(screen.getAllDisplays(), screen.getPrimaryDisplay().id, settings.get()),
         settings,

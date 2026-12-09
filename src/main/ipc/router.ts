@@ -6,6 +6,7 @@ import type { AgentsView } from "../../shared/agents";
 import { ANCHORS } from "../../shared/layout";
 import type { DisplayOption, Layout, Placement } from "../../shared/layout";
 import type { Poller } from "../agents/poller";
+import type { OrcaFailure } from "../orca";
 
 export type RouterDeps = {
   poller: Pick<Poller, "current" | "events">;
@@ -16,6 +17,7 @@ export type RouterDeps = {
     events: EventEmitter;
   };
   commands: EventEmitter;
+  orca: { openTerminal(handle: string): Promise<{ ok: true } | OrcaFailure> };
   displays(): DisplayOption[];
   settings: { get(): Placement; set(next: Placement): void };
 };
@@ -39,6 +41,8 @@ const sizeInput = z.object({
   height: z.number().int().positive(),
 });
 
+const openInput = z.object({ terminal: z.string().min(1) });
+
 const expandedInput = z.object({ expanded: z.boolean() });
 
 const placementInput = z.object({
@@ -58,6 +62,17 @@ export function createAppRouter(deps: RouterDeps) {
   return t.router({
     agents: t.router({
       snapshot: t.procedure.query((): AgentsView => deps.poller.current()),
+      open: t.procedure
+        .input(openInput)
+        .mutation(async ({ input }): Promise<{ ok: true } | { ok: false; message: string }> => {
+          const view = deps.poller.current();
+          const known =
+            view.status === "ready" &&
+            view.agents.some((agent) => agent.terminal === input.terminal);
+          if (!known) return { ok: false, message: "That agent is no longer in Orca" };
+          const opened = await deps.orca.openTerminal(input.terminal);
+          return opened.ok ? { ok: true } : { ok: false, message: opened.message };
+        }),
       onChange: t.procedure.subscription(async function* ({ signal }) {
         const changes = on(deps.poller.events, "change", { signal });
         try {
