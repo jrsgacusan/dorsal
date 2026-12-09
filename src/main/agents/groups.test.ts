@@ -18,6 +18,7 @@ function row(
     lastMessage,
     updatedAt,
     terminal: null,
+    sessionId: null,
   };
 }
 

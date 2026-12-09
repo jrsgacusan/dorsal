@@ -17,6 +17,7 @@ const agent: AgentRow = {
   lastMessage: "Which migration should I keep?",
   updatedAt: NOW - 2 * 60_000,
   terminal: "term_a",
+  sessionId: null,
 };
 
 function mount(count: number, onShow = () => undefined, onDismiss = () => undefined) {

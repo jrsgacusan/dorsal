@@ -22,6 +22,7 @@ function row(key: string, state: AgentState): AgentRow {
     lastMessage: "",
     updatedAt: 1,
     terminal: null,
+    sessionId: null,
   };
 }
 

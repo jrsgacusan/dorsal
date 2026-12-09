@@ -30,6 +30,7 @@ describe("Announcer", () => {
               lastMessage: "",
               updatedAt: null,
               terminal: null,
+              sessionId: null,
             },
           ],
           at: 0,

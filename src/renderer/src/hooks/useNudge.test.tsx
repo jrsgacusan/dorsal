@@ -43,6 +43,7 @@ function row(key: string, state: AgentRow["state"], updatedAt: number): AgentRow
     lastMessage: "Which migration should I keep?",
     updatedAt,
     terminal: `term_${key}`,
+    sessionId: null,
   };
 }
 

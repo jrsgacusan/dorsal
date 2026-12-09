@@ -5,6 +5,7 @@ import { useCallback, useEffect, useState } from "react";
 import type { AgentRow, OpenResult } from "../../shared/agents";
 import { Overlay } from "@/components/Overlay";
 import { useAgentsView } from "@/hooks/useAgentsView";
+import { useConversation } from "@/hooks/useConversation";
 import { useLayout } from "@/hooks/useLayout";
 import { useNudge } from "@/hooks/useNudge";
 import { usePrefersReducedMotion } from "@/hooks/usePrefersReducedMotion";
@@ -70,6 +71,20 @@ function Connected() {
     },
     [openTerminal],
   );
+  const [chatSession, setChatSession] = useState<string | null>(null);
+  const conversation = useConversation(chatSession);
+  const openLink = useMutation(
+    trpc.links.open.mutationOptions({
+      onSuccess: (result) => {
+        if (!result.ok) console.error("link not opened", result.message);
+      },
+      onError: (error) => {
+        console.error("link open failed", error);
+      },
+    }),
+  );
+  const { mutate: mutateOpenLink } = openLink;
+  const onLink = useCallback((url: string) => mutateOpenLink({ url }), [mutateOpenLink]);
   const nudge = useNudge(view);
   const markSeen = useMutation(
     trpc.agents.markSeen.mutationOptions({
@@ -133,6 +148,9 @@ function Connected() {
       onSettingsOpened={refreshPlacement}
       onPlacementChange={(next) => setPlacement.mutate(next)}
       onOpen={onOpen}
+      conversation={conversation}
+      onChatOpen={setChatSession}
+      onLink={onLink}
       setExpanded={setExpanded}
       visibility={visibility}
       onSettled={onSettled}

@@ -1,7 +1,12 @@
-import { AnimatePresence, motion, useAnimate, type Transition } from "motion/react";
+import { AnimatePresence, LayoutGroup, motion, useAnimate, type Transition } from "motion/react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { CSSProperties, TransitionEvent } from "react";
-import type { AgentRow, AgentsView, OpenResult } from "../../../shared/agents";
+import type {
+  AgentRow,
+  AgentsView,
+  ChatView as ChatViewState,
+  OpenResult,
+} from "../../../shared/agents";
 import type { DisplayOption, Layout, Placement } from "../../../shared/layout";
 import type { VisibilityState } from "../../../shared/visibility";
 import {
@@ -20,6 +25,7 @@ import {
 } from "../../../shared/motion";
 import { AgentList } from "@/components/AgentList";
 import { Announcer } from "@/components/Announcer";
+import { ChatView } from "@/components/ChatView";
 import { Pill } from "@/components/Pill";
 import { Nudge } from "@/components/Nudge";
 import { PlacementSettings } from "@/components/PlacementSettings";
@@ -28,10 +34,10 @@ import { usePrefersReducedMotion } from "@/hooks/usePrefersReducedMotion";
 import { PULSE, shouldPulse } from "@/lib/nudge";
 import { countStates } from "@/lib/summary";
 
-type Mode = "pill" | "nudge" | "list" | "settings";
+type Mode = "pill" | "nudge" | "list" | "settings" | "chat";
 
 function takesKeyboard(mode: Mode): boolean {
-  return mode === "list" || mode === "settings";
+  return mode === "list" || mode === "settings" || mode === "chat";
 }
 
 const CAPSULE_SHADOW = "0 2px 6px rgba(0,0,0,0.4), 0 0 0 1px rgba(255,255,255,0.08)";
@@ -82,6 +88,9 @@ export function Overlay({
   onSettingsOpened,
   onPlacementChange,
   onOpen,
+  conversation,
+  onChatOpen,
+  onLink,
   setExpanded,
   visibility,
   onSettled,
@@ -100,6 +109,9 @@ export function Overlay({
   onSettingsOpened: () => void;
   onPlacementChange: (next: { anchor: Layout["anchor"]; displayId: number | null }) => void;
   onOpen: (terminal: string) => Promise<OpenResult>;
+  conversation: ChatViewState;
+  onChatOpen: (sessionId: string | null) => void;
+  onLink: (url: string) => void;
   setExpanded: (expanded: boolean) => void;
   visibility: VisibilityState;
   onSettled: (seq: number) => void;
@@ -128,6 +140,8 @@ export function Overlay({
   onRelocatedRef.current = onRelocated;
   const handled = useRef(0);
 
+  const listScrollTop = useRef(0);
+  const returningFromChat = useRef(false);
   const opening = useRef(false);
   const openingTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
 
@@ -150,8 +164,11 @@ export function Overlay({
   useEffect(() => () => clearTimeout(openingTimer.current), []);
 
   function show(next: Mode) {
-    if (next === "pill") finishOpening();
-    else startOpening();
+    if (next === "pill") {
+      finishOpening();
+      listScrollTop.current = 0;
+      returningFromChat.current = false;
+    } else startOpening();
     setMode(next);
   }
 
@@ -175,6 +192,45 @@ export function Overlay({
   function openSettings() {
     change("settings");
     onSettingsOpened();
+  }
+
+  const [chatKey, setChatKey] = useState<string | null>(null);
+  const lastChatAgent = useRef<AgentRow | null>(null);
+  const liveChatAgent =
+    chatKey !== null && view.status === "ready"
+      ? view.agents.find((agent) => agent.key === chatKey)
+      : undefined;
+  if (liveChatAgent) lastChatAgent.current = liveChatAgent;
+  const chatAgent = chatKey === null ? null : (liveChatAgent ?? lastChatAgent.current);
+  const chatSession = mode === "chat" ? (chatAgent?.sessionId ?? null) : null;
+
+  const onChatOpenRef = useRef(onChatOpen);
+  onChatOpenRef.current = onChatOpen;
+  const reportedSession = useRef<string | null>(null);
+  useEffect(() => {
+    if (reportedSession.current === chatSession) return;
+    reportedSession.current = chatSession;
+    onChatOpenRef.current(chatSession);
+  }, [chatSession]);
+
+  function openChat(key: string) {
+    if (modeRef.current !== "list" || view.status !== "ready") return;
+    const target = view.agents.find((agent) => agent.key === key);
+    if (!target?.sessionId) return;
+    lastChatAgent.current = target;
+    setChatKey(key);
+    setMode("chat");
+  }
+
+  function backToList() {
+    if (modeRef.current !== "chat") return;
+    returningFromChat.current = true;
+    setMode("list");
+  }
+
+  function collapseList() {
+    if (modeRef.current !== "list") return;
+    change("pill");
   }
 
   const { visible, seq } = visibility;
@@ -376,47 +432,66 @@ export function Overlay({
                 </>
               )}
               <div className="relative overflow-hidden rounded-[inherit]">
-                <AnimatePresence mode="popLayout" initial={false}>
-                  <motion.div
-                    key={mode}
-                    layout
-                    initial={{ opacity: 0 }}
-                    animate={{ opacity: 1, transition: FADE_IN }}
-                    exit={{ opacity: 0, transition: FADE_OUT }}
-                  >
-                    {mode === "settings" && (
-                      <PlacementSettings
-                        displays={displays}
-                        placement={placement}
-                        onChange={onPlacementChange}
-                        onClose={() => change("pill")}
-                      />
-                    )}
-                    {mode === "list" && (
-                      <AgentList
-                        view={view}
-                        layout={layout}
-                        onCollapse={() => change("pill")}
-                        onOpenSettings={openSettings}
-                        onOpen={onOpen}
-                        onSeen={onSeen}
-                        focusKey={focusKey}
-                      />
-                    )}
-                    {mode === "nudge" && nudge && (
-                      <Nudge
-                        agent={nudge.agent}
-                        count={needs}
-                        now={now}
-                        onShow={() => showInList(nudge.agent)}
-                        onDismiss={dismissNudge}
-                      />
-                    )}
-                    {mode === "pill" && (
-                      <Pill view={view} layout={layout} expanded={false} onToggle={togglePill} />
-                    )}
-                  </motion.div>
-                </AnimatePresence>
+                <LayoutGroup>
+                  <AnimatePresence mode="popLayout" initial={false}>
+                    <motion.div
+                      key={mode === "chat" ? "list" : mode}
+                      layout
+                      initial={{ opacity: 0 }}
+                      animate={{ opacity: 1, transition: FADE_IN }}
+                      exit={{ opacity: 0, transition: FADE_OUT }}
+                    >
+                      {mode === "settings" && (
+                        <PlacementSettings
+                          displays={displays}
+                          placement={placement}
+                          onChange={onPlacementChange}
+                          onClose={() => change("pill")}
+                        />
+                      )}
+                      {mode === "list" && (
+                        <AgentList
+                          view={view}
+                          layout={layout}
+                          onCollapse={collapseList}
+                          onOpenSettings={openSettings}
+                          onOpen={onOpen}
+                          onChat={openChat}
+                          onSeen={onSeen}
+                          focusKey={focusKey}
+                          entrance={!returningFromChat.current}
+                          initialScrollTop={listScrollTop.current}
+                          onScrollTopChange={(top) => {
+                            listScrollTop.current = top;
+                          }}
+                        />
+                      )}
+                      {mode === "chat" && chatAgent && (
+                        <ChatView
+                          agent={chatAgent}
+                          view={conversation}
+                          layout={layout}
+                          layoutId={chatAgent.key}
+                          onBack={backToList}
+                          onOpen={onOpen}
+                          onLink={onLink}
+                        />
+                      )}
+                      {mode === "nudge" && nudge && (
+                        <Nudge
+                          agent={nudge.agent}
+                          count={needs}
+                          now={now}
+                          onShow={() => showInList(nudge.agent)}
+                          onDismiss={dismissNudge}
+                        />
+                      )}
+                      {mode === "pill" && (
+                        <Pill view={view} layout={layout} expanded={false} onToggle={togglePill} />
+                      )}
+                    </motion.div>
+                  </AnimatePresence>
+                </LayoutGroup>
               </div>
             </motion.div>
           </div>

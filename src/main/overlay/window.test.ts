@@ -7,6 +7,7 @@ const state = vi.hoisted(() => ({
   instances: [] as {
     options: Record<string, unknown>;
     handlers: Map<string, () => void>;
+    webContents: { setWindowOpenHandler: Mock; on: Mock };
     setIgnoreMouseEvents: Mock;
     setAlwaysOnTop: Mock;
     setVisibleOnAllWorkspaces: Mock;
@@ -21,6 +22,7 @@ vi.mock("electron", () => {
   class FakeBrowserWindow {
     options: Options;
     handlers = new Map<string, () => void>();
+    webContents = { setWindowOpenHandler: vi.fn(), on: vi.fn() };
     setIgnoreMouseEvents = vi.fn();
     setAlwaysOnTop = vi.fn();
     setVisibleOnAllWorkspaces = vi.fn();
@@ -79,6 +81,19 @@ describe("createPillWindow", () => {
     expect(options["transparent"]).toBe(true);
     expect(options["focusable"]).toBe(false);
     expect(options).toMatchObject({ x: 2320, y: 0, width: 480, height: 864 });
+  });
+
+  it("denies new windows and blocks navigation", () => {
+    createPillWindow();
+    const { webContents } = last();
+    const open = webContents.setWindowOpenHandler.mock.calls[0]?.[0] as () => unknown;
+    expect(open()).toEqual({ action: "deny" });
+    const navigation = webContents.on.mock.calls.find((call) => call[0] === "will-navigate");
+    if (!navigation) throw new Error("no will-navigate listener");
+    const handler = navigation[1] as (event: { preventDefault: () => void }) => void;
+    const preventDefault = vi.fn();
+    handler({ preventDefault });
+    expect(preventDefault).toHaveBeenCalledTimes(1);
   });
 
   it("starts click-through with forwarded moves", () => {
