@@ -37,6 +37,14 @@ export function turnKeys(turns: ChatTurn[]): string[] {
   });
 }
 
+export function retainTurns(shown: ChatTurn[], next: ChatTurn[]): ChatTurn[] {
+  const first = turnKeys(next)[0];
+  if (first === undefined) return next;
+  const shared = turnKeys(shown).indexOf(first);
+  if (shared <= 0) return next;
+  return [...shown.slice(0, shared), ...next];
+}
+
 function scrollSignature(view: ChatViewState): string {
   if (view.status !== "ready") return view.status;
   const lastKey = turnKeys(view.turns).at(-1) ?? "";
@@ -100,11 +108,14 @@ function Turns({
   instant: boolean;
   onLink: (url: string) => void;
 }) {
-  const keys = turnKeys(view.turns);
+  const shown = useRef<ChatTurn[]>(view.turns);
+  const turns = atBottom ? view.turns : retainTurns(shown.current, view.turns);
+  const keys = turnKeys(turns);
   const seen = useRef<Set<string> | null>(null);
   const previous = seen.current;
   useEffect(() => {
     seen.current = new Set(keys);
+    shown.current = turns;
   });
   return (
     <div role="log" className="flex flex-col gap-3 px-3 pt-1 pb-3">
@@ -113,7 +124,7 @@ function Turns({
           Last 20 messages · the full history is in Orca
         </p>
       )}
-      {view.turns.map((turn, index) => {
+      {turns.map((turn, index) => {
         const key = keys[index] ?? String(index);
         return (
           <Turn

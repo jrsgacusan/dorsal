@@ -3,7 +3,7 @@ import { MotionGlobalConfig } from "motion/react";
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import type { AgentRow, ChatTurn, ChatView as ChatViewState } from "../../../shared/agents";
 import type { Layout } from "../../../shared/layout";
-import { ChatView, turnKeys } from "./ChatView";
+import { ChatView, retainTurns, turnKeys } from "./ChatView";
 
 beforeAll(() => {
   MotionGlobalConfig.skipAnimations = true;
@@ -223,6 +223,49 @@ describe("ChatView scrolling", () => {
     metrics.scrollHeight = 1100;
     rerender(<ChatView {...props} view={ready(numbered(0, 6))} />);
     expect(metrics.scrollTop).toBe(100);
+  });
+});
+
+describe("ChatView retained turns", () => {
+  it("keeps the turn that slid out while scrolled up", () => {
+    const { container, rerender, props } = renderChat(ready(numbered(0, 4)));
+    const metrics = { scrollHeight: 600, scrollTop: 50 };
+    const viewport = viewportOf(container, metrics);
+    fireEvent.scroll(viewport);
+    rerender(<ChatView {...props} view={ready(numbered(2, 4))} />);
+    const turns = Array.from(container.querySelectorAll("[data-turn]"));
+    expect(turns).toHaveLength(6);
+    expect(turns[0]?.textContent).toContain("turn 0");
+    expect(turns[5]?.textContent).toContain("turn 5");
+  });
+
+  it("drops slid-out turns at the bottom", () => {
+    const { container, rerender, props } = renderChat(ready(numbered(0, 4)));
+    const metrics = { scrollHeight: 600, scrollTop: 300 };
+    const viewport = viewportOf(container, metrics);
+    fireEvent.scroll(viewport);
+    rerender(<ChatView {...props} view={ready(numbered(2, 4))} />);
+    expect(container.querySelectorAll("[data-turn]")).toHaveLength(4);
+    expect(screen.queryByText("turn 0")).toBeNull();
+  });
+});
+
+describe("retainTurns", () => {
+  const a: ChatTurn = { role: "user", text: "a" };
+  const b: ChatTurn = { role: "agent", text: "b" };
+  const c: ChatTurn = { role: "user", text: "c" };
+  const d: ChatTurn = { role: "agent", text: "d" };
+  const x: ChatTurn = { role: "user", text: "x" };
+  const y: ChatTurn = { role: "agent", text: "y" };
+
+  it("retainTurns keeps turns that slid out above the first shared turn", () => {
+    expect(retainTurns([a, b, c], [b, c, d])).toEqual([a, b, c, d]);
+  });
+
+  it("retainTurns returns next when nothing overlaps or nothing slid", () => {
+    expect(retainTurns([a], [x, y])).toEqual([x, y]);
+    expect(retainTurns([a, b], [a, b, c])).toEqual([a, b, c]);
+    expect(retainTurns([a, b], [])).toEqual([]);
   });
 });
 
