@@ -9,9 +9,27 @@ function Connected() {
   const trpc = useTRPC();
   const view = useAgentsView();
   const visibility = useVisibility();
-  const size = useMutation(trpc.overlay.setSize.mutationOptions());
-  const expanded = useMutation(trpc.overlay.setExpanded.mutationOptions());
-  const settled = useMutation(trpc.overlay.settled.mutationOptions());
+  const size = useMutation(
+    trpc.overlay.setSize.mutationOptions({
+      onError: (error) => {
+        console.error("overlay size failed", error);
+      },
+    }),
+  );
+  const expanded = useMutation(
+    trpc.overlay.setExpanded.mutationOptions({
+      onError: (error) => {
+        console.error("overlay expanded failed", error);
+      },
+    }),
+  );
+  const settled = useMutation(
+    trpc.overlay.settled.mutationOptions({
+      onError: (error) => {
+        console.error("overlay settled failed", error);
+      },
+    }),
+  );
   const { mutate: mutateSettled } = settled;
   const { mutate: mutateSize } = size;
   const { mutate: mutateExpanded } = expanded;

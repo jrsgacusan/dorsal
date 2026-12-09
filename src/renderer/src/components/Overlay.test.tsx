@@ -180,6 +180,79 @@ describe("Overlay", () => {
     expect(setExpanded).toHaveBeenLastCalledWith(false);
   });
 
+  it("collapses before reporting a settled hide", () => {
+    const calls: string[] = [];
+    const setExpanded = vi.fn((next: boolean) => calls.push(`setExpanded(${next})`));
+    const onSettled = vi.fn((seq: number) => calls.push(`onSettled(${seq})`));
+    const { rerender } = renderOverlay({ setExpanded, onSettled });
+    fireEvent.click(screen.getByRole("button", { name: /Show agents/ }));
+    calls.length = 0;
+    rerender(
+      <Overlay
+        view={view}
+        setSize={() => undefined}
+        setExpanded={setExpanded}
+        visibility={{ visible: false, seq: 2 }}
+        onSettled={onSettled}
+      />,
+    );
+    endTransition(shape(), "opacity");
+    expect(calls).toEqual(["setExpanded(false)", "onSettled(2)"]);
+  });
+
+  it("a collapsed hide settles without collapsing", () => {
+    const setExpanded = vi.fn();
+    const onSettled = vi.fn();
+    renderOverlay({ setExpanded, onSettled, visibility: { visible: false, seq: 1 } });
+    endTransition(shape(), "opacity");
+    expect(onSettled).toHaveBeenCalledWith(1);
+    expect(setExpanded).not.toHaveBeenCalled();
+  });
+
+  it("reports the sequence of the latest hide", () => {
+    const onSettled = vi.fn();
+    const { rerender } = renderOverlay({ onSettled, visibility: { visible: false, seq: 3 } });
+    for (const visibility of [
+      { visible: true, seq: 4 },
+      { visible: false, seq: 5 },
+    ]) {
+      rerender(
+        <Overlay
+          view={view}
+          setSize={() => undefined}
+          setExpanded={() => undefined}
+          visibility={visibility}
+          onSettled={onSettled}
+        />,
+      );
+    }
+    endTransition(shape(), "opacity");
+    expect(onSettled).toHaveBeenCalledTimes(1);
+    expect(onSettled).toHaveBeenCalledWith(5);
+  });
+
+  it("collapses when shown again while still expanded", () => {
+    const setExpanded = vi.fn();
+    const { rerender } = renderOverlay({ setExpanded });
+    fireEvent.click(screen.getByRole("button", { name: /Show agents/ }));
+    for (const visibility of [
+      { visible: false, seq: 1 },
+      { visible: true, seq: 2 },
+    ]) {
+      rerender(
+        <Overlay
+          view={view}
+          setSize={() => undefined}
+          setExpanded={setExpanded}
+          visibility={visibility}
+          onSettled={() => undefined}
+        />,
+      );
+    }
+    expect(screen.queryByRole("region", { name: "Dorsal agents" })).toBeNull();
+    expect(setExpanded).toHaveBeenLastCalledWith(false);
+  });
+
   it("sets the motion settings as custom properties", () => {
     renderOverlay();
     expect(shape().style.getPropertyValue("--motion-open-ms")).toBe("360ms");

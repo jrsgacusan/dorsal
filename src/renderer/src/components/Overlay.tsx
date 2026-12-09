@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import type { CSSProperties, TransitionEvent } from "react";
 import type { AgentsView } from "../../../shared/agents";
+import type { VisibilityState } from "../../../shared/visibility";
 import { CLOSE_EASING, CLOSE_MS, OPEN_EASING, OPEN_MS } from "../../../shared/motion";
 import { AgentList } from "@/components/AgentList";
 import { Announcer } from "@/components/Announcer";
@@ -23,7 +24,7 @@ export function Overlay({
   view: AgentsView;
   setSize: (size: { width: number; height: number }) => void;
   setExpanded: (expanded: boolean) => void;
-  visibility: { visible: boolean; seq: number };
+  visibility: VisibilityState;
   onSettled: (seq: number) => void;
 }) {
   const [expanded, setExpandedState] = useState(false);
@@ -49,6 +50,16 @@ export function Overlay({
     return () => observer.disconnect();
   }, [setSize]);
 
+  const expandedRef = useRef(expanded);
+  expandedRef.current = expanded;
+
+  const { visible, seq } = visibility;
+  useEffect(() => {
+    if (!visible || !expandedRef.current) return;
+    setExpandedState(false);
+    setExpanded(false);
+  }, [visible, seq, setExpanded]);
+
   function change(next: boolean) {
     setExpandedState(next);
     setExpanded(next);
@@ -57,8 +68,8 @@ export function Overlay({
   function handleTransitionEnd(event: TransitionEvent<HTMLDivElement>) {
     if (event.target !== event.currentTarget) return;
     if (event.propertyName !== "opacity" || visibility.visible) return;
-    onSettled(visibility.seq);
     if (expanded) change(false);
+    onSettled(visibility.seq);
   }
 
   return (
