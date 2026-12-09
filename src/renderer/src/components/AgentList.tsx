@@ -21,6 +21,8 @@ const FADE =
 
 const HEADER_HEIGHT = 44;
 const CAPSULE_INSET = 16;
+const SCROLL_PADDING = 12;
+const SHADOW_ROOM = 24;
 
 const GROUP_LABEL: Record<AgentState, string> = {
   "needs-you": "Needs you",
@@ -36,7 +38,7 @@ const STATE_WORDS: Record<AgentState, string> = {
 
 function bodyMaxHeight(layout: Layout): number {
   const inset = layout.anchor === "corner" ? CAPSULE_INSET : 0;
-  return Math.max(0, layout.maxHeight - HEADER_HEIGHT - inset);
+  return Math.max(0, layout.maxHeight - HEADER_HEIGHT - SCROLL_PADDING - SHADOW_ROOM - inset);
 }
 
 type RowProps = {

@@ -432,7 +432,7 @@ describe("AgentList", () => {
       />,
     );
     const body = scrollViewport(container);
-    expect(body.style.maxHeight).toBe("456px");
+    expect(body.style.maxHeight).toBe("420px");
     cleanup();
     const capsule = render(
       <AgentList
@@ -444,7 +444,32 @@ describe("AgentList", () => {
       />,
     );
     const capsuleBody = scrollViewport(capsule.container);
-    expect(capsuleBody.style.maxHeight).toBe("440px");
+    expect(capsuleBody.style.maxHeight).toBe("404px");
+  });
+
+  it("leaves room for the header, padding and shadow inside the window in every layout", () => {
+    const layouts: { layout: Layout; inset: number }[] = [
+      {
+        layout: { anchor: "menu-bar", shape: "notch", maxHeight: 589, notch: null },
+        inset: 0,
+      },
+      { layout: { ...TAB, maxHeight: 600 }, inset: 0 },
+      { layout: { ...CAPSULE, maxHeight: 886 }, inset: 16 },
+    ];
+    for (const { layout, inset } of layouts) {
+      const { container } = render(
+        <AgentList
+          onOpen={noOpen}
+          layout={layout}
+          view={mixed}
+          onCollapse={() => undefined}
+          onOpenSettings={() => undefined}
+        />,
+      );
+      const body = Number.parseFloat(scrollViewport(container).style.maxHeight);
+      expect(body + 44 + 12 + 24 + inset).toBeLessThanOrEqual(layout.maxHeight);
+      cleanup();
+    }
   });
 
   it("draws no background, blur, radius, shadow or fillets of its own", () => {

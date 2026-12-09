@@ -315,6 +315,18 @@ describe("Overlay", () => {
     expect(tabInset.className.split(" ")).toContain("px-2.5");
   });
 
+  it("keeps the same top inset around the corner shape in pill and list", () => {
+    const { container } = render(
+      <Overlay {...BASE} layout={CAPSULE} view={view} setExpanded={() => undefined} />,
+    );
+    const inset = container.querySelector('[data-slot="inset"]') as HTMLElement;
+    const pillClasses = inset.className;
+    expect(pillClasses.split(" ")).toContain("p-2");
+    openListAndSettle();
+    const listInset = container.querySelector('[data-slot="inset"]') as HTMLElement;
+    expect(listInset.className).toBe(pillClasses);
+  });
+
   it("the collapsed notch pill has no inset", () => {
     const { container } = render(
       <Overlay {...BASE} layout={NOTCH} view={view} setExpanded={() => undefined} />,
