@@ -1,0 +1,8 @@
+id: no-infinite-animation-class
+valid:
+  - <div className="animate-in" />
+  - "const t = { repeat: 3 }"
+invalid:
+  - <div className="animate-spin" />
+  - <div className="h-2 animate-pulse" />
+  - "const t = { repeat: Infinity }"

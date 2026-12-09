@@ -1,0 +1,23 @@
+id: no-infinite-animation-class
+language: tsx
+severity: error
+message: Infinite animations keep the overlay repainting; use a finite animation.
+files: ["src/renderer/**"]
+rule:
+  any:
+    - kind: string_fragment
+      regex: \b(animate-(spin|ping|pulse|bounce)|repeat-infinite)\b
+      inside:
+        kind: jsx_attribute
+        stopBy: end
+        has:
+          kind: property_identifier
+          regex: ^className$
+    - kind: pair
+      all:
+        - has:
+            field: key
+            regex: ^repeat$
+        - has:
+            field: value
+            regex: ^Infinity$

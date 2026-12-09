@@ -1,0 +1,6 @@
+id: no-infinite-animation
+valid:
+  - ".a { animation: pulse 1s ease 3; }"
+invalid:
+  - ".a { animation: spin 1s linear infinite; }"
+  - ".a { animation-iteration-count: infinite; }"

@@ -1,0 +1,9 @@
+id: no-set-interval
+language: tsx
+severity: error
+message: setInterval keeps the renderer waking up; push updates from the main process instead.
+files: ["src/renderer/**"]
+rule:
+  any:
+    - pattern: setInterval($$$A)
+    - pattern: window.setInterval($$$A)

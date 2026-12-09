@@ -1,0 +1,22 @@
+id: no-native-date-input
+language: tsx
+severity: error
+message: Native date and time inputs open behind the panel; use a Base UI based picker.
+files: ["src/renderer/**"]
+rule:
+  any:
+    - kind: jsx_self_closing_element
+    - kind: jsx_opening_element
+  all:
+    - has:
+        field: name
+        regex: ^input$
+    - has:
+        kind: jsx_attribute
+        all:
+          - has:
+              kind: property_identifier
+              regex: ^type$
+          - has:
+              kind: string
+              regex: ^["'](date|datetime-local|time|month|week)["']$

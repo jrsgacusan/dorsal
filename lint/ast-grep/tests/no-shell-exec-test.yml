@@ -1,0 +1,9 @@
+id: no-shell-exec
+valid:
+  - import { spawn } from 'node:child_process'
+  - execa('ls', ['-la'])
+invalid:
+  - import { exec } from 'node:child_process'
+  - import { execSync } from 'child_process'
+  - "spawn('ls', [], { shell: true })"
+  - "execa('ls', { shell: true })"

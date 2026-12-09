@@ -1,0 +1,10 @@
+id: no-title-tooltip
+language: tsx
+severity: error
+message: Native title tooltips do not show on the panel; use aria-label or a Base UI Tooltip.
+files: ["src/renderer/**"]
+rule:
+  kind: jsx_attribute
+  has:
+    kind: property_identifier
+    regex: ^title$

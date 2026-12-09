@@ -1,0 +1,6 @@
+id: no-set-interval
+valid:
+  - setTimeout(f, 1000)
+invalid:
+  - setInterval(f, 1000)
+  - window.setInterval(f, 1)

@@ -1,0 +1,5 @@
+id: no-title-tooltip
+valid:
+  - <span aria-label="x" />
+invalid:
+  - <span title="x" />
