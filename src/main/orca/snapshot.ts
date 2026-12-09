@@ -47,6 +47,7 @@ export function toAgentRows(ps: PsResult): AgentRow[] {
         worktree: worktreeName,
         lastMessage: agent.lastAssistantMessage ?? "",
         updatedAt: agent.updatedAt ?? agent.stateStartedAt ?? null,
+        terminal: agent.address?.startsWith("term_") ? agent.address : null,
       });
     }
   }

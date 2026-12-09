@@ -12,6 +12,7 @@ function agent(state: AgentState, index: number): AgentRow {
     worktree: "w",
     lastMessage: "",
     updatedAt: null,
+    terminal: null,
   };
 }
 

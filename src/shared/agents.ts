@@ -9,6 +9,7 @@ export type AgentRow = {
   worktree: string;
   lastMessage: string;
   updatedAt: number | null;
+  terminal: string | null;
 };
 
 export type AgentsView =

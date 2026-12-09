@@ -25,6 +25,7 @@ function ready(...states: AgentState[]): AgentsView {
     worktree: "w",
     lastMessage: "",
     updatedAt: null,
+    terminal: null,
   }));
   return { status: "ready", agents, at: 0 };
 }
