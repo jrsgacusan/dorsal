@@ -115,31 +115,37 @@ describe("start lifecycle", () => {
 });
 
 describe("trayMenuTemplate", () => {
+  const input = (overrides: Partial<Parameters<typeof trayMenuTemplate>[0]> = {}) => ({
+    visible: true,
+    activeShortcut: "Alt+Shift+Command+D" as string | null,
+    toggle: () => undefined,
+    chooseShortcut: () => undefined,
+    quit: () => undefined,
+    ...overrides,
+  });
+
   it("offers Hide while the pill is visible", () => {
-    const template = trayMenuTemplate(
-      true,
-      () => undefined,
-      () => undefined,
-    );
-    expect(template.map((item) => item.label)).toEqual(["Hide Dorsal", undefined, "Quit Dorsal"]);
-    expect(template[1]?.type).toBe("separator");
+    const template = trayMenuTemplate(input());
+    expect(template.map((item) => item.label)).toEqual([
+      "Hide Dorsal",
+      "Shortcut",
+      undefined,
+      "Quit Dorsal",
+    ]);
+    expect(template[2]?.type).toBe("separator");
   });
 
   it("offers Show while the pill is hidden", () => {
-    const template = trayMenuTemplate(
-      false,
-      () => undefined,
-      () => undefined,
-    );
+    const template = trayMenuTemplate(input({ visible: false }));
     expect(template[0]?.label).toBe("Show Dorsal");
   });
 
   it("wires the toggle and quit handlers", () => {
     const toggle = vi.fn();
     const quit = vi.fn();
-    const template = trayMenuTemplate(true, toggle, quit);
+    const template = trayMenuTemplate(input({ toggle, quit }));
     template[0]?.click?.({} as never, undefined, {} as never);
-    template[2]?.click?.({} as never, undefined, {} as never);
+    template[3]?.click?.({} as never, undefined, {} as never);
     expect(toggle).toHaveBeenCalledTimes(1);
     expect(quit).toHaveBeenCalledTimes(1);
   });
