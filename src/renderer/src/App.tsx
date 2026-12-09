@@ -1,6 +1,7 @@
 import { QueryClientProvider, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useSubscription } from "@trpc/tanstack-react-query";
 import { useCallback, useEffect, useState } from "react";
+import type { OpenResult } from "@/components/AgentList";
 import { Overlay } from "@/components/Overlay";
 import { useAgentsView } from "@/hooks/useAgentsView";
 import { useLayout } from "@/hooks/useLayout";
@@ -24,6 +25,18 @@ function Connected() {
           queryClient.invalidateQueries({ queryKey: trpc.settings.placement.queryKey() }),
         ]),
     }),
+  );
+  const openAgent = useMutation(trpc.agents.open.mutationOptions());
+  const { mutateAsync: openTerminal } = openAgent;
+  const onOpen = useCallback(
+    async (terminal: string): Promise<OpenResult> => {
+      try {
+        return await openTerminal({ terminal });
+      } catch (error) {
+        return { ok: false, message: error instanceof Error ? error.message : "Unknown error" };
+      }
+    },
+    [openTerminal],
   );
   const [settingsRequest, setSettingsRequest] = useState(0);
   useSubscription(
@@ -62,6 +75,7 @@ function Connected() {
       settingsRequest={settingsRequest}
       onSettingsOpened={refreshPlacement}
       onPlacementChange={(next) => setPlacement.mutate(next)}
+      onOpen={onOpen}
       setSize={setSize}
       setExpanded={setExpanded}
     />

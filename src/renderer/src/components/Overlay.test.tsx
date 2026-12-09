@@ -10,6 +10,7 @@ const BASE = {
   settingsRequest: 0,
   onSettingsOpened: () => undefined,
   onPlacementChange: () => undefined,
+  onOpen: async () => ({ ok: true as const }),
 };
 const TAB: Layout = { anchor: "menu-bar", shape: "tab", maxHeight: 600, notch: null };
 const NOTCH: Layout = {
@@ -55,6 +56,7 @@ const view: AgentsView = {
       worktree: "main",
       lastMessage: "",
       updatedAt: null,
+      terminal: null,
     },
   ],
   at: 0,

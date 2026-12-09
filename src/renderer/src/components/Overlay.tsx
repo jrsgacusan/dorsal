@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import type { AgentsView } from "../../../shared/agents";
 import type { DisplayOption, Layout, Placement } from "../../../shared/layout";
-import { AgentList } from "@/components/AgentList";
+import { AgentList, type OpenResult } from "@/components/AgentList";
 import { Announcer } from "@/components/Announcer";
 import { Pill } from "@/components/Pill";
 import { PlacementSettings } from "@/components/PlacementSettings";
@@ -20,6 +20,7 @@ export function Overlay({
   settingsRequest,
   onSettingsOpened,
   onPlacementChange,
+  onOpen,
   setSize,
   setExpanded,
 }: {
@@ -30,6 +31,7 @@ export function Overlay({
   settingsRequest: number;
   onSettingsOpened: () => void;
   onPlacementChange: (next: { anchor: Layout["anchor"]; displayId: number | null }) => void;
+  onOpen: (terminal: string) => Promise<OpenResult>;
   setSize: (size: { width: number; height: number }) => void;
   setExpanded: (expanded: boolean) => void;
 }) {
@@ -98,6 +100,7 @@ export function Overlay({
             layout={layout}
             onCollapse={() => change("pill")}
             onOpenSettings={openSettings}
+            onOpen={onOpen}
           />
         )}
         {mode === "pill" && (

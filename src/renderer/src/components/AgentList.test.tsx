@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { AgentRow, AgentsView } from "../../../shared/agents";
 import type { Layout } from "../../../shared/layout";
@@ -19,6 +19,7 @@ function row(overrides: Partial<AgentRow> & Pick<AgentRow, "key" | "state">): Ag
     worktree: "checkout-fix",
     lastMessage: `message ${overrides.key}`,
     updatedAt: AT - 4 * 60_000,
+    terminal: `term_${overrides.key}`,
     ...overrides,
   };
 }
@@ -26,6 +27,8 @@ function row(overrides: Partial<AgentRow> & Pick<AgentRow, "key" | "state">): Ag
 function ready(...agents: AgentRow[]): AgentsView {
   return { status: "ready", agents, at: AT };
 }
+
+const noOpen = async () => ({ ok: true as const });
 
 const mixed = ready(
   row({ key: "d1", state: "done" }),
@@ -38,6 +41,7 @@ describe("AgentList", () => {
   it("renders groups in the order Needs you, Working, Done and hides empty groups", () => {
     render(
       <AgentList
+        onOpen={noOpen}
         layout={TAB}
         view={mixed}
         onCollapse={() => undefined}
@@ -49,6 +53,7 @@ describe("AgentList", () => {
     cleanup();
     render(
       <AgentList
+        onOpen={noOpen}
         layout={TAB}
         view={ready(row({ key: "w1", state: "working" }))}
         onCollapse={() => undefined}
@@ -63,6 +68,7 @@ describe("AgentList", () => {
   it("each row shows title, repo · worktree, time and the last message", () => {
     render(
       <AgentList
+        onOpen={noOpen}
         layout={TAB}
         view={ready(row({ key: "a", state: "working" }))}
         onCollapse={() => undefined}
@@ -82,6 +88,7 @@ describe("AgentList", () => {
   it("a row's description is its last message", () => {
     render(
       <AgentList
+        onOpen={noOpen}
         layout={TAB}
         view={ready(row({ key: "a", state: "working" }))}
         onCollapse={() => undefined}
@@ -99,6 +106,7 @@ describe("AgentList", () => {
   it("rows draw a solid focus ring", () => {
     render(
       <AgentList
+        onOpen={noOpen}
         layout={TAB}
         view={mixed}
         onCollapse={() => undefined}
@@ -118,6 +126,7 @@ describe("AgentList", () => {
   it("drops the time clause from the row label without a timestamp", () => {
     render(
       <AgentList
+        onOpen={noOpen}
         layout={TAB}
         view={ready(row({ key: "a", state: "needs-you", updatedAt: null }))}
         onCollapse={() => undefined}
@@ -132,6 +141,7 @@ describe("AgentList", () => {
   it("every row is focusable", () => {
     render(
       <AgentList
+        onOpen={noOpen}
         layout={TAB}
         view={mixed}
         onCollapse={() => undefined}
@@ -144,6 +154,7 @@ describe("AgentList", () => {
   it("a failed run shows the crossed ring", () => {
     render(
       <AgentList
+        onOpen={noOpen}
         layout={TAB}
         view={ready(row({ key: "f", state: "done", failed: true }))}
         onCollapse={() => undefined}
@@ -159,6 +170,7 @@ describe("AgentList", () => {
   it("shows No agents running in Orca when empty", () => {
     render(
       <AgentList
+        onOpen={noOpen}
         layout={TAB}
         view={ready()}
         onCollapse={() => undefined}
@@ -171,6 +183,7 @@ describe("AgentList", () => {
   it("shows Loading agents… while loading", () => {
     render(
       <AgentList
+        onOpen={noOpen}
         layout={TAB}
         view={{ status: "loading" }}
         onCollapse={() => undefined}
@@ -183,6 +196,7 @@ describe("AgentList", () => {
   it("shows Orca isn't running", () => {
     render(
       <AgentList
+        onOpen={noOpen}
         layout={TAB}
         view={{ status: "orca-not-running", message: "Orca isn't running" }}
         onCollapse={() => undefined}
@@ -196,6 +210,7 @@ describe("AgentList", () => {
   it("shows the not-installed hint", () => {
     render(
       <AgentList
+        onOpen={noOpen}
         layout={TAB}
         view={{ status: "orca-not-running", message: "Orca CLI not found" }}
         onCollapse={() => undefined}
@@ -210,6 +225,7 @@ describe("AgentList", () => {
   it("shows Can't read Orca with the message", () => {
     render(
       <AgentList
+        onOpen={noOpen}
         layout={TAB}
         view={{ status: "error", message: "Orca timed out" }}
         onCollapse={() => undefined}
@@ -224,6 +240,7 @@ describe("AgentList", () => {
     const onCollapse = vi.fn();
     render(
       <AgentList
+        onOpen={noOpen}
         layout={TAB}
         view={mixed}
         onCollapse={onCollapse}
@@ -240,6 +257,7 @@ describe("AgentList", () => {
     const onOpenSettings = vi.fn();
     render(
       <AgentList
+        onOpen={noOpen}
         layout={TAB}
         view={mixed}
         onCollapse={() => undefined}
@@ -254,6 +272,7 @@ describe("AgentList", () => {
     const onCollapse = vi.fn();
     render(
       <AgentList
+        onOpen={noOpen}
         layout={TAB}
         view={mixed}
         onCollapse={onCollapse}
@@ -268,6 +287,7 @@ describe("AgentList", () => {
     const onCollapse = vi.fn();
     render(
       <AgentList
+        onOpen={noOpen}
         layout={TAB}
         view={mixed}
         onCollapse={onCollapse}
@@ -283,6 +303,7 @@ describe("AgentList", () => {
     const onCollapse = vi.fn();
     const { rerender } = render(
       <AgentList
+        onOpen={noOpen}
         layout={TAB}
         view={mixed}
         onCollapse={onCollapse}
@@ -292,6 +313,7 @@ describe("AgentList", () => {
     (screen.getAllByRole("listitem")[0] as HTMLElement).focus();
     rerender(
       <AgentList
+        onOpen={noOpen}
         layout={TAB}
         view={{ status: "orca-not-running", message: "Orca isn't running" }}
         onCollapse={onCollapse}
@@ -306,6 +328,7 @@ describe("AgentList", () => {
     const onCollapse = vi.fn();
     render(
       <AgentList
+        onOpen={noOpen}
         layout={TAB}
         view={mixed}
         onCollapse={onCollapse}
@@ -320,6 +343,7 @@ describe("AgentList", () => {
     const onCollapse = vi.fn();
     const { unmount } = render(
       <AgentList
+        onOpen={noOpen}
         layout={TAB}
         view={mixed}
         onCollapse={onCollapse}
@@ -334,6 +358,7 @@ describe("AgentList", () => {
   it("Tab moves through every row in order", () => {
     render(
       <AgentList
+        onOpen={noOpen}
         layout={TAB}
         view={mixed}
         onCollapse={() => undefined}
@@ -346,7 +371,10 @@ describe("AgentList", () => {
     expect(stops).toEqual([
       screen.getByRole("button", { name: "Placement settings" }),
       screen.getByRole("button", { name: "Collapse to the tab" }),
-      ...items,
+      ...items.flatMap((item) => [
+        item,
+        within(item).getByRole("button", { name: /^Open in Orca/ }),
+      ]),
     ]);
     expect(items.map((item) => item.textContent?.includes("title"))).toEqual([
       true,
@@ -369,6 +397,7 @@ describe("AgentList", () => {
   it("the body is capped by the layout's maxHeight", () => {
     const { container } = render(
       <AgentList
+        onOpen={noOpen}
         layout={{ ...TAB, maxHeight: 500 }}
         view={mixed}
         onCollapse={() => undefined}
@@ -380,6 +409,7 @@ describe("AgentList", () => {
     cleanup();
     const capsule = render(
       <AgentList
+        onOpen={noOpen}
         layout={{ ...CAPSULE, maxHeight: 500 }}
         view={mixed}
         onCollapse={() => undefined}
@@ -393,6 +423,7 @@ describe("AgentList", () => {
   it("the corner list is round on all corners", () => {
     render(
       <AgentList
+        onOpen={noOpen}
         layout={CAPSULE}
         view={mixed}
         onCollapse={() => undefined}
@@ -405,5 +436,111 @@ describe("AgentList", () => {
       "shadow-[0_2px_6px_rgba(0,0,0,0.4),0_0_0_1px_rgba(255,255,255,0.08)]",
     );
     expect(classes.some((name) => name.startsWith("before:"))).toBe(false);
+  });
+
+  describe("Open in Orca", () => {
+    function renderRow(
+      agent: AgentRow,
+      onOpen: (terminal: string) => Promise<{ ok: true } | { ok: false; message: string }>,
+    ) {
+      render(
+        <AgentList
+          layout={TAB}
+          view={ready(agent)}
+          onCollapse={() => undefined}
+          onOpenSettings={() => undefined}
+          onOpen={onOpen}
+        />,
+      );
+    }
+
+    const one = row({ key: "a", state: "working", terminal: "term_a" });
+
+    it("shows Open in Orca for each row", () => {
+      renderRow(one, noOpen);
+      const button = screen.getByRole("button", { name: "Open in Orca: title a" });
+      expect(screen.getByRole("listitem").classList.contains("group")).toBe(true);
+      for (const name of [
+        "opacity-0",
+        "group-hover:opacity-100",
+        "group-focus-within:opacity-100",
+        "absolute",
+        "motion-reduce:transition-none",
+      ]) {
+        expect(button.classList.contains(name)).toBe(true);
+      }
+    });
+
+    it("hides the time while the action shows", () => {
+      renderRow(one, noOpen);
+      const time = screen.getByText("4m");
+      expect(time.classList.contains("group-hover:invisible")).toBe(true);
+      expect(time.classList.contains("group-focus-within:invisible")).toBe(true);
+    });
+
+    it("opens the agent's terminal on click", () => {
+      const onOpen = vi.fn(noOpen);
+      renderRow(one, onOpen);
+      fireEvent.click(screen.getByRole("button", { name: "Open in Orca: title a" }));
+      expect(onOpen).toHaveBeenCalledTimes(1);
+      expect(onOpen).toHaveBeenCalledWith("term_a");
+    });
+
+    it("opens with Enter from the keyboard", () => {
+      const onOpen = vi.fn(noOpen);
+      renderRow(one, onOpen);
+      const button = screen.getByRole("button", { name: "Open in Orca: title a" });
+      button.focus();
+      expect(document.activeElement).toBe(button);
+      fireEvent.keyDown(button, { key: "Enter" });
+      fireEvent.click(button);
+      expect(onOpen).toHaveBeenCalledWith("term_a");
+    });
+
+    it("ignores a second click while opening", () => {
+      const onOpen = vi.fn(() => new Promise<never>(() => undefined));
+      renderRow(one, onOpen);
+      const button = screen.getByRole("button", { name: "Open in Orca: title a" });
+      fireEvent.click(button);
+      fireEvent.click(button);
+      expect(onOpen).toHaveBeenCalledTimes(1);
+      expect(button.getAttribute("aria-disabled")).toBe("true");
+    });
+
+    it("disables the action for an agent with no terminal", () => {
+      const onOpen = vi.fn(noOpen);
+      renderRow(row({ key: "a", state: "working", terminal: null }), onOpen);
+      const button = screen.getByRole("button", { name: "Open in Orca: title a" });
+      expect(button.getAttribute("aria-disabled")).toBe("true");
+      button.focus();
+      expect(document.activeElement).toBe(button);
+      fireEvent.click(button);
+      expect(onOpen).not.toHaveBeenCalled();
+      const reason = screen.getByText("No terminal yet");
+      expect(button.getAttribute("aria-describedby")).toBe(reason.id);
+      expect(document.querySelector("[title]")).toBeNull();
+    });
+
+    it("shows an inline error with a retry", async () => {
+      const onOpen = vi
+        .fn<(terminal: string) => Promise<{ ok: true } | { ok: false; message: string }>>()
+        .mockResolvedValueOnce({ ok: false, message: "terminal_handle_stale" })
+        .mockResolvedValueOnce({ ok: true });
+      renderRow(one, onOpen);
+      fireEvent.click(screen.getByRole("button", { name: "Open in Orca: title a" }));
+      expect(
+        await screen.findByText("Couldn't open in Orca: terminal_handle_stale"),
+      ).not.toBeNull();
+      fireEvent.click(screen.getByRole("button", { name: "Retry" }));
+      await waitFor(() => expect(screen.queryByText(/Couldn't open in Orca/)).toBeNull());
+      expect(onOpen).toHaveBeenCalledTimes(2);
+    });
+
+    it("shows the error when opening throws", async () => {
+      const onOpen = vi.fn(() => Promise.reject(new Error("boom")));
+      renderRow(one, onOpen);
+      fireEvent.click(screen.getByRole("button", { name: "Open in Orca: title a" }));
+      expect(await screen.findByText("Couldn't open in Orca: boom")).not.toBeNull();
+    });
   });
 });
