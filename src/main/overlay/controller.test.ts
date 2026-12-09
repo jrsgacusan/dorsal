@@ -5,6 +5,7 @@ import { createOverlayController } from "./controller";
 const bounds = { x: 0, y: 0, width: 5120, height: 1440 };
 
 function setup(options: { destroyed?: boolean; key?: PanelResult } = {}) {
+  const onExpanded = vi.fn();
   const calls: string[] = [];
   const handle = Buffer.alloc(8);
   const win = {
@@ -18,8 +19,12 @@ function setup(options: { destroyed?: boolean; key?: PanelResult } = {}) {
     calls.push("makeKey");
     return options.key ?? { ok: true };
   });
-  const controller = createOverlayController(win, { display: () => ({ bounds }), makeKey });
-  return { controller, win, makeKey, calls, handle };
+  const controller = createOverlayController(win, {
+    display: () => ({ bounds }),
+    makeKey,
+    onExpanded,
+  });
+  return { controller, win, makeKey, calls, handle, onExpanded };
 }
 
 describe("createOverlayController", () => {
@@ -36,6 +41,26 @@ describe("createOverlayController", () => {
     controller.setExpanded(true);
     expect(calls).toEqual(["setFocusable:true", "makeKey"]);
     expect(makeKey).toHaveBeenCalledWith(handle);
+  });
+
+  it("reports the final expanded state", () => {
+    const ok = setup();
+    ok.controller.setExpanded(true);
+    expect(ok.onExpanded).toHaveBeenLastCalledWith(true);
+    ok.controller.setExpanded(false);
+    expect(ok.onExpanded).toHaveBeenLastCalledWith(false);
+    const error = vi.spyOn(console, "error").mockImplementation(() => undefined);
+    const failed = setup({ key: { ok: false, reason: "no window" } });
+    failed.controller.setExpanded(true);
+    expect(failed.onExpanded).toHaveBeenCalledTimes(1);
+    expect(failed.onExpanded).toHaveBeenCalledWith(false);
+    error.mockRestore();
+  });
+
+  it("does not report when the window is destroyed", () => {
+    const { controller, onExpanded } = setup({ destroyed: true });
+    controller.setExpanded(true);
+    expect(onExpanded).not.toHaveBeenCalled();
   });
 
   it("collapsing gives the keyboard back", () => {

@@ -12,6 +12,7 @@ export type OverlayWindow = Pick<
 export type OverlayControllerDeps = {
   display: () => { bounds: Rect };
   makeKey: (handle: Buffer) => PanelResult;
+  onExpanded?: (expanded: boolean) => void;
 };
 
 const MIN_WIDTH = 196;
@@ -45,10 +46,12 @@ export function createOverlayController(win: OverlayWindow, deps: OverlayControl
           console.error(`overlay could not take the keyboard: ${result.reason}`);
           win.setFocusable(false);
         }
+        deps.onExpanded?.(result.ok);
         return;
       }
       win.setFocusable(false);
       win.blur();
+      deps.onExpanded?.(false);
     },
   };
 }
