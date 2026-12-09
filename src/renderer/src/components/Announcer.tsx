@@ -6,7 +6,7 @@ export function Announcer({ view }: { view: AgentsView }) {
   return (
     <>
       <div role="status" aria-live="polite" aria-atomic="true" className="sr-only">
-        {sentence}
+        {view.status === "error" ? "" : sentence}
       </div>
       <div role="alert" className="sr-only">
         {view.status === "error" ? `Can't read Orca: ${view.message}` : ""}

@@ -18,4 +18,10 @@ describe("Announcer", () => {
     render(<Announcer view={{ status: "error", message: "Orca timed out" }} />);
     expect(screen.getByRole("alert").textContent).toBe("Can't read Orca: Orca timed out");
   });
+
+  it("an error is announced once, by the alert", () => {
+    render(<Announcer view={{ status: "error", message: "Orca timed out" }} />);
+    expect(screen.getByRole("status").textContent).toBe("");
+    expect(screen.getByRole("alert").textContent).toBe("Can't read Orca: Orca timed out");
+  });
 });

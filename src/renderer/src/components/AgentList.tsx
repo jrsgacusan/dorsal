@@ -1,5 +1,5 @@
 import { ChevronUp } from "lucide-react";
-import { useEffect, useRef, type KeyboardEvent } from "react";
+import { useEffect, useId, useRef, type KeyboardEvent } from "react";
 import {
   GROUP_ORDER,
   type AgentRow,
@@ -30,38 +30,45 @@ function bodyMaxHeight(): number {
   return Math.max(0, Math.round(window.screen.height * MAX_HEIGHT_RATIO) - HEADER_HEIGHT);
 }
 
-function rowLabel(agent: AgentRow, time: string): string {
-  const words = agent.failed ? "failed" : STATE_WORDS[agent.state];
-  const place = [agent.repo, agent.worktree].filter(Boolean).join(" ");
-  const parts = [agent.title, words];
-  if (place) parts.push(place);
-  if (time) parts.push(`updated ${time} ago`);
-  return parts.join(", ");
-}
-
 function Row({ agent, now }: { agent: AgentRow; now: number }) {
+  const id = useId();
   const time = relativeTime(agent.updatedAt, now);
   const place = [agent.repo, agent.worktree].filter(Boolean).join(" · ");
   const done = agent.state === "done";
+  const labelIds = [`${id}-title`, `${id}-state`];
+  if (place) labelIds.push(`${id}-place`);
+  if (time) labelIds.push(`${id}-time`);
   return (
     <li
       tabIndex={0}
-      aria-label={rowLabel(agent, time)}
-      className="flex gap-2.5 rounded-[10px] px-3 py-2 outline-none hover:bg-row-hover focus-visible:bg-row-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus"
+      aria-labelledby={labelIds.join(" ")}
+      aria-describedby={agent.lastMessage ? `${id}-message` : undefined}
+      className="flex gap-2.5 rounded-[10px] px-3 py-2 outline-hidden hover:bg-row-hover focus-visible:bg-row-hover focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-offset-2 focus-visible:outline-focus"
     >
       <StateMark kind={markKind(agent.state, agent.failed)} className="mt-px shrink-0" />
       <div className="min-w-0 flex-1">
         <div className="flex items-baseline gap-2">
           <span
+            id={`${id}-title`}
             className={`truncate text-[13px] ${done ? "font-medium text-text-2" : "font-semibold text-text-1"}`}
           >
             {agent.title}
           </span>
-          {place && <span className="truncate font-mono text-[11px] text-text-3">{place}</span>}
-          <span className="ml-auto shrink-0 text-[11px] text-text-3 tabular-nums">{time}</span>
+          <span id={`${id}-state`} className="sr-only">
+            {agent.failed ? "failed" : STATE_WORDS[agent.state]}
+          </span>
+          {place && (
+            <span id={`${id}-place`} className="truncate font-mono text-[11px] text-text-3">
+              {place}
+            </span>
+          )}
+          <span id={`${id}-time`} className="ml-auto shrink-0 text-[11px] text-text-3 tabular-nums">
+            {time}
+          </span>
         </div>
         {agent.lastMessage && (
           <p
+            id={`${id}-message`}
             className={`line-clamp-2 text-[12.5px] leading-[17px] ${done ? "text-text-3" : "text-text-2"}`}
           >
             {agent.lastMessage}
@@ -104,6 +111,9 @@ function Body({ view }: { view: AgentsView }) {
     case "loading":
       return <Message heading="Loading agents…" />;
     case "orca-not-running":
+      if (view.message !== "Orca isn't running") {
+        return <Message heading={view.message} detail="Install Orca, or set ORCA_CLI_PATH" />;
+      }
       return (
         <Message heading="Orca isn't running" detail="Dorsal checks again every few seconds" />
       );
@@ -142,7 +152,7 @@ export function AgentList({ view, onCollapse }: { view: AgentsView; onCollapse: 
       tabIndex={-1}
       aria-label="Dorsal agents"
       onKeyDown={onKeyDown}
-      className="relative mx-auto w-[400px] rounded-b-[18px] bg-panel text-text-1 outline-none backdrop-blur before:absolute before:top-0 before:-left-2.5 before:size-2.5 before:bg-[radial-gradient(circle_at_0_100%,transparent_10px,#0a0a0b_10.5px)] after:absolute after:top-0 after:-right-2.5 after:size-2.5 after:bg-[radial-gradient(circle_at_100%_100%,transparent_10px,#0a0a0b_10.5px)]"
+      className="relative mx-auto w-[400px] rounded-b-[18px] bg-panel text-text-1 outline-hidden backdrop-blur before:absolute before:top-0 before:-left-2.5 before:size-2.5 before:bg-[radial-gradient(circle_at_0_100%,transparent_10px,#0a0a0b_10.5px)] after:absolute after:top-0 after:-right-2.5 after:size-2.5 after:bg-[radial-gradient(circle_at_100%_100%,transparent_10px,#0a0a0b_10.5px)]"
     >
       <header className="flex h-11 items-center gap-2 bg-tab px-3 text-[12.5px] font-medium text-text-2">
         {needs > 0 ? (

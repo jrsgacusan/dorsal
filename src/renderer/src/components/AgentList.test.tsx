@@ -53,9 +53,33 @@ describe("AgentList", () => {
     expect(item.textContent).toContain("api · checkout-fix");
     expect(item.textContent).toContain("4m");
     expect(item.textContent).toContain("message a");
-    expect(item.getAttribute("aria-label")).toBe(
-      "title a, working, api checkout-fix, updated 4m ago",
+    expect(screen.getByRole("listitem", { name: "title a working api · checkout-fix 4m" })).toBe(
+      item,
     );
+  });
+
+  it("a row's description is its last message", () => {
+    render(
+      <AgentList view={ready(row({ key: "a", state: "working" }))} onCollapse={() => undefined} />,
+    );
+    const item = screen.getByRole("listitem");
+    const describedBy = item.getAttribute("aria-describedby");
+    expect(describedBy).not.toBeNull();
+    expect(document.getElementById(describedBy ?? "")?.textContent).toBe("message a");
+    expect(item.hasAttribute("aria-label")).toBe(false);
+    expect(item.getAttribute("aria-labelledby")?.split(" ")).not.toContain(describedBy);
+  });
+
+  it("rows draw a solid focus ring", () => {
+    render(<AgentList view={mixed} onCollapse={() => undefined} />);
+    const classes = screen.getAllByRole("listitem").map((item) => item.className.split(" "));
+    for (const list of classes) {
+      expect(list).toContain("focus-visible:outline-solid");
+      expect(list).toContain("outline-hidden");
+      expect(list).not.toContain("outline-none");
+    }
+    const panel = screen.getByRole("region", { name: "Dorsal agents" });
+    expect(panel.className.split(" ")).not.toContain("outline-none");
   });
 
   it("drops the time clause from the row label without a timestamp", () => {
@@ -65,9 +89,9 @@ describe("AgentList", () => {
         onCollapse={() => undefined}
       />,
     );
-    expect(screen.getByRole("listitem").getAttribute("aria-label")).toBe(
-      "title a, needs you, api checkout-fix",
-    );
+    expect(
+      screen.getByRole("listitem", { name: "title a needs you api · checkout-fix" }),
+    ).not.toBeNull();
   });
 
   it("every row is focusable", () => {
@@ -84,7 +108,8 @@ describe("AgentList", () => {
     );
     const item = screen.getByRole("listitem");
     expect(item.querySelector('[data-mark="failed"]')).not.toBeNull();
-    expect(item.getAttribute("aria-label")).toContain("failed");
+    expect(item.getAttribute("aria-labelledby")).not.toBeNull();
+    expect(screen.getByRole("listitem", { name: /failed/ })).toBe(item);
   });
 
   it("shows No agents running in Orca when empty", () => {
@@ -106,6 +131,18 @@ describe("AgentList", () => {
     );
     expect(screen.getByText("Orca isn't running")).not.toBeNull();
     expect(screen.getByText("Dorsal checks again every few seconds")).not.toBeNull();
+  });
+
+  it("shows the not-installed hint", () => {
+    render(
+      <AgentList
+        view={{ status: "orca-not-running", message: "Orca CLI not found" }}
+        onCollapse={() => undefined}
+      />,
+    );
+    expect(screen.getByText("Orca CLI not found")).not.toBeNull();
+    expect(screen.getByText("Install Orca, or set ORCA_CLI_PATH")).not.toBeNull();
+    expect(screen.queryByText("Dorsal checks again every few seconds")).toBeNull();
   });
 
   it("shows Can't read Orca with the message", () => {
@@ -147,7 +184,7 @@ describe("AgentList", () => {
       true,
       true,
     ]);
-    expect(items.map((item) => item.getAttribute("aria-label")?.split(",")[0])).toEqual([
+    expect(items.map((item) => item.querySelector("span")?.textContent)).toEqual([
       "title n1",
       "title n2",
       "title w1",
