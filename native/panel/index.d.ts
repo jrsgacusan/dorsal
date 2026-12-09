@@ -9,4 +9,5 @@ export type PanelInfo = {
 };
 
 export function makeNonActivating(handle: Buffer): boolean;
+export function makeKey(handle: Buffer): boolean;
 export function info(handle: Buffer): PanelInfo | null;
