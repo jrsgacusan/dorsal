@@ -9,3 +9,4 @@ invalid:
   - <div className="active:not-aria-[haspopup]:translate-y-px" />
   - <div className="active:-translate-y-1" />
   - const b = cva("h-2 active:translate-x-px")
+  - "<div className={`a ${b} active:translate-y-px`} />"

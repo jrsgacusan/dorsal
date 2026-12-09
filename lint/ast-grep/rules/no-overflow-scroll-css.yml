@@ -4,4 +4,4 @@ severity: error
 message: Stray scroll containers fight the overlay; use the shared ScrollArea.
 rule:
   kind: declaration
-  regex: ^overflow(-[xy])?\s*:\s*(auto|scroll)
+  regex: ^overflow(-[xy]|-block|-inline)?\s*:[^;]*\b(auto|scroll)\b

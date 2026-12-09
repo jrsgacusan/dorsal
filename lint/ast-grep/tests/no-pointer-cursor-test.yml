@@ -10,3 +10,4 @@ invalid:
   - const b = cva("cursor-pointer")
   - 'const s = { cursor: "pointer" }'
   - '<div style={{ cursor: "pointer" }} />'
+  - "<div className={`a ${b} cursor-pointer`} />"

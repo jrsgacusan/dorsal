@@ -12,3 +12,4 @@ invalid:
   - 'const s = { overflow: "auto" }'
   - 'const s = { overflowY: "scroll" }'
   - '<div style={{ overflowX: "auto" }} />'
+  - "<div className={`a ${b} overflow-auto`} />"
