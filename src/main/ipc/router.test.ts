@@ -27,6 +27,7 @@ function agent(terminal: string | null, sessionId: string | null = null): AgentR
     updatedAt: null,
     terminal,
     sessionId,
+    menu: false,
   };
 }
 
@@ -50,12 +51,24 @@ function setup(
     setInteractive: vi.fn(),
     relocated: vi.fn(),
     setExpanded: vi.fn(),
+    takeKeyboard: vi.fn(),
+    releaseKeyboard: vi.fn(),
     layout: vi.fn((): Layout => tab),
     events: layoutEvents,
   };
   const orca = {
     openTerminal: vi.fn(
       async (): Promise<{ ok: true } | { ok: false; kind: "orca"; message: string }> => ({
+        ok: true,
+      }),
+    ),
+    sendReply: vi.fn(
+      async (
+        _handle: string,
+        _text: string,
+      ): Promise<
+        { ok: true } | { ok: false; kind: "orca" | "prompt-blocked"; message: string }
+      > => ({
         ok: true,
       }),
     ),
@@ -188,6 +201,118 @@ describe("app router", () => {
       ok: false,
       message: "terminal_handle_stale",
     });
+  });
+
+  describe("reply", () => {
+    function two(overrides: Partial<AgentRow> = {}): AgentsView {
+      return {
+        status: "ready",
+        agents: [{ ...agent("term_a"), ...overrides }, agent("term_b")],
+        at: 1,
+      };
+    }
+
+    it("reply sends to the terminal of the agent with that key", async () => {
+      const { createCaller, orca, refresh } = setup(two());
+      expect(await createCaller({}).agents.reply({ key: "term_a", text: "hi" })).toEqual({
+        ok: true,
+      });
+      expect(orca.sendReply).toHaveBeenCalledWith("term_a", "hi");
+      expect(refresh).toHaveBeenCalled();
+    });
+
+    it("reply resolves the key at send time", async () => {
+      const { createCaller, orca } = setup(two());
+      await createCaller({}).agents.reply({ key: "term_a", text: "hi" });
+      expect(orca.sendReply).toHaveBeenCalledTimes(1);
+      expect(orca.sendReply).not.toHaveBeenCalledWith("term_b", "hi");
+    });
+
+    it("reply to a menu agent sends nothing", async () => {
+      const { createCaller, orca } = setup(two({ menu: true }));
+      expect(await createCaller({}).agents.reply({ key: "term_a", text: "hi" })).toEqual({
+        ok: false,
+        reason: "menu",
+        message: "Answer this one in Orca",
+      });
+      expect(orca.sendReply).not.toHaveBeenCalled();
+    });
+
+    it("reply refused with prompt-blocked is a menu", async () => {
+      const { createCaller, orca } = setup(two());
+      orca.sendReply.mockResolvedValueOnce({
+        ok: false,
+        kind: "prompt-blocked",
+        message: "blocked",
+      });
+      expect(await createCaller({}).agents.reply({ key: "term_a", text: "hi" })).toMatchObject({
+        ok: false,
+        reason: "menu",
+      });
+    });
+
+    it("a failed send is reported with Orca's message", async () => {
+      const { createCaller, orca } = setup(two());
+      orca.sendReply.mockResolvedValueOnce({ ok: false, kind: "orca", message: "no pane" });
+      expect(await createCaller({}).agents.reply({ key: "term_a", text: "hi" })).toEqual({
+        ok: false,
+        reason: "failed",
+        message: "no pane",
+      });
+    });
+
+    it("reply to an unknown key fails", async () => {
+      const { createCaller, orca } = setup(two());
+      expect(await createCaller({}).agents.reply({ key: "gone", text: "hi" })).toEqual({
+        ok: false,
+        reason: "failed",
+        message: "That agent is no longer in Orca",
+      });
+      expect(orca.sendReply).not.toHaveBeenCalled();
+    });
+
+    it("reply to an agent with no terminal fails", async () => {
+      const { createCaller, orca } = setup({
+        status: "ready",
+        agents: [{ ...agent("term_a"), key: "k1", terminal: null }],
+        at: 1,
+      });
+      expect(await createCaller({}).agents.reply({ key: "k1", text: "hi" })).toEqual({
+        ok: false,
+        reason: "failed",
+        message: "That agent has no terminal yet",
+      });
+      expect(orca.sendReply).not.toHaveBeenCalled();
+    });
+
+    it("reply while Orca is not ready fails", async () => {
+      const { createCaller, orca } = setup({ status: "loading" });
+      expect(await createCaller({}).agents.reply({ key: "term_a", text: "hi" })).toEqual({
+        ok: false,
+        reason: "failed",
+        message: "Orca isn't ready yet. Try again in a moment",
+      });
+      expect(orca.sendReply).not.toHaveBeenCalled();
+    });
+
+    it("reply rejects blank text", async () => {
+      const { createCaller, orca } = setup(two());
+      await expect(createCaller({}).agents.reply({ key: "term_a", text: "   " })).rejects.toThrow();
+      await expect(createCaller({}).agents.reply({ key: "term_a", text: "" })).rejects.toThrow();
+      await expect(
+        createCaller({}).agents.reply({ key: "term_a", text: "x".repeat(8001) }),
+      ).rejects.toThrow();
+      expect(orca.sendReply).not.toHaveBeenCalled();
+    });
+  });
+
+  it("keyboard take and release", async () => {
+    const { createCaller, overlay } = setup();
+    await createCaller({}).overlay.keyboard({ take: true });
+    expect(overlay.takeKeyboard).toHaveBeenCalledTimes(1);
+    expect(overlay.releaseKeyboard).not.toHaveBeenCalled();
+    await createCaller({}).overlay.keyboard({ take: false });
+    expect(overlay.releaseKeyboard).toHaveBeenCalledTimes(1);
   });
 
   it("conversation streams the watcher's views", async () => {
