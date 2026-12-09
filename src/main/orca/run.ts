@@ -151,8 +151,17 @@ export function createOrcaRunner(
     const binary = findBinary();
     if (!binary) return failure("not-installed", "Orca CLI not found");
     const sent = await invoke("terminal send", binary, replyArgs(handle, text), SendResultSchema);
-    if (!sent.ok) return sent;
-    if ((sent.result as { accepted?: boolean | null }).accepted === false) {
+    if (!sent.ok) {
+      if (sent.kind === "timeout") {
+        return failure(
+          "timeout",
+          "Orca didn't confirm in time. Check the agent's terminal before you retry",
+        );
+      }
+      return sent;
+    }
+    const parsed = SendResultSchema.safeParse(sent.result);
+    if (parsed.success && parsed.data.accepted === false) {
       return failure("orca", "Orca didn't take the reply");
     }
     return { ok: true };

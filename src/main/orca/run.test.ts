@@ -344,11 +344,15 @@ describe("sendReply", () => {
     expect(exec.calls).toHaveLength(0);
   });
 
-  it("reports a timeout", async () => {
+  it("a send timeout says to check the terminal", async () => {
     const exec = fakeExec({ error: Object.assign(new Error("killed"), { killed: true }) });
     const pending = runnerFor(exec).sendReply("term_a", "hi");
     exec.flush();
-    expect(await pending).toMatchObject({ ok: false, kind: "timeout" });
+    expect(await pending).toEqual({
+      ok: false,
+      kind: "timeout",
+      message: "Orca didn't confirm in time. Check the agent's terminal before you retry",
+    });
   });
 });
 

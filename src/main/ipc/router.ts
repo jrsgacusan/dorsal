@@ -72,13 +72,11 @@ const openInput = z.object({ terminal: z.string().min(1) });
 
 const MAX_REPLY = 8000;
 
+const MENU_MESSAGE = "Answer this one in Orca";
+
 const replyInput = z.object({
   key: z.string().min(1),
-  text: z
-    .string()
-    .min(1)
-    .max(MAX_REPLY)
-    .refine((text) => text.trim().length > 0),
+  text: z.string(),
 });
 
 const keyboardInput = z.object({ take: z.boolean() });
@@ -145,6 +143,16 @@ export function createAppRouter(deps: RouterDeps) {
         return { ok: true };
       }),
       reply: t.procedure.input(replyInput).mutation(async ({ input }): Promise<ReplyResult> => {
+        if (input.text.trim() === "") {
+          return { ok: false, reason: "failed", message: "There's nothing to send" };
+        }
+        if (input.text.length > MAX_REPLY) {
+          return {
+            ok: false,
+            reason: "failed",
+            message: `That reply is too long (${MAX_REPLY} characters at most)`,
+          };
+        }
         const view = deps.poller.current();
         if (view.status !== "ready") {
           return {
@@ -158,7 +166,7 @@ export function createAppRouter(deps: RouterDeps) {
           return { ok: false, reason: "failed", message: "That agent is no longer in Orca" };
         }
         if (known.menu) {
-          return { ok: false, reason: "menu", message: "Answer this one in Orca" };
+          return { ok: false, reason: "menu", message: MENU_MESSAGE };
         }
         if (!known.terminal) {
           return { ok: false, reason: "failed", message: "That agent has no terminal yet" };
@@ -167,7 +175,7 @@ export function createAppRouter(deps: RouterDeps) {
         deps.poller.refresh();
         if (sent.ok) return { ok: true };
         if (sent.kind === "prompt-blocked") {
-          return { ok: false, reason: "menu", message: "Answer this one in Orca" };
+          return { ok: false, reason: "menu", message: MENU_MESSAGE };
         }
         return { ok: false, reason: "failed", message: sent.message };
       }),

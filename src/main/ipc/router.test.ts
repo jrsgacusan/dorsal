@@ -295,13 +295,41 @@ describe("app router", () => {
       expect(orca.sendReply).not.toHaveBeenCalled();
     });
 
-    it("reply rejects blank text", async () => {
+    it("reply resolves the key to its own row's terminal", async () => {
+      const { createCaller, orca } = setup({
+        status: "ready",
+        agents: [
+          { ...agent("term_a"), key: "k1" },
+          { ...agent("term_b"), key: "k2" },
+        ],
+        at: 1,
+      });
+      await createCaller({}).agents.reply({ key: "k2", text: "hi" });
+      expect(orca.sendReply).toHaveBeenCalledTimes(1);
+      expect(orca.sendReply).toHaveBeenCalledWith("term_b", "hi");
+    });
+
+    it("a blank reply fails with a readable message", async () => {
       const { createCaller, orca } = setup(two());
-      await expect(createCaller({}).agents.reply({ key: "term_a", text: "   " })).rejects.toThrow();
-      await expect(createCaller({}).agents.reply({ key: "term_a", text: "" })).rejects.toThrow();
-      await expect(
-        createCaller({}).agents.reply({ key: "term_a", text: "x".repeat(8001) }),
-      ).rejects.toThrow();
+      for (const text of ["   ", ""]) {
+        expect(await createCaller({}).agents.reply({ key: "term_a", text })).toEqual({
+          ok: false,
+          reason: "failed",
+          message: "There's nothing to send",
+        });
+      }
+      expect(orca.sendReply).not.toHaveBeenCalled();
+    });
+
+    it("an over-long reply fails with a readable message", async () => {
+      const { createCaller, orca } = setup(two());
+      expect(
+        await createCaller({}).agents.reply({ key: "term_a", text: "x".repeat(8001) }),
+      ).toEqual({
+        ok: false,
+        reason: "failed",
+        message: "That reply is too long (8000 characters at most)",
+      });
       expect(orca.sendReply).not.toHaveBeenCalled();
     });
   });
