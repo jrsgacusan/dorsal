@@ -401,6 +401,9 @@ describe("AgentList", () => {
     );
     const classes = screen.getByRole("region", { name: "Dorsal agents" }).className.split(" ");
     expect(classes).toContain("rounded-[16px]");
+    expect(classes).toContain(
+      "shadow-[0_2px_6px_rgba(0,0,0,0.4),0_0_0_1px_rgba(255,255,255,0.08)]",
+    );
     expect(classes.some((name) => name.startsWith("before:"))).toBe(false);
   });
 });

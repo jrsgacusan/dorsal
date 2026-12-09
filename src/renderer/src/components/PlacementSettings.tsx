@@ -131,7 +131,7 @@ export function PlacementSettings({
       ref={ref}
       tabIndex={-1}
       aria-label="Placement settings"
-      className={`mx-auto min-h-[260px] w-[400px] bg-panel text-text-1 outline-hidden backdrop-blur ${corner ? "rounded-[16px] shadow-[0_8px_24px_rgba(0,0,0,0.45),0_0_0_1px_rgba(255,255,255,0.08)]" : "rounded-b-[18px]"}`}
+      className={`mx-auto min-h-[300px] w-[400px] bg-panel text-text-1 outline-hidden backdrop-blur ${corner ? "rounded-[16px] shadow-[0_2px_6px_rgba(0,0,0,0.4),0_0_0_1px_rgba(255,255,255,0.08)]" : "rounded-b-[18px]"}`}
     >
       <header
         className={`flex h-11 items-center bg-tab px-3 text-[12.5px] font-medium text-text-2 ${corner ? "rounded-t-[16px]" : ""}`}

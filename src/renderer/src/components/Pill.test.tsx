@@ -9,7 +9,7 @@ const NOTCH: Layout = {
   anchor: "menu-bar",
   shape: "notch",
   maxHeight: 589,
-  notch: { width: 186, height: 38, leftEar: 40, rightEar: 66 },
+  notch: { width: 185, height: 32, chin: 26 },
 };
 const CAPSULE: Layout = { anchor: "corner", shape: "capsule", maxHeight: 944, notch: null };
 
@@ -98,7 +98,7 @@ describe("Pill", () => {
     expect(button.querySelector('svg circle[stroke="#71747D"]')).not.toBeNull();
   });
 
-  it("the notch shape draws ears around the camera housing", () => {
+  it("the notch pill is the notch's width with content in the chin", () => {
     render(
       <Pill
         layout={NOTCH}
@@ -108,20 +108,21 @@ describe("Pill", () => {
       />,
     );
     const button = screen.getByRole("button");
-    expect(button.style.width).toBe("292px");
-    expect(button.style.height).toBe("38px");
-    const left = button.querySelector('[data-slot="left-ear"]') as HTMLElement;
-    const right = button.querySelector('[data-slot="right-ear"]') as HTMLElement;
+    expect(button.style.width).toBe("185px");
+    expect(button.style.height).toBe("58px");
     const housing = button.querySelector('[data-slot="housing"]') as HTMLElement;
-    expect(left.style.width).toBe("40px");
-    expect(right.style.width).toBe("66px");
-    expect(left.querySelector('[data-slot="mascot"]')).not.toBeNull();
-    expect(right.textContent).toBe("2");
+    const chin = button.querySelector('[data-slot="chin"]') as HTMLElement;
     expect(housing.getAttribute("aria-hidden")).toBe("true");
-    expect(housing.style.width).toBe("186px");
+    expect(housing.style.height).toBe("32px");
     expect(housing.textContent).toBe("");
+    expect(chin.style.height).toBe("26px");
+    expect(chin.querySelector('[data-slot="mascot"]')).not.toBeNull();
+    expect(chin.textContent).toContain("2");
+    expect(chin.textContent).toContain("need you");
+    expect(housing.querySelector('[data-slot="mascot"]')).toBeNull();
     expect(button.className).toContain("bg-black");
     expect(button.className).toContain("rounded-b-[14px]");
+    expect(button.className).not.toContain("before:");
   });
 
   it("the capsule is round on all corners", () => {
@@ -130,6 +131,9 @@ describe("Pill", () => {
     );
     const classes = screen.getByRole("button").className.split(" ");
     expect(classes).toContain("rounded-full");
+    expect(classes).toContain(
+      "shadow-[0_2px_6px_rgba(0,0,0,0.4),0_0_0_1px_rgba(255,255,255,0.08)]",
+    );
     expect(classes).not.toContain("rounded-t-none");
     expect(classes.some((name) => name.startsWith("before:"))).toBe(false);
   });

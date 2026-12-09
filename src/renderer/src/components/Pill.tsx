@@ -1,5 +1,5 @@
 import type { AgentsView } from "../../../shared/agents";
-import type { Layout } from "../../../shared/layout";
+import type { Layout, NotchLayout } from "../../../shared/layout";
 import { StateMark } from "@/components/StateMark";
 import { Button } from "@/components/ui/button";
 import { type PillSummary, summarize } from "@/lib/summary";
@@ -76,18 +76,12 @@ function Mascot() {
 function NotchPill({
   view,
   pill,
-  notchWidth,
-  leftEar,
-  rightEar,
-  height,
+  notch,
   ...button
 }: {
   view: AgentsView;
   pill: PillSummary;
-  notchWidth: number;
-  leftEar: number;
-  rightEar: number;
-  height: number;
+  notch: NotchLayout;
   "aria-label": string;
   "aria-expanded": boolean;
   onClick: () => void;
@@ -95,34 +89,24 @@ function NotchPill({
   return (
     <Button
       {...button}
-      style={{ width: leftEar + notchWidth + rightEar, height }}
-      className={`${BASE} mx-auto block rounded-t-none rounded-b-[14px] bg-black px-0 [--fillet:#000] hover:bg-black ${FILLETS}`}
+      style={{ width: notch.width, height: notch.height + notch.chin }}
+      className={`${BASE} mx-auto block rounded-t-none rounded-b-[14px] bg-black px-0 hover:bg-black`}
     >
-      <span className="flex h-full items-center">
-        <span
-          data-slot="left-ear"
-          style={{ width: leftEar }}
-          className="flex shrink-0 items-center justify-center"
-        >
-          <Mascot />
-        </span>
-        <span
-          aria-hidden="true"
-          data-slot="housing"
-          style={{ width: notchWidth }}
-          className="shrink-0"
-        />
-        <span
-          data-slot="right-ear"
-          style={{ width: rightEar }}
-          className="flex shrink-0 items-center justify-center"
-        >
-          {pill.needCount !== undefined ? (
-            <Badge count={pill.needCount} />
-          ) : (
-            <PillIcon view={view} pill={pill} />
-          )}
-        </span>
+      <span
+        aria-hidden="true"
+        data-slot="housing"
+        style={{ height: notch.height }}
+        className="block"
+      />
+      <span
+        data-slot="chin"
+        style={{ height: notch.chin }}
+        className="flex items-center gap-1.5 px-2"
+      >
+        <Mascot />
+        <PillIcon view={view} pill={pill} />
+        {pill.needCount !== undefined && <Badge count={pill.needCount} />}
+        <span className="truncate">{pill.text}</span>
       </span>
     </Button>
   );
@@ -147,10 +131,7 @@ export function Pill({
       <NotchPill
         view={view}
         pill={pill}
-        notchWidth={layout.notch.width}
-        leftEar={layout.notch.leftEar}
-        rightEar={layout.notch.rightEar}
-        height={layout.notch.height}
+        notch={layout.notch}
         aria-label={label}
         aria-expanded={expanded}
         onClick={onToggle}
@@ -159,7 +140,7 @@ export function Pill({
   }
   const shape =
     layout.shape === "capsule"
-      ? "rounded-full shadow-[0_8px_24px_rgba(0,0,0,0.45),0_0_0_1px_rgba(255,255,255,0.08)]"
+      ? "rounded-full shadow-[0_2px_6px_rgba(0,0,0,0.4),0_0_0_1px_rgba(255,255,255,0.08)]"
       : `rounded-t-none rounded-b-[16px] ${FILLETS}`;
   return (
     <Button

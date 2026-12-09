@@ -6,6 +6,12 @@ import { Announcer } from "@/components/Announcer";
 import { Pill } from "@/components/Pill";
 import { PlacementSettings } from "@/components/PlacementSettings";
 
+function insetFor(layout: Layout, mode: "pill" | "list" | "settings"): string {
+  if (layout.shape === "capsule") return "p-2";
+  if (layout.shape === "notch" && mode === "pill") return "";
+  return "px-2.5";
+}
+
 export function Overlay({
   view,
   layout,
@@ -76,7 +82,7 @@ export function Overlay({
 
   return (
     <div ref={root} className="w-fit">
-      <div data-slot="inset" className={layout.shape === "capsule" ? "p-2" : "px-2.5"}>
+      <div data-slot="inset" className={insetFor(layout, mode)}>
         {mode === "settings" && (
           <PlacementSettings
             displays={displays}

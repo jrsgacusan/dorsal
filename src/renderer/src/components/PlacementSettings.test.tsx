@@ -35,6 +35,12 @@ describe("PlacementSettings", () => {
     expect(screen.getByRole("heading", { name: "Placement" })).not.toBeNull();
   });
 
+  it("the settings view is tall enough for the picker popup to open below", () => {
+    mount();
+    const region = screen.getByRole("region", { name: "Placement settings" });
+    expect(region.className.split(" ")).toContain("min-h-[300px]");
+  });
+
   it("keyboard: opening Position and choosing Top-right corner calls onChange", async () => {
     const { onChange } = mount();
     const trigger = screen.getByRole("combobox", { name: "Position" });

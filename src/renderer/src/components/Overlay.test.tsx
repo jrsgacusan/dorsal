@@ -12,6 +12,12 @@ const BASE = {
   onPlacementChange: () => undefined,
 };
 const TAB: Layout = { anchor: "menu-bar", shape: "tab", maxHeight: 600, notch: null };
+const NOTCH: Layout = {
+  anchor: "menu-bar",
+  shape: "notch",
+  maxHeight: 589,
+  notch: { width: 185, height: 32, chin: 26 },
+};
 const CAPSULE: Layout = { anchor: "corner", shape: "capsule", maxHeight: 944, notch: null };
 
 type Entry = { contentRect: { width: number; height: number } };
@@ -165,6 +171,35 @@ describe("Overlay", () => {
     );
     const tabInset = tab.container.querySelector('[data-slot="inset"]') as HTMLElement;
     expect(tabInset.className.split(" ")).toContain("px-2.5");
+  });
+
+  it("the collapsed notch pill has no inset", () => {
+    const { container } = render(
+      <Overlay
+        {...BASE}
+        layout={NOTCH}
+        view={view}
+        setSize={() => undefined}
+        setExpanded={() => undefined}
+      />,
+    );
+    const inset = container.querySelector('[data-slot="inset"]') as HTMLElement;
+    expect(inset.className).toBe("");
+  });
+
+  it("the expanded list on a notch display keeps the fillet inset", () => {
+    const { container } = render(
+      <Overlay
+        {...BASE}
+        layout={NOTCH}
+        view={view}
+        setSize={() => undefined}
+        setExpanded={() => undefined}
+      />,
+    );
+    fireEvent.click(screen.getByRole("button", { name: /Show agents/ }));
+    const inset = container.querySelector('[data-slot="inset"]') as HTMLElement;
+    expect(inset.className.split(" ")).toContain("px-2.5");
   });
 
   it("open-settings shows the settings view and takes the keyboard", () => {
