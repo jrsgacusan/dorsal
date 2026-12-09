@@ -318,6 +318,7 @@ export function AgentList({
   onChat,
   initialScrollTop = 0,
   onScrollTopChange,
+  entrance = true,
   layout,
 }: {
   view: AgentsView;
@@ -327,6 +328,7 @@ export function AgentList({
   onChat: (key: string) => void;
   initialScrollTop?: number;
   onScrollTopChange?: (top: number) => void;
+  entrance?: boolean;
   layout: Layout;
 }) {
   const ref = useRef<HTMLElement>(null);
@@ -408,7 +410,12 @@ export function AgentList({
         onViewportScroll={(event) => onScrollTopChange?.(event.currentTarget.scrollTop)}
         style={{ maxHeight: bodyMaxHeight(layout) }}
       >
-        <Body view={view} stagger={firstRender.current} onOpen={onOpen} onChat={onChat} />
+        <Body
+          view={view}
+          stagger={entrance && firstRender.current}
+          onOpen={onOpen}
+          onChat={onChat}
+        />
       </ScrollArea>
     </section>
   );

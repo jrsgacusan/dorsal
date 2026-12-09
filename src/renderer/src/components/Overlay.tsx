@@ -121,6 +121,7 @@ export function Overlay({
   const handled = useRef(0);
 
   const listScrollTop = useRef(0);
+  const returningFromChat = useRef(false);
   const opening = useRef(false);
   const openingTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
 
@@ -146,6 +147,7 @@ export function Overlay({
     if (next === "pill") {
       finishOpening();
       listScrollTop.current = 0;
+      returningFromChat.current = false;
     } else startOpening();
     setMode(next);
   }
@@ -201,6 +203,7 @@ export function Overlay({
 
   function backToList() {
     if (modeRef.current !== "chat") return;
+    returningFromChat.current = true;
     setMode("list");
   }
 
@@ -371,6 +374,7 @@ export function Overlay({
                         onOpenSettings={openSettings}
                         onOpen={onOpen}
                         onChat={openChat}
+                        entrance={!returningFromChat.current}
                         initialScrollTop={listScrollTop.current}
                         onScrollTopChange={(top) => {
                           listScrollTop.current = top;

@@ -684,6 +684,27 @@ describe("AgentList", () => {
       }
     });
 
+    it("skips the entrance stagger when told to", () => {
+      rowProps.length = 0;
+      render(
+        <AgentList
+          layout={TAB}
+          view={first}
+          entrance={false}
+          onCollapse={() => undefined}
+          onOpenSettings={() => undefined}
+          onOpen={noOpen}
+          onChat={noChat}
+        />,
+      );
+      expect(rowProps.length).toBeGreaterThan(0);
+      for (const props of rowProps) expect(props.initial).toBe(false);
+      cleanup();
+      rowProps.length = 0;
+      render(renderView(first));
+      expect(rowProps.at(-1)?.initial).toEqual({ opacity: 0, y: 4 });
+    });
+
     it("keeps a row's key when it moves to another group", () => {
       const { rerender } = render(renderView(ready(row({ key: "a", state: "working" }))));
       expect(screen.queryByText(/^Working/)).not.toBeNull();

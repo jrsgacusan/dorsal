@@ -675,6 +675,26 @@ describe("Overlay", () => {
       return utils;
     }
 
+    function listViewport(): HTMLElement {
+      const root = screen
+        .getByRole("region", { name: "Dorsal agents" })
+        .querySelector('[data-slot="scroll-area"]');
+      return root?.firstElementChild as HTMLElement;
+    }
+
+    async function openChatWithScroll(top: number) {
+      const utils = renderOverlay({ view: chatView });
+      fireEvent.click(screen.getByRole("button", { name: /Show agents/ }));
+      await act(async () => {
+        await new Promise((resolve) => setTimeout(resolve, OPENED_MS));
+      });
+      const viewport = listViewport();
+      viewport.scrollTop = top;
+      fireEvent.scroll(viewport);
+      fireEvent.click(screen.getByRole("listitem"));
+      return utils;
+    }
+
     it("opening a row shows the chat and reports the session", async () => {
       const onChatOpen = vi.fn();
       const setExpanded = vi.fn();
@@ -719,6 +739,26 @@ describe("Overlay", () => {
       );
       expect(screen.getByRole("region", { name: "Dorsal agents" })).not.toBeNull();
       expect(setExpanded).not.toHaveBeenCalledWith(false);
+    });
+
+    it("returns to the same list scroll after the chat", async () => {
+      await openChatWithScroll(120);
+      fireEvent.keyDown(screen.getByRole("region", { name: "Chat with checkout fix" }), {
+        key: "Escape",
+      });
+      await waitFor(() =>
+        expect(screen.getByRole("region", { name: "Dorsal agents" })).not.toBeNull(),
+      );
+      expect(listViewport().scrollTop).toBe(120);
+      fireEvent.click(screen.getByRole("button", { name: "Collapse to the tab" }));
+      await waitFor(() =>
+        expect(screen.queryByRole("region", { name: "Dorsal agents" })).toBeNull(),
+      );
+      fireEvent.click(screen.getByRole("button", { name: /Show agents/ }));
+      await waitFor(() =>
+        expect(screen.getByRole("region", { name: "Dorsal agents" })).not.toBeNull(),
+      );
+      expect(listViewport().scrollTop).toBe(0);
     });
 
     it("closes the conversation when the overlay hides", async () => {
