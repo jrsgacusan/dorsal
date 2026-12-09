@@ -27,6 +27,11 @@ ruleTester.run("orca-command-boundary", orcaCommandBoundary, {
       filename: inModule,
       options,
     },
+    {
+      code: 'const c = ["terminal", "send", "--terminal", h]',
+      filename: inModule,
+      options,
+    },
     { code: 'import { execFile } from "node:child_process"', filename: inModule, options },
     {
       code: 'const p = "/Applications/Orca.app/Contents/Resources/bin/orca"',
@@ -117,13 +122,13 @@ ruleTester.run("orca-command-boundary", orcaCommandBoundary, {
       errors: [{ messageId: "notAllowlisted" }],
     },
     {
-      code: 'const c = ["terminal", "send"]',
+      code: 'const c = ["terminal", "close"]',
       filename: inRunner,
       options,
       errors: [{ messageId: "notAllowlisted" }],
     },
     {
-      code: 'const c = ["terminal", "send", "--text", t]',
+      code: 'const c = ["terminal", "close", "--terminal", t]',
       filename: inModule,
       options,
       errors: [{ messageId: "notAllowlisted" }],

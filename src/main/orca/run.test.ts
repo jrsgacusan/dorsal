@@ -280,6 +280,78 @@ describe("createOrcaRunner", () => {
   });
 });
 
+describe("sendReply", () => {
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  const accepted =
+    '{"ok":true,"result":{"accepted":true,"stages":["input_accepted","turn_started"],"requestId":"r1"}}';
+
+  it("sends terminal send with the reply, enter and wait-submit 5", async () => {
+    const exec = fakeExec({ stdout: accepted });
+    const pending = runnerFor(exec).sendReply("term_a", "line one\nline two");
+    exec.flush();
+    expect(await pending).toEqual({ ok: true });
+    expect(exec.calls[0]?.args).toEqual([
+      "terminal",
+      "send",
+      "--terminal",
+      "term_a",
+      "--text",
+      "line one\nline two",
+      "--enter",
+      "--wait-submit",
+      "5",
+      "--json",
+    ]);
+  });
+
+  it("accepted false is a failure", async () => {
+    const exec = fakeExec({ stdout: '{"ok":true,"result":{"accepted":false}}' });
+    const pending = runnerFor(exec).sendReply("term_a", "hi");
+    exec.flush();
+    expect(await pending).toMatchObject({ ok: false, kind: "orca" });
+  });
+
+  it("agent_prompt_blocked becomes prompt-blocked", async () => {
+    const exec = fakeExec({
+      error: Object.assign(new Error("exit 1"), { code: 1 }),
+      stdout: '{"ok":false,"error":{"code":"agent_prompt_blocked","message":"blocked"}}',
+    });
+    const pending = runnerFor(exec).sendReply("term_a", "hi");
+    exec.flush();
+    expect(await pending).toEqual({ ok: false, kind: "prompt-blocked", message: "blocked" });
+  });
+
+  it("two sends are never deduplicated", async () => {
+    const exec = fakeExec({ stdout: accepted });
+    const runner = runnerFor(exec);
+    const first = runner.sendReply("term_a", "hi");
+    const second = runner.sendReply("term_a", "hi");
+    exec.flush();
+    await Promise.all([first, second]);
+    expect(exec.calls).toHaveLength(2);
+  });
+
+  it("reports a missing CLI without running anything", async () => {
+    const exec = fakeExec({ stdout: accepted });
+    const runner = createOrcaRunner({ execFile: exec.execFile, findBinary: () => undefined });
+    expect(await runner.sendReply("term_a", "hi")).toMatchObject({
+      ok: false,
+      kind: "not-installed",
+    });
+    expect(exec.calls).toHaveLength(0);
+  });
+
+  it("reports a timeout", async () => {
+    const exec = fakeExec({ error: Object.assign(new Error("killed"), { killed: true }) });
+    const pending = runnerFor(exec).sendReply("term_a", "hi");
+    exec.flush();
+    expect(await pending).toMatchObject({ ok: false, kind: "timeout" });
+  });
+});
+
 describe("readAgent", () => {
   afterEach(() => {
     vi.restoreAllMocks();

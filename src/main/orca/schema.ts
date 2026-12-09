@@ -14,6 +14,8 @@ const AgentSchema = z.looseObject({
   displayName: text,
   conversationName: text,
   lastAssistantMessage: text,
+  agentWait: z.unknown().optional(),
+  toolName: text,
   interrupted: z.boolean().nullable().optional(),
   stateStartedAt: count,
   updatedAt: count,
@@ -58,6 +60,12 @@ export const AgentReadResultSchema = z.looseObject({
   limited: z.boolean().nullable().optional(),
   state: text,
   entries: z.array(z.looseObject({ kind: text, role: text, text })).default([]),
+});
+
+export const SendResultSchema = z.looseObject({
+  accepted: z.boolean().nullable().optional(),
+  stages: z.array(z.string()).nullable().optional(),
+  requestId: text,
 });
 
 export const EnvelopeSchema = z.looseObject({
