@@ -8,12 +8,28 @@ import {
   waitFor,
 } from "@testing-library/react";
 import { MotionGlobalConfig } from "motion/react";
-import type { ComponentProps } from "react";
+import type { ComponentProps, ElementType } from "react";
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import type { AgentsView } from "../../../shared/agents";
 import type { Layout } from "../../../shared/layout";
-import { FADE_IN, OPEN_MS } from "../../../shared/motion";
+import { FADE_IN, FADE_OUT, OPEN_MS, RELOCATE_DEADLINE_MS } from "../../../shared/motion";
 import { Overlay } from "./Overlay";
+
+const shapeTransitions = vi.hoisted(() => [] as unknown[]);
+
+vi.mock("motion/react", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("motion/react")>();
+  const { createElement, forwardRef } = await import("react");
+  const Div = actual.motion.div as ElementType;
+  const Recording = forwardRef<HTMLDivElement, Record<string, unknown>>((props, ref) => {
+    if (props["data-slot"] === "shape") shapeTransitions.push(props.transition);
+    return createElement(Div, { ...props, ref });
+  });
+  const motion = new Proxy(actual.motion, {
+    get: (target, key) => (key === "div" ? Recording : Reflect.get(target, key)),
+  });
+  return { ...actual, motion };
+});
 
 const BASE = {
   displays: [{ id: 1, label: "LG", main: true, connected: true }],
@@ -26,6 +42,7 @@ const BASE = {
   onSettled: () => undefined,
   relocate: 0,
   onRelocated: () => undefined,
+  setInteractive: () => undefined,
 };
 const TAB: Layout = { anchor: "menu-bar", shape: "tab", maxHeight: 600, notch: null };
 const NOTCH: Layout = {
@@ -467,6 +484,73 @@ describe("Overlay", () => {
     );
     await waitFor(() => expect(relocating().style.opacity).toBe("1"));
     expect(onRelocated).toHaveBeenCalledTimes(1);
+  });
+
+  it("fades back in when the new layout lands in the same commit as the relocate", async () => {
+    const onRelocated = vi.fn();
+    const { rerender } = renderOverlay({ onRelocated });
+    rerender(
+      <Overlay
+        {...BASE}
+        layout={{ ...TAB }}
+        view={view}
+        setExpanded={() => undefined}
+        relocate={1}
+        onRelocated={onRelocated}
+      />,
+    );
+    await waitFor(() => expect(onRelocated).toHaveBeenCalledWith(1));
+    await waitFor(() => expect(relocating().style.opacity).toBe("1"));
+    expect(onRelocated).toHaveBeenCalledTimes(1);
+  });
+
+  it("fades back in after the deadline when no layout arrives", async () => {
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+    const onRelocated = vi.fn();
+    const { rerender } = renderOverlay({ onRelocated });
+    rerender(
+      <Overlay
+        {...BASE}
+        layout={TAB}
+        view={view}
+        setExpanded={() => undefined}
+        relocate={1}
+        onRelocated={onRelocated}
+      />,
+    );
+    await act(async () => {
+      await Promise.resolve();
+      await Promise.resolve();
+    });
+    await act(async () => {
+      await new Promise((resolve) => requestAnimationFrame(resolve));
+    });
+    expect(onRelocated).toHaveBeenCalledWith(1);
+    expect(relocating().style.opacity).toBe("0");
+    await act(async () => {
+      vi.advanceTimersByTime(RELOCATE_DEADLINE_MS);
+      await Promise.resolve();
+    });
+    await act(async () => {
+      await new Promise((resolve) => requestAnimationFrame(resolve));
+    });
+    expect(relocating().style.opacity).toBe("1");
+  });
+
+  it("closes with a delayed spring and does not delay pill-only layout changes", () => {
+    const { rerender } = renderOverlay();
+    fireEvent.click(screen.getByRole("button", { name: /Show agents/ }));
+    fireEvent.click(screen.getByRole("button", { name: "Collapse to the tab" }));
+    expect(shapeTransitions.at(-1)).toHaveProperty("delay", FADE_OUT.duration);
+    rerender(
+      <Overlay
+        {...BASE}
+        layout={{ ...TAB, maxHeight: 500 }}
+        view={view}
+        setExpanded={() => undefined}
+      />,
+    );
+    expect(shapeTransitions.at(-1)).not.toHaveProperty("delay");
   });
 
   it("does not report a relocation after unmounting", async () => {

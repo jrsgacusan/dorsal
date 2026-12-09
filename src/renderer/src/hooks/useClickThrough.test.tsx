@@ -1,9 +1,16 @@
-import { cleanup, fireEvent, render } from "@testing-library/react";
+import { act, cleanup, fireEvent, render } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { useClickThrough } from "./useClickThrough";
 
-function Harness({ setInteractive }: { setInteractive: (interactive: boolean) => void }) {
-  useClickThrough(setInteractive);
+function Harness({
+  setInteractive,
+  onRecheck,
+}: {
+  setInteractive: (interactive: boolean) => void;
+  onRecheck?: (recheck: () => void) => void;
+}) {
+  const { recheck } = useClickThrough(setInteractive);
+  onRecheck?.(recheck);
   return (
     <div>
       <div data-interactive data-testid="shape">
@@ -14,12 +21,23 @@ function Harness({ setInteractive }: { setInteractive: (interactive: boolean) =>
   );
 }
 
-afterEach(cleanup);
+afterEach(() => {
+  cleanup();
+  vi.restoreAllMocks();
+});
 
 describe("useClickThrough", () => {
+  it("tells main it is not interactive once on mount", () => {
+    const setInteractive = vi.fn();
+    render(<Harness setInteractive={setInteractive} />);
+    expect(setInteractive).toHaveBeenCalledTimes(1);
+    expect(setInteractive).toHaveBeenCalledWith(false);
+  });
+
   it("turns interaction on over a data-interactive element and off elsewhere, once per change", () => {
     const setInteractive = vi.fn();
     const { getByText, getByTestId } = render(<Harness setInteractive={setInteractive} />);
+    setInteractive.mockClear();
     fireEvent.pointerMove(getByTestId("empty"));
     expect(setInteractive).not.toHaveBeenCalled();
     fireEvent.pointerMove(getByText("inside"));
@@ -45,13 +63,58 @@ describe("useClickThrough", () => {
     popup.remove();
   });
 
-  it("turns interaction off when the pointer leaves the page", () => {
+  it("turns interaction off when the pointer leaves the window", () => {
     const setInteractive = vi.fn();
     const { getByTestId } = render(<Harness setInteractive={setInteractive} />);
     fireEvent.pointerMove(getByTestId("shape"));
-    fireEvent.pointerLeave(document);
+    setInteractive.mockClear();
+    fireEvent.mouseLeave(document.documentElement);
+    expect(setInteractive).toHaveBeenCalledTimes(1);
     expect(setInteractive).toHaveBeenLastCalledWith(false);
-    expect(setInteractive).toHaveBeenCalledTimes(2);
+  });
+
+  it("recheck re-reads the element under the last pointer position", () => {
+    const setInteractive = vi.fn();
+    let recheck: () => void = () => undefined;
+    const { getByText, getByTestId } = render(
+      <Harness
+        setInteractive={setInteractive}
+        onRecheck={(next) => {
+          recheck = next;
+        }}
+      />,
+    );
+    fireEvent.pointerMove(getByTestId("empty"), { clientX: 12, clientY: 34 });
+    setInteractive.mockClear();
+    const elementFromPoint = vi.fn();
+    Object.defineProperty(document, "elementFromPoint", {
+      value: elementFromPoint,
+      configurable: true,
+    });
+    elementFromPoint.mockReturnValue(getByText("inside"));
+    act(() => recheck());
+    expect(elementFromPoint).toHaveBeenCalledWith(12, 34);
+    expect(setInteractive).toHaveBeenLastCalledWith(true);
+    elementFromPoint.mockReturnValue(getByTestId("empty"));
+    act(() => recheck());
+    expect(setInteractive).toHaveBeenLastCalledWith(false);
+    Reflect.deleteProperty(document, "elementFromPoint");
+  });
+
+  it("recheck with no known pointer position reports not interactive", () => {
+    const setInteractive = vi.fn();
+    let recheck: () => void = () => undefined;
+    render(
+      <Harness
+        setInteractive={setInteractive}
+        onRecheck={(next) => {
+          recheck = next;
+        }}
+      />,
+    );
+    setInteractive.mockClear();
+    act(() => recheck());
+    expect(setInteractive).not.toHaveBeenCalledWith(true);
   });
 
   it("stops listening after unmount", () => {
@@ -59,6 +122,7 @@ describe("useClickThrough", () => {
     const { getByTestId, unmount } = render(<Harness setInteractive={setInteractive} />);
     const shape = getByTestId("shape");
     unmount();
+    setInteractive.mockClear();
     document.body.appendChild(shape);
     fireEvent.pointerMove(shape);
     expect(setInteractive).not.toHaveBeenCalled();

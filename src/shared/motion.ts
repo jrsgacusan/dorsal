@@ -14,7 +14,9 @@ export const CLOSE_SPRING = {
   bounce: 0,
 } as const;
 export const FADE_OUT = { duration: 0.1, ease: "easeOut" } as const;
-export const FADE_IN = { duration: 0.16, delay: 0.18, ease: "easeOut" } as const;
+export const FADE_IN = { duration: 0.16, delay: 0.28, ease: "easeOut" } as const;
+export const OPENING_MS = OPEN_MS + FADE_IN.delay * 1000;
+export const RELOCATE_DEADLINE_MS = 1200;
 export const RELOCATE_FADE = { duration: 0.18, ease: "easeInOut" } as const;
 export const ROW_STAGGER_S = 0.04;
 

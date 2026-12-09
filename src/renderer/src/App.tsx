@@ -5,7 +5,6 @@ import { useCallback, useEffect, useState } from "react";
 import type { OpenResult } from "../../shared/agents";
 import { Overlay } from "@/components/Overlay";
 import { useAgentsView } from "@/hooks/useAgentsView";
-import { useClickThrough } from "@/hooks/useClickThrough";
 import { useLayout } from "@/hooks/useLayout";
 import { useVisibility } from "@/hooks/useVisibility";
 import { createClient, createQueryClient, TRPCProvider, useTRPC } from "@/lib/trpc";
@@ -94,7 +93,6 @@ function Connected() {
     (next: boolean) => mutateInteractive({ interactive: next }),
     [mutateInteractive],
   );
-  useClickThrough(setInteractive);
   const [relocate, setRelocate] = useState(0);
   useSubscription(
     trpc.overlay.onRelocate.subscriptionOptions(undefined, {
@@ -125,6 +123,7 @@ function Connected() {
       onSettled={onSettled}
       relocate={relocate}
       onRelocated={onRelocated}
+      setInteractive={setInteractive}
     />
   );
 }

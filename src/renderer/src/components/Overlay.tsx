@@ -1,5 +1,5 @@
 import { AnimatePresence, motion, useAnimate } from "motion/react";
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import type { CSSProperties, TransitionEvent } from "react";
 import type { AgentsView, OpenResult } from "../../../shared/agents";
 import type { DisplayOption, Layout, Placement } from "../../../shared/layout";
@@ -13,12 +13,15 @@ import {
   OPEN_EASING,
   OPEN_MS,
   OPEN_SPRING,
+  OPENING_MS,
+  RELOCATE_DEADLINE_MS,
   RELOCATE_FADE,
 } from "../../../shared/motion";
 import { AgentList } from "@/components/AgentList";
 import { Announcer } from "@/components/Announcer";
 import { Pill } from "@/components/Pill";
 import { PlacementSettings } from "@/components/PlacementSettings";
+import { useClickThrough } from "@/hooks/useClickThrough";
 
 type Mode = "pill" | "list" | "settings";
 
@@ -57,8 +60,6 @@ const MOTION_STYLE = {
   "--motion-close-easing": CLOSE_EASING,
 } as CSSProperties;
 
-const OPENING_MS = OPEN_MS + FADE_IN.delay * 1000;
-
 export function Overlay({
   view,
   layout,
@@ -73,6 +74,7 @@ export function Overlay({
   onSettled,
   relocate,
   onRelocated,
+  setInteractive,
 }: {
   view: AgentsView;
   layout: Layout;
@@ -87,9 +89,13 @@ export function Overlay({
   onSettled: (seq: number) => void;
   relocate: number;
   onRelocated: (seq: number) => void;
+  setInteractive: (interactive: boolean) => void;
 }) {
   const [mode, setMode] = useState<Mode>("pill");
   const [scope, animateScope] = useAnimate<HTMLDivElement>();
+  const { recheck } = useClickThrough(setInteractive);
+  const recheckRef = useRef(recheck);
+  recheckRef.current = recheck;
 
   const setExpandedRef = useRef(setExpanded);
   setExpandedRef.current = setExpanded;
@@ -97,8 +103,6 @@ export function Overlay({
   settingsOpenedRef.current = onSettingsOpened;
   const onRelocatedRef = useRef(onRelocated);
   onRelocatedRef.current = onRelocated;
-  const layoutRef = useRef(layout);
-  layoutRef.current = layout;
   const handled = useRef(0);
 
   const opening = useRef(false);
@@ -107,6 +111,11 @@ export function Overlay({
   function finishOpening() {
     opening.current = false;
     clearTimeout(openingTimer.current);
+  }
+
+  function completeLayout() {
+    finishOpening();
+    recheckRef.current();
   }
 
   function startOpening() {
@@ -146,32 +155,81 @@ export function Overlay({
 
   const { visible, seq } = visibility;
   useEffect(() => {
+    recheckRef.current();
     if (!visible || modeRef.current === "pill") return;
     show("pill");
     setExpandedRef.current(false);
   }, [visible, seq]);
 
+  useEffect(() => {
+    const timer = setTimeout(() => recheckRef.current(), OPENING_MS);
+    return () => clearTimeout(timer);
+  }, [mode]);
+
   const relocated = useRef(0);
   const awaiting = useRef<Layout | null>(null);
+  const committedLayout = useRef(layout);
+  const latestLayout = useRef(layout);
+  latestLayout.current = layout;
+
+  const fadedOut = useRef(false);
+
+  const fadeIn = useCallback(() => {
+    awaiting.current = null;
+    fadedOut.current = false;
+    if (scope.current === null) return;
+    Promise.resolve(animateScope(scope.current, { opacity: 1 }, RELOCATE_FADE)).catch(
+      (error: unknown) => {
+        console.error("relocate fade-in failed", error);
+      },
+    );
+  }, [animateScope, scope]);
 
   useEffect(() => {
     if (relocate === 0 || relocate === relocated.current) return;
     relocated.current = relocate;
-    awaiting.current = layoutRef.current;
+    awaiting.current = committedLayout.current;
+    fadedOut.current = false;
     let cancelled = false;
-    void animateScope(scope.current, { opacity: 0 }, RELOCATE_FADE).then(() => {
-      if (!cancelled) onRelocatedRef.current(relocate);
-    });
+    const ack = () => {
+      if (cancelled) return;
+      fadedOut.current = true;
+      onRelocatedRef.current(relocate);
+      if (awaiting.current !== null && awaiting.current !== latestLayout.current) fadeIn();
+    };
+    const deadline = setTimeout(() => {
+      if (!cancelled) fadeIn();
+    }, RELOCATE_DEADLINE_MS);
+    if (scope.current === null) {
+      ack();
+    } else {
+      Promise.resolve(animateScope(scope.current, { opacity: 0 }, RELOCATE_FADE)).then(
+        ack,
+        (error: unknown) => {
+          console.error("relocate fade-out failed", error);
+          ack();
+        },
+      );
+    }
     return () => {
       cancelled = true;
+      clearTimeout(deadline);
     };
-  }, [relocate, animateScope, scope]);
+  }, [relocate, animateScope, scope, fadeIn]);
 
   useEffect(() => {
-    if (awaiting.current === null || awaiting.current === layout) return;
-    awaiting.current = null;
-    void animateScope(scope.current, { opacity: 1 }, RELOCATE_FADE);
-  }, [layout, animateScope, scope]);
+    if (fadedOut.current && awaiting.current !== null && awaiting.current !== layout) fadeIn();
+  }, [layout, fadeIn]);
+
+  useEffect(() => {
+    committedLayout.current = layout;
+  }, [layout]);
+
+  const renderedMode = useRef(mode);
+  const closing = renderedMode.current !== "pill" && mode === "pill";
+  useEffect(() => {
+    renderedMode.current = mode;
+  }, [mode]);
 
   function handleTransitionEnd(event: TransitionEvent<HTMLDivElement>) {
     if (event.target !== event.currentTarget) return;
@@ -201,9 +259,13 @@ export function Overlay({
             className={`relative w-fit bg-tab ${corner ? "ml-auto" : "mx-auto"}`}
             style={shapeStyle(layout, mode)}
             transition={
-              mode === "pill" ? { ...CLOSE_SPRING, delay: FADE_OUT.duration } : OPEN_SPRING
+              mode !== "pill"
+                ? OPEN_SPRING
+                : closing
+                  ? { ...CLOSE_SPRING, delay: FADE_OUT.duration }
+                  : CLOSE_SPRING
             }
-            onLayoutAnimationComplete={finishOpening}
+            onLayoutAnimationComplete={completeLayout}
             onClickCapture={(event) => {
               if (!opening.current) return;
               event.stopPropagation();
@@ -230,6 +292,7 @@ export function Overlay({
               <AnimatePresence mode="popLayout" initial={false}>
                 <motion.div
                   key={mode}
+                  layout
                   initial={{ opacity: 0 }}
                   animate={{ opacity: 1, transition: FADE_IN }}
                   exit={{ opacity: 0, transition: FADE_OUT }}

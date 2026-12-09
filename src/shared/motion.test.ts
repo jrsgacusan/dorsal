@@ -2,7 +2,9 @@ import { describe, expect, it } from "vitest";
 import {
   CLOSE_MS,
   CLOSE_SPRING,
+  FADE_IN,
   FADE_OUT,
+  OPENING_MS,
   OPEN_MS,
   OPEN_SPRING,
   ROW_STAGGER_S,
@@ -33,5 +35,10 @@ describe("motion settings", () => {
 
   it("fades content out faster than the shape closes", () => {
     expect(FADE_OUT.duration).toBeLessThan(CLOSE_SPRING.visualDuration);
+  });
+
+  it("fades content in after most of the open", () => {
+    expect(FADE_IN.delay).toBeGreaterThanOrEqual(0.25);
+    expect(OPENING_MS).toBe(OPEN_MS + FADE_IN.delay * 1000);
   });
 });
