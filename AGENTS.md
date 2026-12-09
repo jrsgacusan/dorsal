@@ -1,0 +1,16 @@
+# Dorsal
+
+Always-on-top macOS overlay (Electron) that shows what Orca's coding agents are doing and lets you answer or chat with one. Work items and the design live in GitHub issues on jrsgacusan/dorsal.
+
+## Rules
+
+- No code comments of any kind, including lint or type suppression directives. The linter enforces this.
+- Do not add Markdown files. This file is the only one; specs, plans and research go in GitHub issues.
+- When an agent makes a mistake, turn it into a lint rule with a test instead of writing guidance.
+- Use established, modern libraries before writing our own UI, state or Electron plumbing.
+- Orca CLI calls live in one module and never use launch, create, rm, hooks or plugin install.
+
+## Work Source
+
+- type: github
+- project: jrsgacusan/dorsal

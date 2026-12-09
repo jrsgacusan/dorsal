@@ -1,0 +1,9 @@
+{
+  "baseBranch": "main",
+  "commitStyle": "conventional-ticket",
+  "docsRoot": "docs/superpowers",
+  "tracker": {
+    "type": "github",
+    "project": "jrsgacusan/dorsal"
+  }
+}
