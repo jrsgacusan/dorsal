@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import type { Layout } from "../../shared/layout";
 import {
   anchoredBounds,
+  buildGeometries,
   collapsedLayout,
   listDisplays,
   resolveDisplay,
@@ -49,6 +50,14 @@ describe("resolveDisplay", () => {
     expect(resolveDisplay([ultrawide, builtIn], 1, 9).id).toBe(1);
     expect(resolveDisplay([builtIn], 1, null).id).toBe(2);
   });
+
+  it("resolveDisplay falls back to the first display when the primary is missing", () => {
+    expect(resolveDisplay([builtIn, leftAbove], 99, null).id).toBe(2);
+  });
+
+  it("resolveDisplay throws on an empty list", () => {
+    expect(() => resolveDisplay([], 1, null)).toThrow("no displays");
+  });
 });
 
 describe("collapsedLayout", () => {
@@ -67,6 +76,33 @@ describe("collapsedLayout", () => {
     expect(collapsedLayout(builtIn, "menu-bar", [near]).notch?.rightEar).toBe(52);
     expect(collapsedLayout(builtIn, "menu-bar", [nearer]).notch?.rightEar).toBe(44);
     expect(collapsedLayout(builtIn, "menu-bar", [elsewhere]).notch?.rightEar).toBe(66);
+  });
+
+  it("status items on another display to the right are ignored", () => {
+    const other = { x: 1600, y: 0, width: 30, height: 38 };
+    expect(collapsedLayout(builtIn, "menu-bar", [other]).notch?.rightEar).toBe(66);
+  });
+
+  it("a status item touching the notch floors the right ear", () => {
+    const touching = { x: 849, y: 0, width: 30, height: 38 };
+    expect(collapsedLayout(builtIn, "menu-bar", [touching]).notch?.rightEar).toBe(44);
+  });
+
+  it("a status item left of the notch is ignored", () => {
+    const left = { x: 400, y: 0, width: 30, height: 38 };
+    expect(collapsedLayout(builtIn, "menu-bar", [left]).notch?.rightEar).toBe(66);
+  });
+
+  it("right ear measures on a display with a non-zero origin", () => {
+    const shifted: DisplayGeometry = {
+      id: 4,
+      label: "Right",
+      bounds: { x: 1512, y: 0, width: 1512, height: 982 },
+      workArea: { x: 1512, y: 38, width: 1512, height: 944 },
+      notch: { left: 2175, right: 2361, height: 38 },
+    };
+    const item = { x: 2421, y: 0, width: 30, height: 38 };
+    expect(collapsedLayout(shifted, "menu-bar", [item]).notch?.rightEar).toBe(52);
   });
 
   it("corner is a capsule as tall as the work area", () => {
@@ -96,6 +132,23 @@ describe("anchoredBounds", () => {
       width: 312,
       height: 38,
     });
+  });
+
+  it("x is clamped into the display when the window nearly fills it", () => {
+    const narrow: DisplayGeometry = {
+      id: 5,
+      label: "Narrow",
+      bounds: { x: 100, y: 0, width: 450, height: 900 },
+      workArea: { x: 100, y: 38, width: 450, height: 862 },
+      notch: { left: 100, right: 286, height: 38 },
+    };
+    const bounds = anchoredBounds(narrow, notchLayout, { width: 440, height: 300 });
+    expect(bounds.x).toBe(100);
+    expect(bounds.x).toBeGreaterThanOrEqual(narrow.bounds.x);
+  });
+
+  it("a notch layout clamps height to maxHeight", () => {
+    expect(anchoredBounds(builtIn, notchLayout, { width: 312, height: 5000 }).height).toBe(589);
   });
 
   it("corner bounds pin the top-right of the work area and grow down-left", () => {
@@ -133,6 +186,35 @@ describe("anchoredBounds", () => {
       width: 196,
       height: 34,
     });
+  });
+});
+
+describe("buildGeometries", () => {
+  const displays = [
+    {
+      id: 1,
+      label: "LG",
+      bounds: ultrawide.bounds,
+      workArea: ultrawide.workArea,
+    },
+    {
+      id: 2,
+      label: "Built-in",
+      bounds: builtIn.bounds,
+      workArea: builtIn.workArea,
+    },
+  ];
+
+  it("joins native notch data by id", () => {
+    const geometries = buildGeometries(displays, [
+      { id: 2, safeAreaTop: 38, notch: { left: 663, right: 849 } },
+    ]);
+    expect(geometries[1]?.notch).toEqual({ left: 663, right: 849, height: 38 });
+    expect(geometries[0]?.notch).toBeNull();
+  });
+
+  it("without native data gives no notch", () => {
+    expect(buildGeometries(displays, []).map((geometry) => geometry.notch)).toEqual([null, null]);
   });
 });
 

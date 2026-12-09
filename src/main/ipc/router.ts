@@ -3,6 +3,7 @@ import { initTRPC } from "@trpc/server";
 import { z } from "zod";
 import type { EventEmitter } from "node:events";
 import type { AgentsView } from "../../shared/agents";
+import { ANCHORS } from "../../shared/layout";
 import type { DisplayOption, Layout, Placement } from "../../shared/layout";
 import type { Poller } from "../agents/poller";
 
@@ -41,7 +42,7 @@ const sizeInput = z.object({
 const expandedInput = z.object({ expanded: z.boolean() });
 
 const placementInput = z.object({
-  anchor: z.enum(["menu-bar", "corner"]),
+  anchor: z.enum(ANCHORS),
   displayId: z.number().int().nullable(),
 });
 

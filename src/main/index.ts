@@ -10,8 +10,7 @@ import { createOrcaRunner } from "./orca";
 import { createOverlayController } from "./overlay/controller";
 import type { PlacementSource } from "./overlay/controller";
 import { trackDisplays } from "./overlay/displays";
-import { listDisplays, resolveDisplay } from "./overlay/placement";
-import type { DisplayGeometry } from "./overlay/placement";
+import { buildGeometries, listDisplays, resolveDisplay } from "./overlay/placement";
 import { createScreenProbe } from "./overlay/screens";
 import { createPillWindow } from "./overlay/window";
 import { makeKeyWindow } from "./panel";
@@ -46,16 +45,7 @@ start({
     const settings = createPlacementSettings(openSettingsStore());
     const placement: PlacementSource = () => {
       const native = probe.screens();
-      const geometries = screen.getAllDisplays().map((display): DisplayGeometry => {
-        const match = native.find((entry) => entry.id === display.id);
-        return {
-          id: display.id,
-          label: display.label,
-          bounds: display.bounds,
-          workArea: display.workArea,
-          notch: match?.notch ? { ...match.notch, height: match.safeAreaTop } : null,
-        };
-      });
+      const geometries = buildGeometries(screen.getAllDisplays(), native);
       const placed = settings.get();
       return {
         geometry: resolveDisplay(geometries, screen.getPrimaryDisplay().id, placed.displayId),

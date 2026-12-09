@@ -23,6 +23,22 @@ function clamp(value: number, min: number, max: number): number {
   return Math.min(Math.max(value, min), max);
 }
 
+export function buildGeometries(
+  displays: { id: number; label: string; bounds: Rect; workArea: Rect }[],
+  native: { id: number; safeAreaTop: number; notch: { left: number; right: number } | null }[],
+): DisplayGeometry[] {
+  return displays.map((display) => {
+    const match = native.find((entry) => entry.id === display.id);
+    return {
+      id: display.id,
+      label: display.label,
+      bounds: display.bounds,
+      workArea: display.workArea,
+      notch: match?.notch ? { ...match.notch, height: match.safeAreaTop } : null,
+    };
+  });
+}
+
 export function pillBounds(display: { bounds: Rect }): Rect {
   const { bounds } = display;
   return {
@@ -56,7 +72,13 @@ function rightEarFor(
   const top = bounds.y;
   const bottom = bounds.y + notch.height;
   const starts = statusItems
-    .filter((item) => item.x >= notch.right && item.y < bottom && item.y + item.height > top)
+    .filter(
+      (item) =>
+        item.x >= notch.right &&
+        item.x < bounds.x + bounds.width &&
+        item.y < bottom &&
+        item.y + item.height > top,
+    )
     .map((item) => item.x);
   const free =
     starts.length > 0 ? Math.min(...starts) - notch.right : bounds.x + bounds.width - notch.right;

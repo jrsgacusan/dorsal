@@ -1,4 +1,6 @@
-export type Anchor = "menu-bar" | "corner";
+export const ANCHORS = ["menu-bar", "corner"] as const;
+
+export type Anchor = (typeof ANCHORS)[number];
 
 export type PillShape = "tab" | "notch" | "capsule";
 

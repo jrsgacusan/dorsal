@@ -1,4 +1,5 @@
 import Store from "electron-store";
+import { ANCHORS } from "../shared/layout";
 import type { Placement } from "../shared/layout";
 
 export type { Placement };
@@ -35,7 +36,7 @@ export function openSettingsStore(): StoreLike {
       placement: {
         type: "object",
         properties: {
-          anchor: { enum: ["menu-bar", "corner"] },
+          anchor: { enum: [...ANCHORS] },
           displayId: { type: ["integer", "null"] },
           displayLabel: { type: ["string", "null"] },
         },
