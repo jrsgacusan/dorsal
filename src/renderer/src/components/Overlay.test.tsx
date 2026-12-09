@@ -694,6 +694,25 @@ describe("Overlay", () => {
       expect(screen.getByText("Which migration should I keep?")).not.toBeNull();
     });
 
+    it("shows the nudge with no pulse when Reduce Motion is on", async () => {
+      vi.stubGlobal(
+        "matchMedia",
+        vi.fn(() => ({
+          matches: true,
+          addEventListener: () => undefined,
+          removeEventListener: () => undefined,
+        })),
+      );
+      try {
+        nudged();
+        await waitFor(() => expect(nudgeRegion()).not.toBeNull());
+        expect(screen.getByText("Which migration should I keep?")).not.toBeNull();
+        expect(pulseGate.started).toBe(0);
+      } finally {
+        vi.unstubAllGlobals();
+      }
+    });
+
     it("pulses the pill before the nudge opens", async () => {
       pulseGate.hold = true;
       nudged();
