@@ -36,13 +36,14 @@ function setup(
   const onExpanded = vi.fn();
   const calls: string[] = [];
   const handle = Buffer.alloc(8);
+  const state = { visible: options.visible ?? true };
   const win = {
     setBounds: vi.fn((rect: unknown) => calls.push(`setBounds:${JSON.stringify(rect)}`)),
     setFocusable: vi.fn((focusable: boolean) => calls.push(`setFocusable:${focusable}`)),
     blur: vi.fn(() => calls.push("blur")),
     getNativeWindowHandle: vi.fn(() => handle),
     isDestroyed: vi.fn(() => options.destroyed ?? false),
-    isVisible: vi.fn(() => options.visible ?? true),
+    isVisible: vi.fn(() => state.visible),
     setIgnoreMouseEvents: vi.fn(),
   };
   const timers: { fn: () => void; ms: number; cancelled: boolean }[] = [];
@@ -71,7 +72,27 @@ function setup(
     onExpanded,
     schedule,
   });
-  return { controller, win, makeKey, calls, handle, source, placement, log, onExpanded, timers };
+  return {
+    controller,
+    win,
+    makeKey,
+    calls,
+    handle,
+    source,
+    placement,
+    log,
+    onExpanded,
+    timers,
+    state,
+  };
+}
+
+function primed(options: Parameters<typeof setup>[0] = {}) {
+  const made = setup(options);
+  made.controller.relayout();
+  made.win.setBounds.mockClear();
+  made.calls.length = 0;
+  return made;
 }
 
 describe("createOverlayController", () => {
@@ -178,7 +199,7 @@ describe("createOverlayController", () => {
   });
 
   it("relayout while visible asks the renderer to fade, then moves on relocated(seq)", () => {
-    const { controller, win, source } = setup();
+    const { controller, win, source } = primed();
     const relocate = vi.fn();
     const layout = vi.fn();
     controller.events.on("relocate", relocate);
@@ -196,7 +217,7 @@ describe("createOverlayController", () => {
   });
 
   it("a stale relocated seq is ignored", () => {
-    const { controller, win, source } = setup();
+    const { controller, win, source } = primed();
     source.anchor = "corner";
     controller.relayout();
     controller.relocated(0);
@@ -209,7 +230,7 @@ describe("createOverlayController", () => {
   });
 
   it("a second relayout before the answer moves only once, to the newest place", () => {
-    const { controller, win, source } = setup();
+    const { controller, win, source } = primed();
     const relocate = vi.fn();
     controller.events.on("relocate", relocate);
     source.geometry = builtIn;
@@ -225,11 +246,10 @@ describe("createOverlayController", () => {
   });
 
   it("relayout falls back to moving when the renderer never answers", () => {
-    const { controller, win, source, timers, log } = setup();
+    const { controller, win, source, timers, log } = primed();
     source.anchor = "corner";
     controller.relayout();
     expect(timers).toHaveLength(1);
-    expect(timers[0]?.ms).toBe(640);
     timers[0]?.fn();
     expect(win.setBounds).toHaveBeenCalledTimes(1);
     expect(log).toHaveBeenCalledWith(expect.stringContaining("not answered"));
@@ -237,8 +257,46 @@ describe("createOverlayController", () => {
     expect(win.setBounds).toHaveBeenCalledTimes(1);
   });
 
+  it("falls back after the relocation fade plus a margin", () => {
+    const { controller, source, timers } = primed();
+    source.anchor = "corner";
+    controller.relayout();
+    expect(timers[0]?.ms).toBe(580);
+  });
+
+  it("the first relayout moves at once even while visible", () => {
+    const { controller, win, source } = setup();
+    const relocate = vi.fn();
+    const layout = vi.fn();
+    controller.events.on("relocate", relocate);
+    controller.events.on("layout", layout);
+    source.anchor = "corner";
+    controller.relayout();
+    expect(win.setBounds).toHaveBeenCalledTimes(1);
+    expect(layout).toHaveBeenCalledTimes(1);
+    expect(relocate).not.toHaveBeenCalled();
+  });
+
+  it("a pending relocation that turns hidden moves at once and ignores the late answer", () => {
+    const { controller, win, source, state, timers } = primed();
+    const relocate = vi.fn();
+    controller.events.on("relocate", relocate);
+    source.anchor = "corner";
+    controller.relayout();
+    expect(relocate).toHaveBeenCalledWith(1);
+    expect(win.setBounds).not.toHaveBeenCalled();
+    state.visible = false;
+    source.geometry = builtIn;
+    controller.relayout();
+    expect(win.setBounds).toHaveBeenCalledTimes(1);
+    expect(win.setBounds).toHaveBeenLastCalledWith({ x: 1032, y: 38, width: 480, height: 944 });
+    expect(timers[0]?.cancelled).toBe(true);
+    controller.relocated(1);
+    expect(win.setBounds).toHaveBeenCalledTimes(1);
+  });
+
   it("an answer cancels the fallback", () => {
-    const { controller, source, timers } = setup();
+    const { controller, source, timers } = primed();
     source.anchor = "corner";
     controller.relayout();
     controller.relocated(1);

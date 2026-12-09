@@ -1,7 +1,7 @@
 import { EventEmitter } from "node:events";
 import type { BrowserWindow } from "electron";
 import type { Anchor, Layout } from "../../shared/layout";
-import { CLOSE_MS } from "../../shared/motion";
+import { RELOCATE_FADE } from "../../shared/motion";
 import type { PanelResult } from "../panel";
 import { collapsedLayout, frameBounds } from "./placement";
 import type { DisplayGeometry, Rect } from "./placement";
@@ -54,7 +54,7 @@ export function createOverlayController(win: OverlayWindow, deps: OverlayControl
   const events = new EventEmitter();
   const log = deps.log ?? ((message: string) => console.error(message));
   const schedule = deps.schedule ?? defaultSchedule;
-  const fallbackMs = deps.fallbackMs ?? CLOSE_MS + 400;
+  const fallbackMs = deps.fallbackMs ?? RELOCATE_FADE.duration * 1000 + 400;
 
   function resolve(): Place {
     const { geometry, anchor } = deps.placement();
@@ -98,7 +98,7 @@ export function createOverlayController(win: OverlayWindow, deps: OverlayControl
         return;
       }
       if (!pending && placed && samePlace(placed, next)) return;
-      if (!win.isVisible()) {
+      if (!placed || !win.isVisible()) {
         if (pending) {
           pending.timer.cancel();
           pending = null;
