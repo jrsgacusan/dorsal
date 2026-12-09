@@ -145,4 +145,11 @@ describe("toAgentRows", () => {
   it("returns no rows for ps-empty", () => {
     expect(toAgentRows(loadPs("ps-empty.json"))).toEqual([]);
   });
+
+  it("an agent with state null maps to working and does not fail the reply", () => {
+    const ps = PsResultSchema.parse({
+      worktrees: [{ agents: [{ address: "t1", state: null }] }],
+    });
+    expect(toAgentRows(ps).map((row) => row.state)).toEqual(["working"]);
+  });
 });

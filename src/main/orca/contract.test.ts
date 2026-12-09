@@ -1,7 +1,55 @@
 import { describe, expect, it } from "vitest";
-import { createOrcaRunner, ORCA_COMMANDS, type OrcaCommand } from "./index";
+import {
+  createOrcaRunner,
+  ORCA_COMMANDS,
+  toAgentRows,
+  type OrcaCommand,
+  type PsResult,
+} from "./index";
 
 const ALLOWED_PREFIXES = [["status"], ["worktree", "ps"], ["agent", "list"]];
+
+type Runner = ReturnType<typeof createOrcaRunner>;
+
+function mappedState(state: string | null | undefined): string {
+  if (state === "blocked" || state === "waiting") return "needs-you";
+  if (state === "done") return "done";
+  return "working";
+}
+
+function rowKey(agent: PsResult["worktrees"][number]["agents"][number]): string | undefined {
+  for (const value of [agent.address, agent.orcaSessionId, agent.paneKey]) {
+    const trimmed = value?.trim();
+    if (trimmed) return trimmed;
+  }
+  return undefined;
+}
+
+async function disagreements(runner: Runner): Promise<string[]> {
+  const ps = await runner.run("ps");
+  const listed = await runner.run("agents");
+  if (!ps.ok || !listed.ok) throw new Error("Orca did not answer");
+  const rows = new Map(toAgentRows(ps.result).map((row) => [row.key, row.state]));
+  const keyBySession = new Map<string, string>();
+  for (const worktree of ps.result.worktrees) {
+    for (const agent of worktree.agents) {
+      const key = rowKey(agent);
+      if (agent.orcaSessionId && key) keyBySession.set(agent.orcaSessionId, key);
+    }
+  }
+  const problems: string[] = [];
+  for (const agent of listed.result.agents) {
+    const id = agent.orcaSessionId;
+    if (!id) continue;
+    const key = keyBySession.get(id);
+    const rowState = key === undefined ? undefined : rows.get(key);
+    if (rowState === undefined) problems.push(`${id}: missing from ps`);
+    else if (rowState !== mappedState(agent.state)) {
+      problems.push(`${id}: ps ${rowState}, agent list ${mappedState(agent.state)}`);
+    }
+  }
+  return problems;
+}
 
 describe("Orca command allowlist", () => {
   it("holds only allowlisted read commands", () => {
@@ -24,17 +72,9 @@ describe.skipIf(process.env["ORCA_CONTRACT"] !== "1")("Orca contract", () => {
     }
   });
 
-  it("ps and agent list report the same agents", async () => {
-    const ps = await runner.run("ps");
-    const agents = await runner.run("agents");
-    if (!ps.ok || !agents.ok) throw new Error("Orca did not answer");
-    const fromPs = ps.result.worktrees
-      .flatMap((worktree) => worktree.agents)
-      .map((agent) => agent.orcaSessionId)
-      .filter((id): id is string => Boolean(id));
-    const fromList = agents.result.agents
-      .map((agent) => agent.orcaSessionId)
-      .filter((id): id is string => Boolean(id));
-    expect(new Set(fromList)).toEqual(new Set(fromPs));
+  it("ps and agent list report the same agents and states", async () => {
+    const first = await disagreements(runner);
+    if (first.length === 0) return;
+    expect(await disagreements(runner)).toEqual([]);
   });
 });

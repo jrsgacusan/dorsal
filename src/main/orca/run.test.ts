@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { ORCA_COMMANDS } from "./commands";
 import { createOrcaRunner, type ExecFileLike } from "./run";
 
@@ -31,6 +31,56 @@ function runnerFor(exec: ReturnType<typeof fakeExec>) {
 }
 
 describe("createOrcaRunner", () => {
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  it("returns schema when worktrees is missing", async () => {
+    vi.spyOn(console, "error").mockImplementation(() => undefined);
+    const exec = fakeExec({ stdout: fixture("ps-no-worktrees.json") });
+    const pending = runnerFor(exec).run("ps");
+    exec.flush();
+    expect(await pending).toMatchObject({ ok: false, kind: "schema" });
+  });
+
+  it("reports output too large, not a timeout, on maxBuffer overflow", async () => {
+    vi.spyOn(console, "error").mockImplementation(() => undefined);
+    const exec = fakeExec({
+      error: Object.assign(new Error("maxBuffer exceeded"), {
+        killed: true,
+        code: "ERR_CHILD_PROCESS_STDIO_MAXBUFFER",
+      }),
+    });
+    const pending = runnerFor(exec).run("ps");
+    exec.flush();
+    expect(await pending).toEqual({
+      ok: false,
+      kind: "spawn",
+      message: "Orca returned too much output",
+    });
+  });
+
+  it("does not show the command line for a failed run", async () => {
+    vi.spyOn(console, "error").mockImplementation(() => undefined);
+    const exec = fakeExec({
+      error: new Error("Command failed: /x/orca worktree ps"),
+      stdout: "",
+    });
+    const pending = runnerFor(exec).run("ps");
+    exec.flush();
+    expect(await pending).toEqual({ ok: false, kind: "spawn", message: "Orca CLI failed" });
+  });
+
+  it("logs why a reply was rejected", async () => {
+    const spy = vi.spyOn(console, "error").mockImplementation(() => undefined);
+    const exec = fakeExec({ stdout: fixture("ps-wrong-shape.json") });
+    const pending = runnerFor(exec).run("ps");
+    exec.flush();
+    await pending;
+    expect(spy).toHaveBeenCalledTimes(1);
+    expect(spy.mock.calls[0]).toContain("ps");
+  });
+
   it("returns the parsed result for ps", async () => {
     const exec = fakeExec({ stdout: fixture("ps-ready.json") });
     const pending = runnerFor(exec).run("ps");

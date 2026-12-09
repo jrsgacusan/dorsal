@@ -3,7 +3,7 @@ import type { PsResult, StatusResult } from "./schema";
 
 type PsAgent = PsResult["worktrees"][number]["agents"][number];
 
-function stateOf(state: string | undefined): AgentState {
+function stateOf(state: string | null | undefined): AgentState {
   if (state === "blocked" || state === "waiting") return "needs-you";
   if (state === "done") return "done";
   return "working";

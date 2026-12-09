@@ -7,7 +7,7 @@ const AgentSchema = z.looseObject({
   paneKey: text,
   address: text,
   orcaSessionId: text,
-  state: z.string().optional(),
+  state: text,
   agentType: text,
   prompt: text,
   taskTitle: text,
@@ -29,7 +29,7 @@ const WorktreeSchema = z.looseObject({
 });
 
 export const PsResultSchema = z.looseObject({
-  worktrees: z.array(WorktreeSchema).default([]),
+  worktrees: z.array(WorktreeSchema),
 });
 
 export const StatusResultSchema = z.looseObject({
