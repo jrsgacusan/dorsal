@@ -140,6 +140,16 @@ describe("Pill", () => {
     }
   });
 
+  it("draws the keyboard focus ring inside the pill so the shape cannot clip it", () => {
+    for (const layout of [TAB, NOTCH, CAPSULE]) {
+      render(
+        <Pill layout={layout} view={ready("done")} expanded={false} onToggle={() => undefined} />,
+      );
+      expect(screen.getByRole("button").className.split(" ")).toContain("focus-visible:ring-inset");
+      cleanup();
+    }
+  });
+
   it("keeps the tab's size", () => {
     render(<Pill layout={TAB} view={ready("done")} expanded={false} onToggle={() => undefined} />);
     expect(screen.getByRole("button").className.split(" ")).toContain("h-[34px]");

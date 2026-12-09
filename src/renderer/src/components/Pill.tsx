@@ -52,7 +52,7 @@ function PillIcon({ view, pill }: { view: AgentsView; pill: PillSummary }) {
 }
 
 const BASE =
-  "relative border-0 bg-transparent py-0 text-[12.5px] leading-[18px] font-medium text-text-2 hover:bg-transparent";
+  "relative border-0 bg-transparent py-0 text-[12.5px] leading-[18px] font-medium text-text-2 hover:bg-transparent focus-visible:ring-inset";
 
 function Badge({ count }: { count: number }) {
   return (
