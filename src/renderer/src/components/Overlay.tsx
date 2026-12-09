@@ -1,17 +1,30 @@
 import { useEffect, useRef, useState } from "react";
+import type { CSSProperties, TransitionEvent } from "react";
 import type { AgentsView } from "../../../shared/agents";
+import { CLOSE_EASING, CLOSE_MS, OPEN_EASING, OPEN_MS } from "../../../shared/motion";
 import { AgentList } from "@/components/AgentList";
 import { Announcer } from "@/components/Announcer";
 import { Pill } from "@/components/Pill";
+
+const MOTION_STYLE = {
+  "--motion-open-ms": `${OPEN_MS}ms`,
+  "--motion-close-ms": `${CLOSE_MS}ms`,
+  "--motion-open-easing": OPEN_EASING,
+  "--motion-close-easing": CLOSE_EASING,
+} as CSSProperties;
 
 export function Overlay({
   view,
   setSize,
   setExpanded,
+  visibility,
+  onSettled,
 }: {
   view: AgentsView;
   setSize: (size: { width: number; height: number }) => void;
   setExpanded: (expanded: boolean) => void;
+  visibility: { visible: boolean; seq: number };
+  onSettled: (seq: number) => void;
 }) {
   const [expanded, setExpandedState] = useState(false);
   const root = useRef<HTMLDivElement>(null);
@@ -41,8 +54,22 @@ export function Overlay({
     setExpanded(next);
   }
 
+  function handleTransitionEnd(event: TransitionEvent<HTMLDivElement>) {
+    if (event.target !== event.currentTarget) return;
+    if (event.propertyName !== "opacity" || visibility.visible) return;
+    onSettled(visibility.seq);
+    if (expanded) change(false);
+  }
+
   return (
-    <div ref={root} className="w-fit">
+    <div
+      ref={root}
+      className="dorsal-shape w-fit"
+      data-slot="shape"
+      data-visible={visibility.visible ? "true" : "false"}
+      style={MOTION_STYLE}
+      onTransitionEnd={handleTransitionEnd}
+    >
       <div className="px-2.5">
         {expanded ? (
           <AgentList view={view} onCollapse={() => change(false)} />
