@@ -53,7 +53,7 @@ export function createPoller(deps: PollerDeps) {
   let mode: OverlayMode = "collapsed";
   let busy = false;
   let pollAgain = false;
-  let loggedMs: number | null | undefined;
+  let loggedPlan: { ms: number | null; reason: string } | undefined;
   let lastEmitAt = 0;
 
   function publish(next: AgentsView) {
@@ -84,8 +84,8 @@ export function createPoller(deps: PollerDeps) {
   }
 
   function logPlan(plan: { ms: number | null; reason: string }) {
-    if (plan.ms === loggedMs) return;
-    loggedMs = plan.ms;
+    if (loggedPlan && plan.ms === loggedPlan.ms && plan.reason === loggedPlan.reason) return;
+    loggedPlan = plan;
     log(`poll interval ${plan.ms === null ? "off" : `${plan.ms} ms`} (${plan.reason})`);
   }
 
@@ -99,6 +99,7 @@ export function createPoller(deps: PollerDeps) {
   }
 
   async function readView(): Promise<AgentsView> {
+    busy = false;
     if (view.status === "orca-not-running") {
       const status = await deps.runner.run("status");
       if (status.ok && isOrcaDown(status.result)) return view;
