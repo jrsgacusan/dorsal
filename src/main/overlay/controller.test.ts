@@ -162,6 +162,20 @@ describe("createOverlayController", () => {
     error.mockRestore();
   });
 
+  it("a failed takeKeyboard while expanded keeps the panel focusable", () => {
+    const error = vi.spyOn(console, "error").mockImplementation(() => undefined);
+    const { controller, calls, makeKey } = setup();
+    controller.setExpanded(true);
+    calls.length = 0;
+    makeKey.mockImplementationOnce(() => {
+      calls.push("makeKey");
+      return { ok: false, reason: "no window" };
+    });
+    controller.takeKeyboard();
+    expect(calls).toEqual(["setFocusable:true", "makeKey"]);
+    error.mockRestore();
+  });
+
   it("takeKeyboard makes the panel focusable then key", () => {
     const { controller, calls, makeKey, handle } = setup();
     controller.takeKeyboard();

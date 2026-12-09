@@ -90,7 +90,7 @@ export function createOverlayController(win: OverlayWindow, deps: OverlayControl
     const result = deps.makeKey(win.getNativeWindowHandle());
     if (!result.ok) {
       console.error(`overlay could not take the keyboard: ${result.reason}`);
-      win.setFocusable(false);
+      if (!expanded) win.setFocusable(false);
     }
   }
 
@@ -145,12 +145,13 @@ export function createOverlayController(win: OverlayWindow, deps: OverlayControl
     },
     setExpanded(next: boolean) {
       if (win.isDestroyed()) return;
-      expanded = next;
       if (next) {
         grabKeyboard();
+        expanded = true;
         deps.onExpanded?.(true);
         return;
       }
+      expanded = false;
       win.setFocusable(false);
       win.blur();
       deps.onExpanded?.(false);
