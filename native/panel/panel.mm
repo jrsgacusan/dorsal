@@ -77,11 +77,12 @@ static Napi::Value Info(const Napi::CallbackInfo &info) {
 static Napi::Value Screens(const Napi::CallbackInfo &info) {
   Napi::Env env = info.Env();
   NSArray<NSScreen *> *screens = NSScreen.screens;
-  Napi::Array result = Napi::Array::New(env, screens.count);
+  Napi::Array result = Napi::Array::New(env);
   uint32_t index = 0;
   for (NSScreen *screen in screens) {
-    Napi::Object entry = Napi::Object::New(env);
     NSNumber *number = screen.deviceDescription[@"NSScreenNumber"];
+    if (!number) continue;
+    Napi::Object entry = Napi::Object::New(env);
     entry.Set("id", Napi::Number::New(env, number.unsignedIntValue));
     entry.Set("safeAreaTop", Napi::Number::New(env, screen.safeAreaInsets.top));
     NSRect left = screen.auxiliaryTopLeftArea;
