@@ -5,22 +5,24 @@ import {
   toAgentRows,
   type OrcaFailure,
   type OrcaResult,
-  type PsResult,
-  type StatusResult,
+  type OrcaResultFor,
 } from "../orca";
 
 type Scheduled = { cancel(): void };
 
 export type PollerDeps = {
-  runner: { run: (key: "ps" | "status") => Promise<OrcaResult<unknown>> };
+  runner: { run<K extends "ps" | "status">(key: K): Promise<OrcaResult<OrcaResultFor<K>>> };
+  refreshMs?: number;
   intervalMs?: number;
   now?: () => number;
   schedule?: (fn: () => void, ms: number) => Scheduled;
 };
 
 const DEFAULT_INTERVAL_MS = 5000;
+const DEFAULT_REFRESH_MS = 15000;
+
 function checksStatus(kind: OrcaFailure["kind"]): boolean {
-  return kind === "spawn" || kind === "orca";
+  return kind === "spawn" || kind === "orca" || kind === "timeout";
 }
 
 function defaultSchedule(fn: () => void, ms: number): Scheduled {
@@ -33,8 +35,13 @@ function withoutTime(view: AgentsView): string {
   return JSON.stringify(view);
 }
 
+function logFailure(error: unknown) {
+  console.error("poller", error);
+}
+
 export function createPoller(deps: PollerDeps) {
   const intervalMs = deps.intervalMs ?? DEFAULT_INTERVAL_MS;
+  const refreshMs = deps.refreshMs ?? DEFAULT_REFRESH_MS;
   const now = deps.now ?? Date.now;
   const schedule = deps.schedule ?? defaultSchedule;
   const events = new EventEmitter();
@@ -42,11 +49,20 @@ export function createPoller(deps: PollerDeps) {
   let running = false;
   let polling = false;
   let pending: Scheduled | undefined;
+  let lastEmitAt = 0;
 
   function publish(next: AgentsView) {
     const changed = withoutTime(next) !== withoutTime(view);
     view = next;
-    if (changed) events.emit("change", view);
+    const time = now();
+    const stale = next.status === "ready" && time - lastEmitAt >= refreshMs;
+    if (!changed && !stale) return;
+    lastEmitAt = time;
+    try {
+      events.emit("change", view);
+    } catch (error) {
+      console.error("poller", error);
+    }
   }
 
   async function viewAfterFailure(failure: OrcaFailure): Promise<AgentsView> {
@@ -55,7 +71,7 @@ export function createPoller(deps: PollerDeps) {
     }
     if (checksStatus(failure.kind)) {
       const status = await deps.runner.run("status");
-      if (status.ok && isOrcaDown(status.result as StatusResult)) {
+      if (status.ok && isOrcaDown(status.result)) {
         return { status: "orca-not-running", message: "Orca isn't running" };
       }
     }
@@ -65,7 +81,7 @@ export function createPoller(deps: PollerDeps) {
   async function readView(): Promise<AgentsView> {
     const ps = await deps.runner.run("ps");
     if (ps.ok) {
-      return { status: "ready", agents: toAgentRows(ps.result as PsResult), at: now() };
+      return { status: "ready", agents: toAgentRows(ps.result), at: now() };
     }
     return viewAfterFailure(ps);
   }
@@ -79,13 +95,13 @@ export function createPoller(deps: PollerDeps) {
       publish({ status: "error", message: error instanceof Error ? error.message : String(error) });
     } finally {
       polling = false;
+      if (running) pending = schedule(tick, intervalMs);
     }
-    if (running) pending = schedule(tick, intervalMs);
   }
 
   function tick() {
     pending = undefined;
-    if (running) void poll();
+    if (running) poll().catch(logFailure);
   }
 
   return {
@@ -94,7 +110,7 @@ export function createPoller(deps: PollerDeps) {
     start() {
       if (running) return;
       running = true;
-      void poll();
+      poll().catch(logFailure);
     },
     stop() {
       running = false;

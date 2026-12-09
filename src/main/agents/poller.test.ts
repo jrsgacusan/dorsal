@@ -1,7 +1,7 @@
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import type { AgentsView } from "../../shared/agents";
 import type { OrcaFailure, OrcaResult } from "../orca";
-import { createPoller } from "./poller";
+import { createPoller, type PollerDeps } from "./poller";
 
 type Key = "ps" | "status";
 type Reply = OrcaResult<unknown> | Promise<OrcaResult<unknown>>;
@@ -25,7 +25,11 @@ const fail = (kind: OrcaFailure["kind"], message: string): OrcaResult<unknown> =
 const statusUp = ok({ app: { running: true }, runtime: { reachable: true } });
 const statusDown = ok({ app: { running: false }, runtime: { reachable: false } });
 
-function setup(replies: Partial<Record<Key, Reply[]>>, intervalMs?: number) {
+function setup(
+  replies: Partial<Record<Key, Reply[]>>,
+  intervalMs?: number,
+  options: { manualClock?: boolean } = {},
+) {
   const queues: Record<Key, Reply[]> = {
     ps: [...(replies.ps ?? [])],
     status: [...(replies.status ?? [])],
@@ -33,17 +37,16 @@ function setup(replies: Partial<Record<Key, Reply[]>>, intervalMs?: number) {
   const calls: Key[] = [];
   const ticks: Array<{ fn: () => void; ms: number; cancelled: boolean }> = [];
   let clock = 0;
+  const run = async (key: Key) => {
+    calls.push(key);
+    const next = queues[key].length > 1 ? queues[key].shift() : queues[key][0];
+    if (!next) throw new Error(`no reply queued for ${key}`);
+    return next;
+  };
   const poller = createPoller({
-    runner: {
-      run: async (key) => {
-        calls.push(key);
-        const next = queues[key].length > 1 ? queues[key].shift() : queues[key][0];
-        if (!next) throw new Error(`no reply queued for ${key}`);
-        return next;
-      },
-    },
+    runner: { run: run as PollerDeps["runner"]["run"] },
     ...(intervalMs === undefined ? {} : { intervalMs }),
-    now: () => ++clock,
+    now: () => (options.manualClock ? clock : ++clock),
     schedule: (fn, ms) => {
       const tick = { fn, ms, cancelled: false };
       ticks.push(tick);
@@ -56,12 +59,24 @@ function setup(replies: Partial<Record<Key, Reply[]>>, intervalMs?: number) {
   });
   const emitted: AgentsView[] = [];
   poller.events.on("change", (view: AgentsView) => emitted.push(view));
-  return { poller, calls, ticks, emitted };
+  return {
+    poller,
+    calls,
+    ticks,
+    emitted,
+    setNow: (value: number) => {
+      clock = value;
+    },
+  };
 }
 
 const settle = () => new Promise<void>((resolve) => setTimeout(resolve, 0));
 
 describe("createPoller", () => {
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
   it("starts loading and becomes ready after the first poll", async () => {
     const { poller } = setup({ ps: [ok(psWith("working", "waiting"))] });
     expect(poller.current()).toEqual({ status: "loading" });
@@ -206,5 +221,82 @@ describe("createPoller", () => {
     poller.start();
     await settle();
     expect(ticks[0]?.ms).toBe(250);
+  });
+
+  it("keeps polling when a change listener throws", async () => {
+    const errorSpy = vi.spyOn(console, "error").mockImplementation(() => undefined);
+    const { poller, ticks, calls } = setup({
+      ps: [ok(psWith("working")), ok(psWith("done"))],
+    });
+    poller.events.on("change", () => {
+      throw new Error("listener broke");
+    });
+    poller.start();
+    await settle();
+    expect(errorSpy).toHaveBeenCalled();
+    expect(ticks).toHaveLength(1);
+    ticks[0]?.fn();
+    await settle();
+    expect(calls).toEqual(["ps", "ps"]);
+  });
+
+  it("a rejected runner gives the error view and polling continues", async () => {
+    const { poller, ticks } = setup({ ps: [] });
+    poller.start();
+    await settle();
+    expect(poller.current()).toEqual({ status: "error", message: "no reply queued for ps" });
+    expect(ticks).toHaveLength(1);
+  });
+
+  it("checks status after a timeout and shows orca-not-running", async () => {
+    const { poller, calls } = setup({
+      ps: [fail("timeout", "Orca timed out")],
+      status: [statusDown],
+    });
+    poller.start();
+    await settle();
+    expect(calls).toEqual(["ps", "status"]);
+    expect(poller.current()).toEqual({ status: "orca-not-running", message: "Orca isn't running" });
+  });
+
+  it("checks status after a spawn failure", async () => {
+    const { poller, calls } = setup({
+      ps: [fail("spawn", "Orca CLI failed")],
+      status: [statusDown],
+    });
+    poller.start();
+    await settle();
+    expect(calls).toEqual(["ps", "status"]);
+    expect(poller.current().status).toBe("orca-not-running");
+  });
+
+  it("re-emits an unchanged ready view after refreshMs", async () => {
+    const { poller, ticks, emitted, setNow } = setup({ ps: [ok(psWith("working"))] }, undefined, {
+      manualClock: true,
+    });
+    poller.start();
+    await settle();
+    expect(emitted).toHaveLength(1);
+    for (const [index, time] of [5000, 10000, 15000].entries()) {
+      setNow(time);
+      ticks[index]?.fn();
+      await settle();
+    }
+    expect(emitted).toHaveLength(2);
+    expect(emitted[1]).toMatchObject({ status: "ready", at: 15000 });
+  });
+
+  it("does not re-emit an unchanged view before refreshMs", async () => {
+    const { poller, ticks, emitted, setNow } = setup({ ps: [ok(psWith("working"))] }, undefined, {
+      manualClock: true,
+    });
+    poller.start();
+    await settle();
+    for (const [index, time] of [5000, 10000, 14999].entries()) {
+      setNow(time);
+      ticks[index]?.fn();
+      await settle();
+    }
+    expect(emitted).toHaveLength(1);
   });
 });
