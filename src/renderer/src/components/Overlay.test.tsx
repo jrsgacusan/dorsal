@@ -10,7 +10,7 @@ import {
 import { MotionGlobalConfig } from "motion/react";
 import type { ComponentProps, ElementType } from "react";
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
-import type { AgentsView } from "../../../shared/agents";
+import type { AgentRow, AgentsView } from "../../../shared/agents";
 import type { Layout } from "../../../shared/layout";
 import {
   FADE_IN,
@@ -24,9 +24,15 @@ import { Overlay } from "./Overlay";
 
 const shapeTransitions = vi.hoisted(() => [] as unknown[]);
 
+const pulseGate = vi.hoisted(() => ({
+  hold: false,
+  started: 0,
+  release: null as (() => void) | null,
+}));
+
 vi.mock("motion/react", async (importOriginal) => {
   const actual = await importOriginal<typeof import("motion/react")>();
-  const { createElement, forwardRef } = await import("react");
+  const { createElement, forwardRef, useMemo } = await import("react");
   const Div = actual.motion.div as ElementType;
   const Recording = forwardRef<HTMLDivElement, Record<string, unknown>>((props, ref) => {
     if (props["data-slot"] === "shape") shapeTransitions.push(props.transition);
@@ -35,7 +41,27 @@ vi.mock("motion/react", async (importOriginal) => {
   const motion = new Proxy(actual.motion, {
     get: (target, key) => (key === "div" ? Recording : Reflect.get(target, key)),
   });
-  return { ...actual, motion };
+  const useAnimate = () => {
+    const [scope, animate] = actual.useAnimate();
+    const wrapped = useMemo(
+      () =>
+        ((element: Element, keyframes: Record<string, unknown>, options: unknown) => {
+          if ("scale" in keyframes) {
+            pulseGate.started += 1;
+            if (pulseGate.hold) {
+              const held = new Promise<undefined>((resolve) => {
+                pulseGate.release = () => resolve(undefined);
+              });
+              return Object.assign(held, { cancel: () => undefined, stop: () => undefined });
+            }
+          }
+          return (animate as (...args: unknown[]) => unknown)(element, keyframes, options);
+        }) as unknown as typeof animate,
+      [animate],
+    );
+    return [scope, wrapped] as typeof actual.useAnimate extends () => infer R ? R : never;
+  };
+  return { ...actual, motion, useAnimate };
 });
 
 const BASE = {
@@ -50,6 +76,9 @@ const BASE = {
   relocate: 0,
   onRelocated: () => undefined,
   setInteractive: () => undefined,
+  nudge: null,
+  onDismissNudge: () => undefined,
+  onSeen: () => undefined,
 };
 const TAB: Layout = { anchor: "menu-bar", shape: "tab", maxHeight: 600, notch: null };
 const NOTCH: Layout = {
@@ -66,6 +95,9 @@ beforeAll(() => {
 
 afterEach(() => {
   cleanup();
+  pulseGate.hold = false;
+  pulseGate.started = 0;
+  pulseGate.release = null;
   vi.useRealTimers();
 });
 
@@ -633,5 +665,152 @@ describe("Overlay", () => {
     cleanup();
     renderOverlay({ layout: TAB });
     expect(drawn().style.transformOrigin).not.toContain("right");
+  });
+
+  describe("nudge", () => {
+    const asking: AgentRow = {
+      key: "q",
+      state: "needs-you",
+      failed: false,
+      title: "checkout fix",
+      repo: "api",
+      worktree: "main",
+      lastMessage: "Which migration should I keep?",
+      updatedAt: 1000,
+      terminal: "term_q",
+    };
+    const askingView: AgentsView = { status: "ready", agents: [asking], at: 5000 };
+    const nudge = { agent: asking, id: "q:1000" };
+
+    function nudged(props: Props = {}) {
+      return renderOverlay({ view: askingView, nudge, ...props });
+    }
+
+    const nudgeRegion = () => screen.queryByRole("region", { name: "Dorsal nudge" });
+
+    it("shows the nudge with the question when an agent needs you", async () => {
+      nudged();
+      await waitFor(() => expect(nudgeRegion()).not.toBeNull());
+      expect(screen.getByText("Which migration should I keep?")).not.toBeNull();
+    });
+
+    it("shows the nudge with no pulse when Reduce Motion is on", async () => {
+      vi.stubGlobal(
+        "matchMedia",
+        vi.fn(() => ({
+          matches: true,
+          addEventListener: () => undefined,
+          removeEventListener: () => undefined,
+        })),
+      );
+      try {
+        nudged();
+        await waitFor(() => expect(nudgeRegion()).not.toBeNull());
+        expect(screen.getByText("Which migration should I keep?")).not.toBeNull();
+        expect(pulseGate.started).toBe(0);
+      } finally {
+        vi.unstubAllGlobals();
+      }
+    });
+
+    it("pulses the pill before the nudge opens", async () => {
+      pulseGate.hold = true;
+      nudged();
+      await waitFor(() => expect(pulseGate.started).toBe(1));
+      expect(nudgeRegion()).toBeNull();
+      act(() => pulseGate.release?.());
+      await waitFor(() => expect(nudgeRegion()).not.toBeNull());
+    });
+
+    it("pulses once per nudge id", async () => {
+      const { rerender } = nudged();
+      await waitFor(() => expect(nudgeRegion()).not.toBeNull());
+      rerender(
+        <Overlay
+          {...BASE}
+          layout={TAB}
+          view={askingView}
+          setExpanded={() => undefined}
+          nudge={null}
+        />,
+      );
+      await waitFor(() => expect(nudgeRegion()).toBeNull());
+      rerender(
+        <Overlay
+          {...BASE}
+          layout={TAB}
+          view={askingView}
+          setExpanded={() => undefined}
+          nudge={nudge}
+        />,
+      );
+      await waitFor(() => expect(nudgeRegion()).not.toBeNull());
+      expect(pulseGate.started).toBe(1);
+    });
+
+    it("showing the nudge never calls setExpanded", async () => {
+      const setExpanded = vi.fn();
+      nudged({ setExpanded });
+      await waitFor(() => expect(nudgeRegion()).not.toBeNull());
+      expect(setExpanded).not.toHaveBeenCalled();
+    });
+
+    it("Dismiss shrinks back to the pill and calls onDismissNudge", async () => {
+      const setExpanded = vi.fn();
+      const onDismissNudge = vi.fn();
+      nudged({ setExpanded, onDismissNudge });
+      await waitFor(() => expect(nudgeRegion()).not.toBeNull());
+      fireEvent.click(screen.getByRole("button", { name: "Dismiss" }));
+      expect(onDismissNudge).toHaveBeenCalledTimes(1);
+      await waitFor(() => expect(nudgeRegion()).toBeNull());
+      expect(screen.getByRole("button", { name: /Show agents/ })).not.toBeNull();
+      expect(setExpanded).not.toHaveBeenCalled();
+    });
+
+    it("Show in list marks the agent seen, opens the list and focuses that row", async () => {
+      const setExpanded = vi.fn();
+      const onSeen = vi.fn();
+      const onDismissNudge = vi.fn();
+      nudged({ setExpanded, onSeen, onDismissNudge });
+      await waitFor(() => expect(nudgeRegion()).not.toBeNull());
+      fireEvent.click(screen.getByRole("button", { name: "Show in list" }));
+      expect(onSeen).toHaveBeenCalledWith(asking);
+      expect(onDismissNudge).toHaveBeenCalledTimes(1);
+      expect(setExpanded).toHaveBeenCalledWith(true);
+      await waitFor(() => expect(screen.getByRole("listitem")).toBe(document.activeElement));
+    });
+
+    it("clears the nudge back to the pill when nudge becomes null", async () => {
+      const setExpanded = vi.fn();
+      const { rerender } = nudged({ setExpanded });
+      await waitFor(() => expect(nudgeRegion()).not.toBeNull());
+      rerender(
+        <Overlay {...BASE} layout={TAB} view={askingView} setExpanded={setExpanded} nudge={null} />,
+      );
+      await waitFor(() => expect(nudgeRegion()).toBeNull());
+      expect(screen.getByRole("button", { name: /Show agents/ })).not.toBeNull();
+      expect(setExpanded).not.toHaveBeenCalled();
+    });
+
+    it("does not open the nudge while hidden", async () => {
+      nudged({ visibility: { visible: false, seq: 1 } });
+      await act(async () => undefined);
+      expect(nudgeRegion()).toBeNull();
+      expect(pulseGate.started).toBe(0);
+      expect(screen.getByRole("button", { name: /Show agents/ })).not.toBeNull();
+    });
+
+    it("does not open the nudge over the list when the pulse ends after the list opened", async () => {
+      pulseGate.hold = true;
+      const onDismissNudge = vi.fn();
+      nudged({ onDismissNudge });
+      await waitFor(() => expect(pulseGate.started).toBe(1));
+      fireEvent.click(screen.getByRole("button", { name: /Show agents/ }));
+      expect(onDismissNudge).toHaveBeenCalledTimes(1);
+      act(() => pulseGate.release?.());
+      await act(async () => undefined);
+      expect(nudgeRegion()).toBeNull();
+      expect(screen.getByRole("region", { name: "Dorsal agents" })).not.toBeNull();
+    });
   });
 });

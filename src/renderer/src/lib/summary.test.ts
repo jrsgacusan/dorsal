@@ -38,6 +38,19 @@ describe("summarize", () => {
     });
   });
 
+  it("summarizes unseen turns as Your turn without amber", () => {
+    const one = summarize(ready("your-turn"));
+    expect(one.sentence).toBe("1 agent ended a turn");
+    expect(one.pill).toEqual({ tone: "grey", text: "Your turn" });
+    expect(summarize(ready("your-turn", "your-turn")).sentence).toBe("2 agents ended a turn");
+  });
+
+  it("needs-you still wins over your-turn", () => {
+    const summary = summarize(ready("your-turn", "needs-you"));
+    expect(summary.sentence).toBe("1 agent needs you");
+    expect(summary.pill.tone).toBe("amber");
+  });
+
   it("says one agent is working", () => {
     const summary = summarize(ready("working", "done"));
     expect(summary.sentence).toBe("1 agent working");

@@ -1,5 +1,5 @@
 import { EventEmitter } from "node:events";
-import type { AgentsView } from "../../shared/agents";
+import type { AgentRow, AgentsView } from "../../shared/agents";
 import {
   isOrcaDown,
   toAgentRows,
@@ -7,6 +7,7 @@ import {
   type OrcaResult,
   type OrcaResultFor,
 } from "../orca";
+import { classifyRows, diffGroups, type SeenCheck } from "./groups";
 import { isBusyState, pollPlan, type OverlayMode } from "./plan";
 
 type Scheduled = { cancel(): void };
@@ -16,6 +17,7 @@ export type PollerDeps = {
   refreshMs?: number;
   log?: (line: string) => void;
   now?: () => number;
+  seen?: SeenCheck;
   schedule?: (fn: () => void, ms: number) => Scheduled;
 };
 
@@ -43,6 +45,7 @@ export function createPoller(deps: PollerDeps) {
   const refreshMs = deps.refreshMs ?? DEFAULT_REFRESH_MS;
   const now = deps.now ?? Date.now;
   const schedule = deps.schedule ?? defaultSchedule;
+  const seen = deps.seen ?? (() => true);
   const log = deps.log ?? ((line: string) => console.info(line));
   const events = new EventEmitter();
   let view: AgentsView = { status: "loading" };
@@ -55,10 +58,14 @@ export function createPoller(deps: PollerDeps) {
   let pollAgain = false;
   let loggedPlan: { ms: number | null; reason: string } | undefined;
   let lastEmitAt = 0;
+  let lastRows: AgentRow[] | null = null;
+  let lastReady: AgentRow[] | null = null;
 
   function publish(next: AgentsView) {
     const changed = withoutTime(next) !== withoutTime(view);
+    const previousReady = lastReady;
     view = next;
+    if (next.status === "ready") lastReady = next.agents;
     const time = now();
     const stale = next.status === "ready" && time - lastEmitAt >= refreshMs;
     if (!changed && !stale) return;
@@ -66,7 +73,15 @@ export function createPoller(deps: PollerDeps) {
     try {
       events.emit("change", view);
     } catch (error) {
-      console.error("poller", error);
+      console.error("poller change listener", error);
+    }
+    if (next.status === "ready" && previousReady) {
+      try {
+        const groups = diffGroups(previousReady, next.agents);
+        if (groups.length > 0) events.emit("groups", groups);
+      } catch (error) {
+        console.error("poller groups listener", error);
+      }
     }
   }
 
@@ -109,9 +124,16 @@ export function createPoller(deps: PollerDeps) {
       busy = ps.result.worktrees.some((worktree) =>
         worktree.agents.some((agent) => isBusyState(agent.state)),
       );
-      return { status: "ready", agents: toAgentRows(ps.result), at: now() };
+      lastRows = toAgentRows(ps.result);
+      return { status: "ready", agents: classifyRows(lastRows, seen), at: now() };
     }
+    lastRows = null;
     return viewAfterFailure(ps);
+  }
+
+  function refresh() {
+    if (view.status !== "ready" || !lastRows) return;
+    publish({ status: "ready", agents: classifyRows(lastRows, seen), at: now() });
   }
 
   async function poll() {
@@ -166,6 +188,7 @@ export function createPoller(deps: PollerDeps) {
     events,
     current: () => view,
     setMode,
+    refresh,
     mode: () => mode,
     start() {
       if (running) return;

@@ -1,5 +1,7 @@
+import { AnimatePresence, motion } from "motion/react";
 import type { AgentsView } from "../../../shared/agents";
 import type { Layout, NotchLayout } from "../../../shared/layout";
+import { FADE_IN, FADE_OUT } from "../../../shared/motion";
 import { StateMark } from "@/components/StateMark";
 import { Button } from "@/components/ui/button";
 import { type PillSummary, summarize } from "@/lib/summary";
@@ -46,7 +48,9 @@ function PillIcon({ view, pill }: { view: AgentsView; pill: PillSummary }) {
   if (view.status === "error") return <Ring color="#F5B544" />;
   if (pill.tone === "blue") return <StateMark kind="working" className="size-3.5" />;
   if (view.status === "ready" && view.agents.length > 0) {
-    return <StateMark kind="done" className="size-3.5" />;
+    return (
+      <StateMark kind={pill.text === "Your turn" ? "your-turn" : "done"} className="size-3.5" />
+    );
   }
   return <Ring color="#71747D" />;
 }
@@ -54,7 +58,7 @@ function PillIcon({ view, pill }: { view: AgentsView; pill: PillSummary }) {
 const BASE =
   "relative border-0 bg-transparent py-0 text-[12.5px] leading-[18px] font-medium text-text-2 hover:bg-transparent focus-visible:ring-inset";
 
-function Badge({ count }: { count: number }) {
+export function Badge({ count }: { count: number }) {
   return (
     <span className="min-w-[18px] rounded-full bg-amber-counter px-1.5 text-center text-[11px] leading-[18px] font-semibold text-amber-counter-bg tabular-nums">
       {count}
@@ -62,12 +66,32 @@ function Badge({ count }: { count: number }) {
   );
 }
 
-function Mascot() {
+export function Mascot() {
   return (
     <span
       data-slot="mascot"
       className="size-[22px] shrink-0 rounded-md border border-dashed border-white/40 bg-white/[0.04]"
     />
+  );
+}
+
+function Counter({ pill, className }: { pill: PillSummary; className: string }) {
+  return (
+    <AnimatePresence initial={false}>
+      {pill.needCount !== undefined && (
+        <motion.span
+          key="counter"
+          data-slot="counter"
+          className={className}
+          initial={{ opacity: 0 }}
+          animate={{ opacity: 1, transition: { duration: FADE_IN.duration, ease: FADE_IN.ease } }}
+          exit={{ opacity: 0, transition: FADE_OUT }}
+        >
+          <Badge count={pill.needCount} />
+          <span className="truncate text-amber">{pill.text}</span>
+        </motion.span>
+      )}
+    </AnimatePresence>
   );
 }
 
@@ -103,8 +127,8 @@ function NotchPill({
       >
         <Mascot />
         <PillIcon view={view} pill={pill} />
-        {pill.needCount !== undefined && <Badge count={pill.needCount} />}
-        <span className="truncate">{pill.text}</span>
+        <Counter pill={pill} className="flex min-w-0 items-center gap-1.5" />
+        {pill.needCount === undefined && <span className="truncate">{pill.text}</span>}
       </span>
     </Button>
   );
@@ -145,8 +169,8 @@ export function Pill({
     >
       <Mascot />
       <PillIcon view={view} pill={pill} />
-      {pill.needCount !== undefined && <Badge count={pill.needCount} />}
-      <span className="truncate">{pill.text}</span>
+      <Counter pill={pill} className="flex min-w-0 items-center gap-2" />
+      {pill.needCount === undefined && <span className="truncate">{pill.text}</span>}
       {pill.workingText !== undefined && (
         <span className="truncate text-text-3">{pill.workingText}</span>
       )}

@@ -1,7 +1,7 @@
 import { AnimatePresence, motion, useAnimate, type Transition } from "motion/react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { CSSProperties, TransitionEvent } from "react";
-import type { AgentsView, OpenResult } from "../../../shared/agents";
+import type { AgentRow, AgentsView, OpenResult } from "../../../shared/agents";
 import type { DisplayOption, Layout, Placement } from "../../../shared/layout";
 import type { VisibilityState } from "../../../shared/visibility";
 import {
@@ -21,11 +21,18 @@ import {
 import { AgentList } from "@/components/AgentList";
 import { Announcer } from "@/components/Announcer";
 import { Pill } from "@/components/Pill";
+import { Nudge } from "@/components/Nudge";
 import { PlacementSettings } from "@/components/PlacementSettings";
 import { useClickThrough } from "@/hooks/useClickThrough";
 import { usePrefersReducedMotion } from "@/hooks/usePrefersReducedMotion";
+import { PULSE, shouldPulse } from "@/lib/nudge";
+import { countStates } from "@/lib/summary";
 
-type Mode = "pill" | "list" | "settings";
+type Mode = "pill" | "nudge" | "list" | "settings";
+
+function takesKeyboard(mode: Mode): boolean {
+  return mode === "list" || mode === "settings";
+}
 
 const CAPSULE_SHADOW = "0 2px 6px rgba(0,0,0,0.4), 0 0 0 1px rgba(255,255,255,0.08)";
 const FILLET_LEFT = "radial-gradient(circle at 0 100%, transparent 10px, #0a0a0b 10.5px)";
@@ -51,8 +58,12 @@ function shapeStyle(layout: Layout, mode: Mode): CSSProperties {
     borderBottomRightRadius: bottom,
     borderBottomLeftRadius: bottom,
     boxShadow: capsule ? CAPSULE_SHADOW : undefined,
-    transformOrigin: layout.anchor === "corner" ? "top right" : "top center",
+    transformOrigin: originFor(layout),
   };
+}
+
+function originFor(layout: Layout): string {
+  return layout.anchor === "corner" ? "top right" : "top center";
 }
 
 const MOTION_STYLE = {
@@ -77,6 +88,9 @@ export function Overlay({
   relocate,
   onRelocated,
   setInteractive,
+  nudge,
+  onDismissNudge,
+  onSeen,
 }: {
   view: AgentsView;
   layout: Layout;
@@ -92,10 +106,16 @@ export function Overlay({
   relocate: number;
   onRelocated: (seq: number) => void;
   setInteractive: (interactive: boolean) => void;
+  nudge: { agent: AgentRow; id: string } | null;
+  onDismissNudge: () => void;
+  onSeen: (agent: AgentRow) => void;
 }) {
   const [mode, setMode] = useState<Mode>("pill");
   const reduceMotion = usePrefersReducedMotion();
   const [scope, animateScope] = useAnimate<HTMLDivElement>();
+  const [pulseScope, animatePulse] = useAnimate<HTMLDivElement>();
+  const [focusKey, setFocusKey] = useState<string | null>(null);
+  const pulsed = useRef(new Set<string>());
   const { recheck } = useClickThrough(setInteractive);
   const recheckRef = useRef(recheck);
   recheckRef.current = recheck;
@@ -143,9 +163,13 @@ export function Overlay({
     settingsOpenedRef.current();
   }, [settingsRequest]);
 
+  const modeRef = useRef(mode);
+  modeRef.current = mode;
+
   function change(next: Mode) {
+    const wasTaking = takesKeyboard(modeRef.current);
     show(next);
-    setExpanded(next !== "pill");
+    if (takesKeyboard(next) !== wasTaking) setExpanded(takesKeyboard(next));
   }
 
   function openSettings() {
@@ -153,16 +177,49 @@ export function Overlay({
     onSettingsOpened();
   }
 
-  const modeRef = useRef(mode);
-  modeRef.current = mode;
-
   const { visible, seq } = visibility;
   useEffect(() => {
     recheckRef.current();
     if (!visible || modeRef.current === "pill") return;
+    const wasTaking = takesKeyboard(modeRef.current);
     show("pill");
-    setExpandedRef.current(false);
+    if (wasTaking) setExpandedRef.current(false);
   }, [visible, seq]);
+
+  const nudgeId = nudge?.id ?? null;
+  const nudgeIdRef = useRef(nudgeId);
+  nudgeIdRef.current = nudgeId;
+
+  useEffect(() => {
+    if (nudgeId === null) {
+      if (modeRef.current === "nudge") show("pill");
+      return;
+    }
+    if (!visible || modeRef.current !== "pill") return;
+    if (!shouldPulse(nudgeId, pulsed.current, reduceMotion) || pulseScope.current === null) {
+      show("nudge");
+      return;
+    }
+    pulsed.current.add(nudgeId);
+    let cancelled = false;
+    const controls = animatePulse(
+      pulseScope.current,
+      { scale: [...PULSE.scale] },
+      PULSE.transition,
+    );
+    const finish = () => {
+      if (cancelled) return;
+      if (modeRef.current === "pill" && nudgeIdRef.current === nudgeId) show("nudge");
+    };
+    Promise.resolve(controls).then(finish, (error: unknown) => {
+      console.error("nudge pulse failed", error);
+      finish();
+    });
+    return () => {
+      cancelled = true;
+      controls.cancel();
+    };
+  }, [nudgeId, visible, reduceMotion]);
 
   useEffect(() => {
     const timer = setTimeout(() => recheckRef.current(), OPENING_MS);
@@ -247,6 +304,26 @@ export function Overlay({
   else if (closing) shapeTransition = { ...CLOSE_SPRING, delay: FADE_OUT.duration };
 
   const corner = layout.anchor === "corner";
+  const needs = countStates(view).needs;
+  const now = view.status === "ready" ? view.at : Date.now();
+
+  function showInList(agent: AgentRow) {
+    onSeen(agent);
+    onDismissNudge();
+    setFocusKey(agent.key);
+    change("list");
+  }
+
+  function dismissNudge() {
+    onDismissNudge();
+    change("pill");
+  }
+
+  function togglePill() {
+    if (nudge) onDismissNudge();
+    setFocusKey(null);
+    change("list");
+  }
   const fillets = layout.shape !== "capsule" && !(layout.shape === "notch" && mode === "pill");
 
   return (
@@ -259,77 +336,90 @@ export function Overlay({
     >
       <div ref={scope} data-slot="relocate">
         <div data-slot="inset" className={insetFor(layout, mode)}>
-          <motion.div
-            key={`${layout.anchor}-${layout.shape}`}
-            data-slot="shape"
-            data-interactive
-            layout
-            className={`relative w-fit bg-tab ${corner ? "ml-auto" : "mx-auto"}`}
-            style={shapeStyle(layout, mode)}
-            transition={shapeTransition}
-            onLayoutAnimationComplete={completeLayout}
-            onClickCapture={(event) => {
-              if (!opening.current) return;
-              event.stopPropagation();
-              change("pill");
-            }}
+          <div
+            ref={pulseScope}
+            data-slot="pulse"
+            className={`w-fit ${corner ? "ml-auto" : "mx-auto"}`}
+            style={{ transformOrigin: originFor(layout) }}
           >
-            {fillets && (
-              <>
-                <motion.span
-                  layout
-                  transition={reduceMotion ? INSTANT : undefined}
-                  aria-hidden="true"
-                  className="absolute top-0 -left-2.5 size-2.5"
-                  style={{ backgroundImage: FILLET_LEFT }}
-                />
-                <motion.span
-                  layout
-                  transition={reduceMotion ? INSTANT : undefined}
-                  aria-hidden="true"
-                  className="absolute top-0 -right-2.5 size-2.5"
-                  style={{ backgroundImage: FILLET_RIGHT }}
-                />
-              </>
-            )}
-            <div className="relative overflow-hidden rounded-[inherit]">
-              <AnimatePresence mode="popLayout" initial={false}>
-                <motion.div
-                  key={mode}
-                  layout
-                  initial={{ opacity: 0 }}
-                  animate={{ opacity: 1, transition: FADE_IN }}
-                  exit={{ opacity: 0, transition: FADE_OUT }}
-                >
-                  {mode === "settings" && (
-                    <PlacementSettings
-                      displays={displays}
-                      placement={placement}
-                      onChange={onPlacementChange}
-                      onClose={() => change("pill")}
-                    />
-                  )}
-                  {mode === "list" && (
-                    <AgentList
-                      view={view}
-                      layout={layout}
-                      onCollapse={() => change("pill")}
-                      onOpenSettings={openSettings}
-                      onOpen={onOpen}
-                    />
-                  )}
-                  {mode === "pill" && (
-                    <Pill
-                      view={view}
-                      layout={layout}
-                      expanded={false}
-                      onToggle={() => change("list")}
-                    />
-                  )}
-                </motion.div>
-              </AnimatePresence>
-            </div>
-          </motion.div>
+            <motion.div
+              key={`${layout.anchor}-${layout.shape}`}
+              data-slot="shape"
+              data-interactive
+              layout
+              className="relative w-fit bg-tab"
+              style={shapeStyle(layout, mode)}
+              transition={shapeTransition}
+              onLayoutAnimationComplete={completeLayout}
+              onClickCapture={(event) => {
+                if (!opening.current || modeRef.current === "nudge") return;
+                event.stopPropagation();
+                change("pill");
+              }}
+            >
+              {fillets && (
+                <>
+                  <motion.span
+                    layout
+                    transition={reduceMotion ? INSTANT : undefined}
+                    aria-hidden="true"
+                    className="absolute top-0 -left-2.5 size-2.5"
+                    style={{ backgroundImage: FILLET_LEFT }}
+                  />
+                  <motion.span
+                    layout
+                    transition={reduceMotion ? INSTANT : undefined}
+                    aria-hidden="true"
+                    className="absolute top-0 -right-2.5 size-2.5"
+                    style={{ backgroundImage: FILLET_RIGHT }}
+                  />
+                </>
+              )}
+              <div className="relative overflow-hidden rounded-[inherit]">
+                <AnimatePresence mode="popLayout" initial={false}>
+                  <motion.div
+                    key={mode}
+                    layout
+                    initial={{ opacity: 0 }}
+                    animate={{ opacity: 1, transition: FADE_IN }}
+                    exit={{ opacity: 0, transition: FADE_OUT }}
+                  >
+                    {mode === "settings" && (
+                      <PlacementSettings
+                        displays={displays}
+                        placement={placement}
+                        onChange={onPlacementChange}
+                        onClose={() => change("pill")}
+                      />
+                    )}
+                    {mode === "list" && (
+                      <AgentList
+                        view={view}
+                        layout={layout}
+                        onCollapse={() => change("pill")}
+                        onOpenSettings={openSettings}
+                        onOpen={onOpen}
+                        onSeen={onSeen}
+                        focusKey={focusKey}
+                      />
+                    )}
+                    {mode === "nudge" && nudge && (
+                      <Nudge
+                        agent={nudge.agent}
+                        count={needs}
+                        now={now}
+                        onShow={() => showInList(nudge.agent)}
+                        onDismiss={dismissNudge}
+                      />
+                    )}
+                    {mode === "pill" && (
+                      <Pill view={view} layout={layout} expanded={false} onToggle={togglePill} />
+                    )}
+                  </motion.div>
+                </AnimatePresence>
+              </div>
+            </motion.div>
+          </div>
         </div>
       </div>
       <Announcer view={view} />

@@ -1,6 +1,7 @@
 import Store from "electron-store";
 import { ANCHORS } from "../shared/layout";
 import type { Placement } from "../shared/layout";
+import type { SeenRecord } from "./seen";
 
 export type { Placement };
 
@@ -12,7 +13,7 @@ export const DEFAULT_PLACEMENT: Placement = {
   displayLabel: null,
 };
 
-export type Settings = { placement: Placement; shortcut: string };
+export type Settings = { placement: Placement; shortcut: string; seen: SeenRecord };
 
 export type StoreLike = {
   get<K extends keyof Settings>(key: K): Settings[K];
@@ -23,7 +24,13 @@ export type StoreLike = {
   ): () => void;
 };
 
-const DEFAULTS: Settings = { placement: DEFAULT_PLACEMENT, shortcut: DEFAULT_SHORTCUT };
+const DEFAULT_SEEN: SeenRecord = { since: null, turns: {} };
+
+const DEFAULTS: Settings = {
+  placement: DEFAULT_PLACEMENT,
+  shortcut: DEFAULT_SHORTCUT,
+  seen: DEFAULT_SEEN,
+};
 
 export function createShortcutSettings(store: StoreLike) {
   return {
@@ -84,6 +91,15 @@ export function openSettingsStore(): StoreLike {
           default: DEFAULT_PLACEMENT,
         },
         shortcut: { type: "string", default: DEFAULT_SHORTCUT },
+        seen: {
+          type: "object",
+          properties: {
+            since: { type: ["number", "null"] },
+            turns: { type: "object", additionalProperties: { type: ["number", "null"] } },
+          },
+          required: ["since", "turns"],
+          default: DEFAULT_SEEN,
+        },
       },
       watch: true,
       clearInvalidConfig: true,
