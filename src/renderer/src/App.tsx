@@ -2,11 +2,12 @@ import { QueryClientProvider, useMutation, useQuery, useQueryClient } from "@tan
 import { MotionConfig } from "motion/react";
 import { useSubscription } from "@trpc/tanstack-react-query";
 import { useCallback, useEffect, useState } from "react";
-import type { OpenResult } from "../../shared/agents";
+import type { AgentRow, OpenResult } from "../../shared/agents";
 import { Overlay } from "@/components/Overlay";
 import { useAgentsView } from "@/hooks/useAgentsView";
 import { useConversation } from "@/hooks/useConversation";
 import { useLayout } from "@/hooks/useLayout";
+import { useNudge } from "@/hooks/useNudge";
 import { usePrefersReducedMotion } from "@/hooks/usePrefersReducedMotion";
 import { useVisibility } from "@/hooks/useVisibility";
 import { createClient, createQueryClient, TRPCProvider, useTRPC } from "@/lib/trpc";
@@ -84,6 +85,19 @@ function Connected() {
   );
   const { mutate: mutateOpenLink } = openLink;
   const onLink = useCallback((url: string) => mutateOpenLink({ url }), [mutateOpenLink]);
+  const nudge = useNudge(view);
+  const markSeen = useMutation(
+    trpc.agents.markSeen.mutationOptions({
+      onError: (error) => {
+        console.error("mark seen failed", error);
+      },
+    }),
+  );
+  const { mutate: mutateSeen } = markSeen;
+  const onSeen = useCallback(
+    (agent: AgentRow) => mutateSeen({ key: agent.key, updatedAt: agent.updatedAt }),
+    [mutateSeen],
+  );
   const [settingsRequest, setSettingsRequest] = useState(0);
   useSubscription(
     trpc.overlay.commands.subscriptionOptions(undefined, {
@@ -143,6 +157,9 @@ function Connected() {
       relocate={relocate}
       onRelocated={onRelocated}
       setInteractive={setInteractive}
+      nudge={nudge.agent && nudge.id ? { agent: nudge.agent, id: nudge.id } : null}
+      onDismissNudge={nudge.dismiss}
+      onSeen={onSeen}
     />
   );
 }

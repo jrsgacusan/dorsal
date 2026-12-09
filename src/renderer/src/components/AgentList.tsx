@@ -28,12 +28,14 @@ const SHADOW_ROOM = 24;
 
 export const GROUP_LABEL: Record<AgentState, string> = {
   "needs-you": "Needs you",
+  "your-turn": "Your turn",
   working: "Working",
   done: "Done",
 };
 
 const STATE_WORDS: Record<AgentState, string> = {
   "needs-you": "needs you",
+  "your-turn": "your turn",
   working: "working",
   done: "done",
 };
@@ -48,8 +50,10 @@ type RowProps = {
   time: string;
   delay: number;
   enter: boolean;
+  focused: boolean;
   onOpen: (terminal: string) => Promise<OpenResult>;
   onChat: (key: string) => void;
+  onSeen: (agent: AgentRow) => void;
 };
 
 const ROW_FIELDS: Record<keyof AgentRow, true> = {
@@ -72,11 +76,22 @@ function sameRow(previous: RowProps, next: RowProps): boolean {
     ROW_FIELD_NAMES.every((field) => previous.agent[field] === next.agent[field]) &&
     previous.time === next.time &&
     previous.onOpen === next.onOpen &&
-    previous.onChat === next.onChat
+    previous.onChat === next.onChat &&
+    previous.onSeen === next.onSeen &&
+    previous.focused === next.focused
   );
 }
 
-const Row = memo(function Row({ agent, time, delay, enter, onOpen, onChat }: RowProps) {
+const Row = memo(function Row({
+  agent,
+  time,
+  delay,
+  enter,
+  focused,
+  onOpen,
+  onChat,
+  onSeen,
+}: RowProps) {
   const id = useId();
   const reduceMotion = usePrefersReducedMotion();
   const [opening, setOpening] = useState<{ pending: boolean; error: string | null }>({
@@ -84,6 +99,14 @@ const Row = memo(function Row({ agent, time, delay, enter, onOpen, onChat }: Row
     error: null,
   });
   const inFlight = useRef(false);
+  const itemRef = useRef<HTMLLIElement>(null);
+
+  useEffect(() => {
+    if (!focused) return;
+    itemRef.current?.focus();
+    itemRef.current?.scrollIntoView?.({ block: "nearest" });
+  }, [focused]);
+
   const terminal = agent.terminal;
 
   async function open() {
@@ -108,6 +131,7 @@ const Row = memo(function Row({ agent, time, delay, enter, onOpen, onChat }: Row
   function onClick(event: MouseEvent<HTMLLIElement>) {
     if (event.target instanceof Element && event.target.closest("button")) return;
     if (window.getSelection()?.toString()) return;
+    onSeen(agent);
     openChat();
   }
 
@@ -115,17 +139,20 @@ const Row = memo(function Row({ agent, time, delay, enter, onOpen, onChat }: Row
     if (event.target !== event.currentTarget) return;
     if (event.key !== "Enter" && event.key !== " ") return;
     event.preventDefault();
+    onSeen(agent);
     openChat();
   }
 
   const entrance = reduceMotion ? { opacity: 0 } : { opacity: 0, y: 4 };
   const place = [agent.repo, agent.worktree].filter(Boolean).join(" · ");
   const done = agent.state === "done";
+  const bright = agent.state !== "done";
   const labelIds = [`${id}-title`, `${id}-state`];
   if (place) labelIds.push(`${id}-place`);
   if (time) labelIds.push(`${id}-time`);
   return (
     <motion.li
+      ref={itemRef}
       layoutId={agent.key}
       layout="position"
       transition={reduceMotion ? INSTANT : OPEN_SPRING}
@@ -143,7 +170,7 @@ const Row = memo(function Row({ agent, time, delay, enter, onOpen, onChat }: Row
         <div className="flex items-baseline gap-2">
           <span
             id={`${id}-title`}
-            className={`truncate text-[13px] ${done ? "font-medium text-text-2" : "font-semibold text-text-1"}`}
+            className={`truncate text-[13px] ${bright ? "font-semibold text-text-1" : "font-medium text-text-2"}`}
           >
             {agent.title}
           </span>
@@ -217,16 +244,20 @@ function Group({
   now,
   firstIndex,
   stagger,
+  focusKey,
   onOpen,
   onChat,
+  onSeen,
 }: {
   state: AgentState;
   agents: AgentRow[];
   now: number;
   firstIndex: number;
   stagger: boolean;
+  focusKey: string | null;
   onOpen: (terminal: string) => Promise<OpenResult>;
   onChat: (key: string) => void;
+  onSeen: (agent: AgentRow) => void;
 }) {
   if (agents.length === 0) return null;
   return (
@@ -244,8 +275,10 @@ function Group({
             time={relativeTime(agent.updatedAt, now)}
             delay={stagger ? rowDelay(firstIndex + index) : 0}
             enter={stagger}
+            focused={agent.key === focusKey}
             onOpen={onOpen}
             onChat={onChat}
+            onSeen={onSeen}
           />
         ))}
       </ul>
@@ -265,13 +298,17 @@ function Message({ heading, detail }: { heading: string; detail?: string }) {
 function Body({
   view,
   stagger,
+  focusKey,
   onOpen,
   onChat,
+  onSeen,
 }: {
   view: AgentsView;
   stagger: boolean;
+  focusKey: string | null;
   onOpen: (terminal: string) => Promise<OpenResult>;
   onChat: (key: string) => void;
+  onSeen: (agent: AgentRow) => void;
 }) {
   switch (view.status) {
     case "loading":
@@ -301,8 +338,10 @@ function Body({
                 0,
               )}
               stagger={stagger}
+              focusKey={focusKey}
               onOpen={onOpen}
               onChat={onChat}
+              onSeen={onSeen}
             />
           ))}
         </LayoutGroup>
@@ -319,6 +358,8 @@ export function AgentList({
   initialScrollTop = 0,
   onScrollTopChange,
   entrance = true,
+  onSeen,
+  focusKey = null,
   layout,
 }: {
   view: AgentsView;
@@ -329,6 +370,8 @@ export function AgentList({
   initialScrollTop?: number;
   onScrollTopChange?: (top: number) => void;
   entrance?: boolean;
+  onSeen: (agent: AgentRow) => void;
+  focusKey?: string | null;
   layout: Layout;
 }) {
   const ref = useRef<HTMLElement>(null);
@@ -347,8 +390,8 @@ export function AgentList({
   }, [view.status]);
 
   useEffect(() => {
-    ref.current?.focus();
-  }, []);
+    if (focusKey === null) ref.current?.focus();
+  }, [focusKey]);
 
   const collapseRef = useRef(onCollapse);
   collapseRef.current = onCollapse;
@@ -413,8 +456,10 @@ export function AgentList({
         <Body
           view={view}
           stagger={entrance && firstRender.current}
+          focusKey={focusKey}
           onOpen={onOpen}
           onChat={onChat}
+          onSeen={onSeen}
         />
       </ScrollArea>
     </section>

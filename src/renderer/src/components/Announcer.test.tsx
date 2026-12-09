@@ -14,6 +14,32 @@ describe("Announcer", () => {
     expect(screen.getByRole("alert").textContent).toBe("");
   });
 
+  it("announces unseen turns", () => {
+    render(
+      <Announcer
+        view={{
+          status: "ready",
+          agents: [
+            {
+              key: "a",
+              state: "your-turn",
+              failed: false,
+              title: "t",
+              repo: "r",
+              worktree: "w",
+              lastMessage: "",
+              updatedAt: null,
+              terminal: null,
+              sessionId: null,
+            },
+          ],
+          at: 0,
+        }}
+      />,
+    );
+    expect(screen.getByRole("status").textContent).toBe("1 agent ended a turn");
+  });
+
   it("error goes to an alert", () => {
     render(<Announcer view={{ status: "error", message: "Orca timed out" }} />);
     expect(screen.getByRole("alert").textContent).toBe("Can't read Orca: Orca timed out");

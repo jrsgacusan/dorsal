@@ -23,13 +23,18 @@ import {
   openSettingsStore,
   type StoreLike,
 } from "./settings";
+import { createSeenStore, type SeenStore } from "./seen";
 import { createShortcut } from "./shortcut";
 import { createTray } from "./tray";
 
 let running: Running<ReturnType<typeof createPillWindow>, Tray> | undefined;
 
 const orca = createOrcaRunner();
-const poller = createPoller({ runner: orca });
+let seen: SeenStore | undefined;
+const poller = createPoller({
+  runner: orca,
+  seen: (key, updatedAt) => seen?.isSeen(key, updatedAt) ?? true,
+});
 let ipcHandler: Disposable | undefined;
 let store: StoreLike | undefined;
 let tray: ReturnType<typeof createTray> | undefined;
@@ -100,9 +105,12 @@ start({
       trackDisplays(screen, () => overlay.relayout()),
       settings.onChange(() => overlay.relayout()),
     );
+    const seenStore = createSeenStore(settingsStore(), Date.now);
+    seen = seenStore;
     ipcHandler = createIPCHandler({
       router: createAppRouter({
         poller,
+        seen: seenStore,
         overlay,
         visibility,
         commands,

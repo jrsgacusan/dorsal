@@ -77,6 +77,7 @@ function scrollViewport(container: HTMLElement): HTMLElement {
 const noOpen = async () => ({ ok: true as const });
 
 const noChat = () => undefined;
+const noSeen = () => undefined;
 
 const mixed = ready(
   row({ key: "d1", state: "done" }),
@@ -89,6 +90,7 @@ describe("AgentList", () => {
   it("renders groups in the order Needs you, Working, Done and hides empty groups", () => {
     render(
       <AgentList
+        onSeen={noSeen}
         onOpen={noOpen}
         onChat={noChat}
         layout={TAB}
@@ -102,6 +104,7 @@ describe("AgentList", () => {
     cleanup();
     render(
       <AgentList
+        onSeen={noSeen}
         onOpen={noOpen}
         onChat={noChat}
         layout={TAB}
@@ -115,9 +118,91 @@ describe("AgentList", () => {
     ]);
   });
 
+  it("orders the groups Needs you, Your turn, Working, Done", () => {
+    render(
+      <AgentList
+        onSeen={noSeen}
+        onOpen={noOpen}
+        onChat={noChat}
+        layout={TAB}
+        view={ready(
+          row({ key: "d1", state: "done" }),
+          row({ key: "w1", state: "working" }),
+          row({ key: "t1", state: "your-turn" }),
+          row({ key: "n1", state: "needs-you" }),
+        )}
+        onCollapse={() => undefined}
+        onOpenSettings={() => undefined}
+      />,
+    );
+    const headings = screen.getAllByRole("heading", { level: 2 }).map((h) => h.textContent);
+    expect(headings).toEqual(["Needs you 1", "Your turn 1", "Working 1", "Done 1"]);
+  });
+
+  describe("seen", () => {
+    const turn = row({ key: "t1", state: "your-turn" });
+
+    function renderTurn(onSeen: (agent: AgentRow) => void, focusKey?: string | null) {
+      render(
+        <AgentList
+          onSeen={onSeen}
+          focusKey={focusKey}
+          onOpen={noOpen}
+          onChat={noChat}
+          layout={TAB}
+          view={ready(turn, row({ key: "w1", state: "working" }))}
+          onCollapse={() => undefined}
+          onOpenSettings={() => undefined}
+        />,
+      );
+    }
+
+    it("clicking a row marks it seen", () => {
+      const onSeen = vi.fn();
+      renderTurn(onSeen);
+      fireEvent.click(screen.getAllByRole("listitem")[0] as HTMLElement);
+      expect(onSeen).toHaveBeenCalledWith(turn);
+    });
+
+    it("Enter on a focused row marks it seen", () => {
+      const onSeen = vi.fn();
+      renderTurn(onSeen);
+      fireEvent.keyDown(screen.getAllByRole("listitem")[0] as HTMLElement, { key: "Enter" });
+      expect(onSeen).toHaveBeenCalledWith(turn);
+    });
+
+    it("Space on a focused row marks it seen", () => {
+      const onSeen = vi.fn();
+      renderTurn(onSeen);
+      fireEvent.keyDown(screen.getAllByRole("listitem")[0] as HTMLElement, { key: " " });
+      expect(onSeen).toHaveBeenCalledWith(turn);
+    });
+
+    it("Open in Orca does not mark the row seen from the list", () => {
+      const onSeen = vi.fn();
+      renderTurn(onSeen);
+      fireEvent.click(screen.getByRole("button", { name: "Open in Orca: title t1" }));
+      fireEvent.keyDown(screen.getByRole("button", { name: "Open in Orca: title t1" }), {
+        key: "Enter",
+      });
+      expect(onSeen).not.toHaveBeenCalled();
+    });
+
+    it("focusKey focuses that row when the list opens", () => {
+      renderTurn(vi.fn(), "t1");
+      expect(document.activeElement).toBe(screen.getAllByRole("listitem")[0]);
+    });
+
+    it("without a focusKey the section takes focus", () => {
+      renderTurn(vi.fn());
+      expect(document.activeElement).toBe(screen.getByRole("region", { name: "Dorsal agents" }));
+    });
+  });
+
   it("each row shows title, repo · worktree, time and the last message", () => {
     render(
       <AgentList
+        onSeen={noSeen}
         onOpen={noOpen}
         onChat={noChat}
         layout={TAB}
@@ -139,6 +224,7 @@ describe("AgentList", () => {
   it("a row's description is its last message", () => {
     render(
       <AgentList
+        onSeen={noSeen}
         onOpen={noOpen}
         onChat={noChat}
         layout={TAB}
@@ -158,6 +244,7 @@ describe("AgentList", () => {
   it("rows draw a solid focus ring", () => {
     render(
       <AgentList
+        onSeen={noSeen}
         onOpen={noOpen}
         onChat={noChat}
         layout={TAB}
@@ -179,6 +266,7 @@ describe("AgentList", () => {
   it("drops the time clause from the row label without a timestamp", () => {
     render(
       <AgentList
+        onSeen={noSeen}
         onOpen={noOpen}
         onChat={noChat}
         layout={TAB}
@@ -195,6 +283,7 @@ describe("AgentList", () => {
   it("every row is focusable", () => {
     render(
       <AgentList
+        onSeen={noSeen}
         onOpen={noOpen}
         onChat={noChat}
         layout={TAB}
@@ -209,6 +298,7 @@ describe("AgentList", () => {
   it("a failed run shows the crossed ring", () => {
     render(
       <AgentList
+        onSeen={noSeen}
         onOpen={noOpen}
         onChat={noChat}
         layout={TAB}
@@ -226,6 +316,7 @@ describe("AgentList", () => {
   it("shows No agents running in Orca when empty", () => {
     render(
       <AgentList
+        onSeen={noSeen}
         onOpen={noOpen}
         onChat={noChat}
         layout={TAB}
@@ -240,6 +331,7 @@ describe("AgentList", () => {
   it("shows Loading agents… while loading", () => {
     render(
       <AgentList
+        onSeen={noSeen}
         onOpen={noOpen}
         onChat={noChat}
         layout={TAB}
@@ -254,6 +346,7 @@ describe("AgentList", () => {
   it("shows Orca isn't running", () => {
     render(
       <AgentList
+        onSeen={noSeen}
         onOpen={noOpen}
         onChat={noChat}
         layout={TAB}
@@ -269,6 +362,7 @@ describe("AgentList", () => {
   it("shows the not-installed hint", () => {
     render(
       <AgentList
+        onSeen={noSeen}
         onOpen={noOpen}
         onChat={noChat}
         layout={TAB}
@@ -285,6 +379,7 @@ describe("AgentList", () => {
   it("shows Can't read Orca with the message", () => {
     render(
       <AgentList
+        onSeen={noSeen}
         onOpen={noOpen}
         onChat={noChat}
         layout={TAB}
@@ -301,6 +396,7 @@ describe("AgentList", () => {
     const onCollapse = vi.fn();
     render(
       <AgentList
+        onSeen={noSeen}
         onOpen={noOpen}
         onChat={noChat}
         layout={TAB}
@@ -319,6 +415,7 @@ describe("AgentList", () => {
     const onOpenSettings = vi.fn();
     render(
       <AgentList
+        onSeen={noSeen}
         onOpen={noOpen}
         onChat={noChat}
         layout={TAB}
@@ -335,6 +432,7 @@ describe("AgentList", () => {
     const onCollapse = vi.fn();
     render(
       <AgentList
+        onSeen={noSeen}
         onOpen={noOpen}
         onChat={noChat}
         layout={TAB}
@@ -351,6 +449,7 @@ describe("AgentList", () => {
     const onCollapse = vi.fn();
     render(
       <AgentList
+        onSeen={noSeen}
         onOpen={noOpen}
         onChat={noChat}
         layout={TAB}
@@ -368,6 +467,7 @@ describe("AgentList", () => {
     const onCollapse = vi.fn();
     const { rerender } = render(
       <AgentList
+        onSeen={noSeen}
         onOpen={noOpen}
         onChat={noChat}
         layout={TAB}
@@ -379,6 +479,7 @@ describe("AgentList", () => {
     (screen.getAllByRole("listitem")[0] as HTMLElement).focus();
     rerender(
       <AgentList
+        onSeen={noSeen}
         onOpen={noOpen}
         onChat={noChat}
         layout={TAB}
@@ -395,6 +496,7 @@ describe("AgentList", () => {
     const onCollapse = vi.fn();
     render(
       <AgentList
+        onSeen={noSeen}
         onOpen={noOpen}
         onChat={noChat}
         layout={TAB}
@@ -411,6 +513,7 @@ describe("AgentList", () => {
     const onCollapse = vi.fn();
     const { unmount } = render(
       <AgentList
+        onSeen={noSeen}
         onOpen={noOpen}
         onChat={noChat}
         layout={TAB}
@@ -427,6 +530,7 @@ describe("AgentList", () => {
   it("Tab moves through every row in order", () => {
     render(
       <AgentList
+        onSeen={noSeen}
         onOpen={noOpen}
         onChat={noChat}
         layout={TAB}
@@ -467,6 +571,7 @@ describe("AgentList", () => {
   it("the body is capped by the layout's maxHeight", () => {
     const { container } = render(
       <AgentList
+        onSeen={noSeen}
         onOpen={noOpen}
         onChat={noChat}
         layout={{ ...TAB, maxHeight: 500 }}
@@ -480,6 +585,7 @@ describe("AgentList", () => {
     cleanup();
     const capsule = render(
       <AgentList
+        onSeen={noSeen}
         onOpen={noOpen}
         onChat={noChat}
         layout={{ ...CAPSULE, maxHeight: 500 }}
@@ -504,6 +610,7 @@ describe("AgentList", () => {
     for (const { layout, inset } of layouts) {
       const { container } = render(
         <AgentList
+          onSeen={noSeen}
           onOpen={noOpen}
           onChat={noChat}
           layout={layout}
@@ -521,6 +628,7 @@ describe("AgentList", () => {
   it("draws no background, blur, radius, shadow or fillets of its own", () => {
     render(
       <AgentList
+        onSeen={noSeen}
         onOpen={noOpen}
         onChat={noChat}
         layout={CAPSULE}
@@ -540,6 +648,7 @@ describe("AgentList", () => {
   it("scrolls the body in the shared scroll area", () => {
     render(
       <AgentList
+        onSeen={noSeen}
         onOpen={noOpen}
         onChat={noChat}
         layout={TAB}
@@ -555,6 +664,7 @@ describe("AgentList", () => {
   it("lets message text be selected", () => {
     render(
       <AgentList
+        onSeen={noSeen}
         onOpen={noOpen}
         onChat={noChat}
         layout={TAB}
@@ -570,6 +680,7 @@ describe("AgentList", () => {
     function renderView(view: AgentsView) {
       return (
         <AgentList
+          onSeen={noSeen}
           onOpen={noOpen}
           onChat={noChat}
           layout={TAB}
@@ -694,6 +805,7 @@ describe("AgentList", () => {
           onCollapse={() => undefined}
           onOpenSettings={() => undefined}
           onOpen={noOpen}
+          onSeen={noSeen}
           onChat={noChat}
         />,
       );
@@ -721,6 +833,7 @@ describe("AgentList", () => {
     ) {
       render(
         <AgentList
+          onSeen={noSeen}
           layout={TAB}
           view={ready(agent)}
           onCollapse={() => undefined}
@@ -833,6 +946,7 @@ describe("AgentList", () => {
         .mockResolvedValueOnce({ ok: false, message: "x" });
       const view = (terminal: string | null) => (
         <AgentList
+          onSeen={noSeen}
           layout={TAB}
           view={ready(row({ key: "a", state: "working", terminal }))}
           onCollapse={() => undefined}
@@ -899,6 +1013,7 @@ describe("AgentList", () => {
           onOpenSettings={() => undefined}
           onOpen={props.onOpen ?? noOpen}
           onChat={props.onChat ?? noChat}
+          onSeen={noSeen}
           initialScrollTop={props.initialScrollTop}
           onScrollTopChange={props.onScrollTopChange}
         />,

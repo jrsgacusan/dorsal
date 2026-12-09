@@ -1,4 +1,4 @@
-export type AgentState = "needs-you" | "working" | "done";
+export type AgentState = "needs-you" | "your-turn" | "working" | "done";
 
 export type AgentRow = {
   key: string;
@@ -29,4 +29,13 @@ export type ChatView =
 
 export type OpenResult = { ok: true } | { ok: false; message: string };
 
-export const GROUP_ORDER: readonly AgentState[] = ["needs-you", "working", "done"];
+export const GROUP_ORDER: readonly AgentState[] = ["needs-you", "your-turn", "working", "done"];
+
+export type GroupChange = {
+  key: string;
+  title: string;
+  lastMessage: string;
+  updatedAt: number | null;
+  from: AgentState | null;
+  to: AgentState | null;
+};

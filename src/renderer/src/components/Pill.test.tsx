@@ -69,6 +69,30 @@ describe("Pill", () => {
     expect(button.textContent).toContain("3 working");
   });
 
+  it("puts the counter and the amber need you text in one counter element", () => {
+    render(
+      <Pill
+        layout={TAB}
+        view={ready("needs-you", "needs-you")}
+        expanded={false}
+        onToggle={() => undefined}
+      />,
+    );
+    const counter = screen.getByRole("button").querySelector('[data-slot="counter"]');
+    expect(counter?.textContent).toContain("2");
+    const text = Array.from(counter?.querySelectorAll("span") ?? []).find(
+      (span) => span.textContent === "need you",
+    );
+    expect(text?.classList.contains("text-amber")).toBe(true);
+  });
+
+  it("has no counter element when nothing needs you", () => {
+    render(
+      <Pill layout={TAB} view={ready("working")} expanded={false} onToggle={() => undefined} />,
+    );
+    expect(screen.getByRole("button").querySelector('[data-slot="counter"]')).toBeNull();
+  });
+
   it("shows Orca not running", () => {
     render(
       <Pill

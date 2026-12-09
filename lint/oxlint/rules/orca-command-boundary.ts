@@ -40,6 +40,7 @@ const ORCA_TOP_LEVEL = new Set([
 ]);
 
 const BANNED_VERBS = new Set(["launch", "create", "rm", "hooks", "install"]);
+const READ_FLAGS = new Set(["--read", "--unread"]);
 const CHILD_PROCESS_SOURCES = new Set(["node:child_process", "child_process"]);
 const VALUE_PARENTS = new Set([
   "VariableDeclarator",
@@ -116,6 +117,7 @@ export const orcaCommandBoundary = defineRule({
       notAllowlisted:
         "Only the read commands status, worktree ps, agent list and agent read, and terminal switch, are allowed in the Orca module.",
       bannedVerb: "The Orca module never uses launch, create, rm, hooks or install.",
+      markRead: "Dorsal never changes Orca's own unread flag.",
     },
     schema: [
       {
@@ -184,6 +186,10 @@ export const orcaCommandBoundary = defineRule({
       ArrayExpression(node) {
         const elements = node.elements as ReadonlyArray<ESTree.Node | null>;
         if (!isOrcaCommand(elements)) return;
+        if (elements.some((element) => READ_FLAGS.has(staticString(element) ?? ""))) {
+          context.report({ messageId: "markRead", node });
+          return;
+        }
         if (!inModule) {
           context.report({ messageId: "outsideModule", node });
           return;
