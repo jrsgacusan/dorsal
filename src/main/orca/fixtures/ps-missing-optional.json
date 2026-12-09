@@ -1,0 +1,58 @@
+{
+  "id": "ps-1",
+  "ok": true,
+  "result": {
+    "hostScope": "local",
+    "totalCount": 2,
+    "truncated": false,
+    "worktrees": [
+      {
+        "workspaceKind": "git",
+        "worktreeId": "repo-api::/work/api/checkout-fix",
+        "repoId": "repo-api",
+        "hostId": "local",
+        "repo": "api",
+        "path": "/work/api/checkout-fix",
+        "branch": "refs/heads/checkout-fix",
+        "displayName": "checkout-fix",
+        "isMainWorktree": false,
+        "status": "working",
+        "agents": [
+          {
+            "address": "term_a1",
+            "state": "working"
+          },
+          {
+            "address": "term_a2",
+            "state": "waiting"
+          }
+        ],
+        "address": {
+          "environment": "local",
+          "worktree": "identity:checkout-fix",
+          "line": "--worktree identity:checkout-fix"
+        }
+      },
+      {
+        "workspaceKind": "git",
+        "worktreeId": "repo-web::/work/web/profile-page",
+        "repoId": "repo-web",
+        "hostId": "local",
+        "path": "/work/web/profile-page",
+        "isMainWorktree": false,
+        "status": "working",
+        "agents": [
+          {
+            "address": "term_b1",
+            "state": "blocked"
+          }
+        ],
+        "address": {
+          "environment": "local",
+          "worktree": "identity:profile-page",
+          "line": "--worktree identity:profile-page"
+        }
+      }
+    ]
+  }
+}

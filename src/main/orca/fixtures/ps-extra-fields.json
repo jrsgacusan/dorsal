@@ -1,0 +1,216 @@
+{
+  "id": "ps-1",
+  "ok": true,
+  "result": {
+    "hostScope": "local",
+    "totalCount": 2,
+    "truncated": false,
+    "worktrees": [
+      {
+        "workspaceKind": "git",
+        "worktreeId": "repo-api::/work/api/checkout-fix",
+        "repoId": "repo-api",
+        "hostId": "local",
+        "repo": "api",
+        "path": "/work/api/checkout-fix",
+        "branch": "refs/heads/checkout-fix",
+        "displayName": "checkout-fix",
+        "isMainWorktree": false,
+        "status": "working",
+        "agents": [
+          {
+            "paneKey": "pane-a1:tab-a1",
+            "address": "term_a1",
+            "orcaSessionId": "session-a1",
+            "parentPaneKey": null,
+            "state": "paused",
+            "agentType": "claude",
+            "prompt": "fix the checkout total",
+            "taskTitle": "checkout fix",
+            "displayName": null,
+            "conversationName": null,
+            "lastAssistantMessage": "Running the checkout tests.",
+            "toolName": null,
+            "toolInput": null,
+            "interrupted": false,
+            "stateStartedAt": 1796822940000,
+            "updatedAt": 1796823000000,
+            "hasLivePty": true,
+            "activity": {
+              "listed": true,
+              "status": "working",
+              "unread": false,
+              "clearable": false,
+              "sortAt": 1796823000000,
+              "title": "checkout fix"
+            },
+            "agentWait": null,
+            "futureField": {
+              "a": 1
+            }
+          },
+          {
+            "paneKey": "pane-a2:tab-a2",
+            "address": "term_a2",
+            "orcaSessionId": "session-a2",
+            "parentPaneKey": null,
+            "state": "waiting",
+            "agentType": "claude",
+            "prompt": "review the schema",
+            "taskTitle": "schema review",
+            "displayName": null,
+            "conversationName": null,
+            "lastAssistantMessage": "Which migration should I keep?",
+            "toolName": null,
+            "toolInput": null,
+            "interrupted": false,
+            "stateStartedAt": 1796822910000,
+            "updatedAt": 1796822970000,
+            "hasLivePty": true,
+            "activity": {
+              "listed": true,
+              "status": "waiting",
+              "unread": false,
+              "clearable": false,
+              "sortAt": 1796822970000,
+              "title": "schema review"
+            },
+            "agentWait": null,
+            "futureField": {
+              "a": 1
+            }
+          }
+        ],
+        "address": {
+          "environment": "local",
+          "worktree": "identity:checkout-fix",
+          "line": "--worktree identity:checkout-fix"
+        },
+        "futureField": {
+          "a": 1
+        }
+      },
+      {
+        "workspaceKind": "git",
+        "worktreeId": "repo-web::/work/web/profile-page",
+        "repoId": "repo-web",
+        "hostId": "local",
+        "repo": "web",
+        "path": "/work/web/profile-page",
+        "branch": "refs/heads/profile-page",
+        "displayName": "profile-page",
+        "isMainWorktree": false,
+        "status": "working",
+        "agents": [
+          {
+            "paneKey": "pane-b1:tab-b1",
+            "address": "term_b1",
+            "orcaSessionId": "session-b1",
+            "parentPaneKey": null,
+            "state": "blocked",
+            "agentType": "claude",
+            "prompt": "build the profile page",
+            "taskTitle": "profile page",
+            "displayName": null,
+            "conversationName": null,
+            "lastAssistantMessage": "I need permission to run the build.",
+            "toolName": null,
+            "toolInput": null,
+            "interrupted": false,
+            "stateStartedAt": 1796822850000,
+            "updatedAt": 1796822910000,
+            "hasLivePty": true,
+            "activity": {
+              "listed": true,
+              "status": "blocked",
+              "unread": false,
+              "clearable": false,
+              "sortAt": 1796822910000,
+              "title": "profile page"
+            },
+            "agentWait": null,
+            "futureField": {
+              "a": 1
+            }
+          },
+          {
+            "paneKey": "pane-b2:tab-b2",
+            "address": "term_b2",
+            "orcaSessionId": "session-b2",
+            "parentPaneKey": null,
+            "state": "done",
+            "agentType": "claude",
+            "prompt": "add avatar upload",
+            "taskTitle": "avatar upload",
+            "displayName": null,
+            "conversationName": null,
+            "lastAssistantMessage": "Avatar upload is finished and tested.",
+            "toolName": null,
+            "toolInput": null,
+            "interrupted": false,
+            "stateStartedAt": 1796822340000,
+            "updatedAt": 1796822400000,
+            "hasLivePty": true,
+            "activity": {
+              "listed": true,
+              "status": "done",
+              "unread": false,
+              "clearable": false,
+              "sortAt": 1796822400000,
+              "title": "avatar upload"
+            },
+            "agentWait": null,
+            "futureField": {
+              "a": 1
+            }
+          },
+          {
+            "paneKey": "pane-b3:tab-b3",
+            "address": "term_b3",
+            "orcaSessionId": "session-b3",
+            "parentPaneKey": null,
+            "state": "done",
+            "agentType": "claude",
+            "prompt": "clean up the forms",
+            "taskTitle": "form cleanup",
+            "displayName": null,
+            "conversationName": null,
+            "lastAssistantMessage": "Stopped before the last form.",
+            "toolName": null,
+            "toolInput": null,
+            "interrupted": true,
+            "stateStartedAt": 1796822040000,
+            "updatedAt": 1796822100000,
+            "hasLivePty": true,
+            "activity": {
+              "listed": true,
+              "status": "done",
+              "unread": false,
+              "clearable": false,
+              "sortAt": 1796822100000,
+              "title": "form cleanup"
+            },
+            "agentWait": null,
+            "futureField": {
+              "a": 1
+            }
+          }
+        ],
+        "address": {
+          "environment": "local",
+          "worktree": "identity:profile-page",
+          "line": "--worktree identity:profile-page"
+        },
+        "futureField": {
+          "a": 1
+        }
+      }
+    ],
+    "futureField": {
+      "a": 1
+    }
+  },
+  "futureField": {
+    "a": 1
+  }
+}

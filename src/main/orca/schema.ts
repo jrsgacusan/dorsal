@@ -1,0 +1,76 @@
+import { z } from "zod";
+
+const text = z.string().nullable().optional();
+const count = z.number().nullable().optional();
+
+const AgentSchema = z.looseObject({
+  paneKey: text,
+  address: text,
+  orcaSessionId: text,
+  state: z.string().optional(),
+  agentType: text,
+  prompt: text,
+  taskTitle: text,
+  displayName: text,
+  conversationName: text,
+  lastAssistantMessage: text,
+  interrupted: z.boolean().nullable().optional(),
+  stateStartedAt: count,
+  updatedAt: count,
+  activity: z.looseObject({ title: text }).nullable().optional(),
+});
+
+const WorktreeSchema = z.looseObject({
+  repo: text,
+  displayName: text,
+  branch: text,
+  path: text,
+  agents: z.array(AgentSchema).default([]),
+});
+
+export const PsResultSchema = z.looseObject({
+  worktrees: z.array(WorktreeSchema).default([]),
+});
+
+export const StatusResultSchema = z.looseObject({
+  app: z.looseObject({ running: z.boolean().nullable().optional() }).nullable().optional(),
+  runtime: z.looseObject({ reachable: z.boolean().nullable().optional() }).nullable().optional(),
+});
+
+const ListedAgentSchema = z.looseObject({
+  orcaSessionId: text,
+  kind: text,
+  agent: text,
+  state: text,
+  repo: text,
+  workspace: text,
+  title: text,
+  lastAssistantMessage: text,
+  updatedAt: count,
+});
+
+export const AgentListResultSchema = z.looseObject({
+  agents: z.array(ListedAgentSchema).default([]),
+});
+
+export const EnvelopeSchema = z.looseObject({
+  ok: z.boolean(),
+  result: z.unknown().optional(),
+  error: z
+    .looseObject({ code: z.string().optional(), message: z.string().optional() })
+    .nullable()
+    .optional(),
+});
+
+export const RESULT_SCHEMAS = {
+  status: StatusResultSchema,
+  ps: PsResultSchema,
+  agents: AgentListResultSchema,
+} as const;
+
+export type PsResult = z.infer<typeof PsResultSchema>;
+export type StatusResult = z.infer<typeof StatusResultSchema>;
+export type AgentListResult = z.infer<typeof AgentListResultSchema>;
+export type OrcaResultFor<K extends keyof typeof RESULT_SCHEMAS> = z.infer<
+  (typeof RESULT_SCHEMAS)[K]
+>;

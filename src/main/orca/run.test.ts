@@ -1,0 +1,135 @@
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
+import { describe, expect, it } from "vitest";
+import { ORCA_COMMANDS } from "./commands";
+import { createOrcaRunner, type ExecFileLike } from "./run";
+
+function fixture(name: string): string {
+  return readFileSync(join(import.meta.dirname, "fixtures", name), "utf8");
+}
+
+type Call = { file: string; args: readonly string[]; options: Record<string, unknown> };
+
+function fakeExec(reply: {
+  error?: Partial<Error> & { code?: unknown; killed?: boolean };
+  stdout?: string;
+}) {
+  const calls: Call[] = [];
+  const pending: Array<() => void> = [];
+  const execFile: ExecFileLike = (file, args, options, callback) => {
+    calls.push({ file, args, options });
+    pending.push(() =>
+      callback((reply.error as Error | undefined) ?? null, reply.stdout ?? "", ""),
+    );
+    return undefined;
+  };
+  return { execFile, calls, flush: () => pending.splice(0).forEach((fire) => fire()) };
+}
+
+function runnerFor(exec: ReturnType<typeof fakeExec>) {
+  return createOrcaRunner({ execFile: exec.execFile, findBinary: () => "/bin/orca" });
+}
+
+describe("createOrcaRunner", () => {
+  it("returns the parsed result for ps", async () => {
+    const exec = fakeExec({ stdout: fixture("ps-ready.json") });
+    const pending = runnerFor(exec).run("ps");
+    exec.flush();
+    const result = await pending;
+    expect(result.ok).toBe(true);
+    if (result.ok) expect(result.result.worktrees).toHaveLength(2);
+  });
+
+  it("returns kind orca with Orca's message when ok is false", async () => {
+    const exec = fakeExec({ stdout: fixture("error-reply.json") });
+    const pending = runnerFor(exec).run("ps");
+    exec.flush();
+    expect(await pending).toEqual({ ok: false, kind: "orca", message: "Orca is not running" });
+  });
+
+  it("returns bad-json for a malformed reply", async () => {
+    const exec = fakeExec({ stdout: fixture("ps-malformed.txt") });
+    const pending = runnerFor(exec).run("ps");
+    exec.flush();
+    expect(await pending).toMatchObject({ ok: false, kind: "bad-json" });
+  });
+
+  it("returns schema for a wrong shape", async () => {
+    const exec = fakeExec({ stdout: fixture("ps-wrong-shape.json") });
+    const pending = runnerFor(exec).run("ps");
+    exec.flush();
+    expect(await pending).toMatchObject({ ok: false, kind: "schema" });
+  });
+
+  it("returns timeout when the process was killed", async () => {
+    const exec = fakeExec({ error: Object.assign(new Error("killed"), { killed: true }) });
+    const pending = runnerFor(exec).run("ps");
+    exec.flush();
+    expect(await pending).toMatchObject({ ok: false, kind: "timeout", message: "Orca timed out" });
+  });
+
+  it("returns not-installed when no binary is found", async () => {
+    const exec = fakeExec({});
+    const runner = createOrcaRunner({ execFile: exec.execFile, findBinary: () => undefined });
+    expect(await runner.run("ps")).toEqual({
+      ok: false,
+      kind: "not-installed",
+      message: "Orca CLI not found",
+    });
+    expect(exec.calls).toHaveLength(0);
+  });
+
+  it("returns spawn for ENOENT", async () => {
+    const exec = fakeExec({
+      error: Object.assign(new Error("spawn orca ENOENT"), { code: "ENOENT" }),
+    });
+    const pending = runnerFor(exec).run("status");
+    exec.flush();
+    expect(await pending).toMatchObject({ ok: false, kind: "spawn" });
+  });
+
+  it("returns orca with the parsed message when the CLI exits non-zero with an error reply", async () => {
+    const exec = fakeExec({
+      error: Object.assign(new Error("exit 1"), { code: 1 }),
+      stdout: fixture("error-reply.json"),
+    });
+    const pending = runnerFor(exec).run("ps");
+    exec.flush();
+    expect(await pending).toEqual({ ok: false, kind: "orca", message: "Orca is not running" });
+  });
+
+  it("shares one in-flight call per command", async () => {
+    const exec = fakeExec({ stdout: fixture("ps-ready.json") });
+    const runner = runnerFor(exec);
+    const first = runner.run("ps");
+    const second = runner.run("ps");
+    exec.flush();
+    const [a, b] = await Promise.all([first, second]);
+    expect(exec.calls).toHaveLength(1);
+    expect(a).toBe(b);
+  });
+
+  it("starts a fresh call once the previous one settled", async () => {
+    const exec = fakeExec({ stdout: fixture("ps-ready.json") });
+    const runner = runnerFor(exec);
+    const first = runner.run("ps");
+    exec.flush();
+    await first;
+    const second = runner.run("ps");
+    exec.flush();
+    await second;
+    expect(exec.calls).toHaveLength(2);
+  });
+
+  it("passes the argument array, a 10000 ms timeout and no shell", async () => {
+    const exec = fakeExec({ stdout: fixture("status-running.json") });
+    const pending = runnerFor(exec).run("status");
+    exec.flush();
+    await pending;
+    const call = exec.calls[0];
+    expect(call?.file).toBe("/bin/orca");
+    expect(call?.args).toEqual(ORCA_COMMANDS.status);
+    expect(call?.options).toMatchObject({ timeout: 10000 });
+    expect(call?.options).not.toHaveProperty("shell");
+  });
+});
