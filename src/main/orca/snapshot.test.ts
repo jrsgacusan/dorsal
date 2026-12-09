@@ -31,6 +31,7 @@ describe("toAgentRows", () => {
       worktree: "checkout-fix",
       lastMessage: "Running the checkout tests.",
       updatedAt: 1796823000000,
+      terminal: "term_a1",
     });
   });
 
@@ -52,6 +53,7 @@ describe("toAgentRows", () => {
       worktree: "checkout-fix",
       lastMessage: "",
       updatedAt: null,
+      terminal: "term_a1",
     });
     expect(rows[2]).toMatchObject({ repo: "", worktree: "" });
   });
@@ -77,6 +79,7 @@ describe("toAgentRows", () => {
         worktree: "feature-x",
         lastMessage: "",
         updatedAt: 42,
+        terminal: null,
       },
     ]);
   });
@@ -103,6 +106,31 @@ describe("toAgentRows", () => {
       }),
     );
     expect(rows.map((row) => row.title)).toEqual(["Named", "Chat", "Act", "do it"]);
+  });
+
+  it("takes the terminal handle from the address", () => {
+    const rows = toAgentRows(
+      PsResultSchema.parse({
+        worktrees: [{ agents: [{ address: "term_abc", state: "working" }] }],
+      }),
+    );
+    expect(rows[0]?.terminal).toBe("term_abc");
+  });
+
+  it("has no terminal without a term_ address", () => {
+    const rows = toAgentRows(
+      PsResultSchema.parse({
+        worktrees: [
+          {
+            agents: [
+              { orcaSessionId: "s1", state: "working" },
+              { address: "pane:1", state: "working" },
+            ],
+          },
+        ],
+      }),
+    );
+    expect(rows.map((row) => row.terminal)).toEqual([null, null]);
   });
 
   it("keys chat agents by orcaSessionId", () => {

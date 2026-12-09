@@ -1,7 +1,7 @@
 import { EventEmitter } from "node:events";
 import { initTRPC } from "@trpc/server";
 import { describe, expect, it, vi } from "vitest";
-import type { AgentsView } from "../../shared/agents";
+import type { AgentRow, AgentsView } from "../../shared/agents";
 import type { DisplayOption, Layout, Placement } from "../../shared/layout";
 import { createAppRouter } from "./router";
 
@@ -14,6 +14,20 @@ const connected: DisplayOption[] = [
   { id: 1, label: "LG", main: false, connected: true },
   { id: 2, label: "Built-in", main: true, connected: true },
 ];
+
+function agent(terminal: string | null): AgentRow {
+  return {
+    key: terminal ?? "k",
+    state: "working",
+    failed: false,
+    title: "t",
+    repo: "r",
+    worktree: "w",
+    lastMessage: "",
+    updatedAt: null,
+    terminal,
+  };
+}
 
 function setup(
   view: AgentsView = ready,
@@ -37,6 +51,13 @@ function setup(
     layout: vi.fn((): Layout => tab),
     events: layoutEvents,
   };
+  const orca = {
+    openTerminal: vi.fn(
+      async (): Promise<{ ok: true } | { ok: false; kind: "orca"; message: string }> => ({
+        ok: true,
+      }),
+    ),
+  };
   const visibilityEvents = new EventEmitter();
   const visibility = {
     state: () => ({ visible: true, seq: 0 }),
@@ -48,6 +69,7 @@ function setup(
     overlay,
     visibility,
     commands,
+    orca,
     displays: () => options.displays ?? connected,
     settings,
   });
@@ -58,6 +80,7 @@ function setup(
     commands,
     overlay,
     settings,
+    orca,
     visibility,
     visibilityEvents,
     createCaller,
@@ -97,6 +120,46 @@ describe("app router", () => {
     const iterator = stream[Symbol.asyncIterator]();
     expect(await iterator.next()).toEqual({ done: false, value: current });
     controller.abort();
+  });
+
+  it("opens a terminal that is in the snapshot", async () => {
+    const view: AgentsView = { status: "ready", agents: [agent("term_a")], at: 1 };
+    const { createCaller, orca } = setup(view);
+    expect(await createCaller({}).agents.open({ terminal: "term_a" })).toEqual({ ok: true });
+    expect(orca.openTerminal).toHaveBeenCalledWith("term_a");
+  });
+
+  it("refuses a terminal that is not in the snapshot", async () => {
+    const view: AgentsView = { status: "ready", agents: [agent("term_a")], at: 1 };
+    const { createCaller, orca } = setup(view);
+    expect(await createCaller({}).agents.open({ terminal: "term_other" })).toEqual({
+      ok: false,
+      message: "That agent is no longer in Orca",
+    });
+    expect(orca.openTerminal).not.toHaveBeenCalled();
+  });
+
+  it("refuses while the list is not ready", async () => {
+    const { createCaller, orca } = setup({ status: "loading" });
+    expect(await createCaller({}).agents.open({ terminal: "term_a" })).toEqual({
+      ok: false,
+      message: "Orca isn't ready yet. Try again in a moment",
+    });
+    expect(orca.openTerminal).not.toHaveBeenCalled();
+  });
+
+  it("passes Orca's failure through", async () => {
+    const view: AgentsView = { status: "ready", agents: [agent("term_a")], at: 1 };
+    const { createCaller, orca } = setup(view);
+    orca.openTerminal.mockResolvedValueOnce({
+      ok: false,
+      kind: "orca",
+      message: "terminal_handle_stale",
+    });
+    expect(await createCaller({}).agents.open({ terminal: "term_a" })).toEqual({
+      ok: false,
+      message: "terminal_handle_stale",
+    });
   });
 
   it("setSize forwards the size", async () => {

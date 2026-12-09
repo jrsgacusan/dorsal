@@ -11,6 +11,7 @@ const BASE = {
   settingsRequest: 0,
   onSettingsOpened: () => undefined,
   onPlacementChange: () => undefined,
+  onOpen: async () => ({ ok: true as const }),
   visibility: { visible: true, seq: 0 },
   onSettled: () => undefined,
 };
@@ -58,6 +59,7 @@ const view: AgentsView = {
       worktree: "main",
       lastMessage: "",
       updatedAt: null,
+      terminal: null,
     },
   ],
   at: 0,

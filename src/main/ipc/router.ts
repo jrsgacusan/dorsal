@@ -2,10 +2,11 @@ import { on } from "node:events";
 import { initTRPC } from "@trpc/server";
 import { z } from "zod";
 import type { EventEmitter } from "node:events";
-import type { AgentsView } from "../../shared/agents";
+import type { AgentsView, OpenResult } from "../../shared/agents";
 import { ANCHORS } from "../../shared/layout";
 import type { DisplayOption, Layout, Placement } from "../../shared/layout";
 import type { Poller } from "../agents/poller";
+import type { OrcaRunner } from "../orca";
 import type { VisibilityState } from "../../shared/visibility";
 
 export type RouterDeps = {
@@ -22,6 +23,7 @@ export type RouterDeps = {
     events: EventEmitter;
   };
   commands: EventEmitter;
+  orca: Pick<OrcaRunner, "openTerminal">;
   displays(): DisplayOption[];
   settings: { get(): Placement; set(next: Placement): void };
 };
@@ -44,6 +46,8 @@ const sizeInput = z.object({
   width: z.number().int().positive(),
   height: z.number().int().positive(),
 });
+
+const openInput = z.object({ terminal: z.string().min(1) });
 
 const expandedInput = z.object({ expanded: z.boolean() });
 
@@ -77,6 +81,16 @@ export function createAppRouter(deps: RouterDeps) {
   return t.router({
     agents: t.router({
       snapshot: t.procedure.query((): AgentsView => deps.poller.current()),
+      open: t.procedure.input(openInput).mutation(async ({ input }): Promise<OpenResult> => {
+        const view = deps.poller.current();
+        if (view.status !== "ready") {
+          return { ok: false, message: "Orca isn't ready yet. Try again in a moment" };
+        }
+        const known = view.agents.some((agent) => agent.terminal === input.terminal);
+        if (!known) return { ok: false, message: "That agent is no longer in Orca" };
+        const opened = await deps.orca.openTerminal(input.terminal);
+        return opened.ok ? { ok: true } : { ok: false, message: opened.message };
+      }),
       onChange: t.procedure.subscription(async function* ({ signal }) {
         const changes = on(deps.poller.events, "change", { signal });
         try {

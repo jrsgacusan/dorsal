@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import type { CSSProperties, TransitionEvent } from "react";
-import type { AgentsView } from "../../../shared/agents";
+import type { AgentsView, OpenResult } from "../../../shared/agents";
 import type { DisplayOption, Layout, Placement } from "../../../shared/layout";
 import type { VisibilityState } from "../../../shared/visibility";
 import { CLOSE_EASING, CLOSE_MS, OPEN_EASING, OPEN_MS } from "../../../shared/motion";
@@ -30,6 +30,7 @@ export function Overlay({
   settingsRequest,
   onSettingsOpened,
   onPlacementChange,
+  onOpen,
   setSize,
   setExpanded,
   visibility,
@@ -42,6 +43,7 @@ export function Overlay({
   settingsRequest: number;
   onSettingsOpened: () => void;
   onPlacementChange: (next: { anchor: Layout["anchor"]; displayId: number | null }) => void;
+  onOpen: (terminal: string) => Promise<OpenResult>;
   setSize: (size: { width: number; height: number }) => void;
   setExpanded: (expanded: boolean) => void;
   visibility: VisibilityState;
@@ -136,6 +138,7 @@ export function Overlay({
             layout={layout}
             onCollapse={() => change("pill")}
             onOpenSettings={openSettings}
+            onOpen={onOpen}
           />
         )}
         {mode === "pill" && (

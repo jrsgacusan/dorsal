@@ -17,6 +17,11 @@ ruleTester.run("orca-command-boundary", orcaCommandBoundary, {
     { code: 'const c = ["status", "--json"]', filename: inModule, options },
     { code: 'const c = ["worktree", "ps", "--agent-wait", "--json"]', filename: inModule, options },
     { code: 'const c = ["agent", "list", "--json"]', filename: inModule, options },
+    {
+      code: 'const c = ["terminal", "switch", "--terminal", handle, "--json"]',
+      filename: inModule,
+      options,
+    },
     { code: 'import { execFile } from "node:child_process"', filename: inModule, options },
     {
       code: 'const p = "/Applications/Orca.app/Contents/Resources/bin/orca"',
@@ -93,6 +98,18 @@ ruleTester.run("orca-command-boundary", orcaCommandBoundary, {
       filename: inRunner,
       options,
       errors: [{ messageId: "notAllowlisted" }],
+    },
+    {
+      code: 'const c = ["terminal", "send", "--text", t]',
+      filename: inModule,
+      options,
+      errors: [{ messageId: "notAllowlisted" }],
+    },
+    {
+      code: 'const c = ["terminal", "switch", "--terminal", h]',
+      filename: outside,
+      options,
+      errors: [{ messageId: "outsideModule" }],
     },
     {
       code: 'const c = ["hooks"]',

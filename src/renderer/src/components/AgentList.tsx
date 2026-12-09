@@ -1,16 +1,20 @@
-import { ChevronUp, Settings2 } from "lucide-react";
-import { useEffect, useId, useRef } from "react";
+import { ArrowUpRight, ChevronUp, Settings2 } from "lucide-react";
+import { useEffect, useId, useRef, useState } from "react";
 import {
   GROUP_ORDER,
   type AgentRow,
   type AgentState,
   type AgentsView,
+  type OpenResult,
 } from "../../../shared/agents";
 import type { Layout } from "../../../shared/layout";
 import { markKind, StateMark } from "@/components/StateMark";
 import { Button } from "@/components/ui/button";
 import { relativeTime } from "@/lib/relativeTime";
 import { countStates } from "@/lib/summary";
+
+const FADE =
+  "opacity-0 group-hover:opacity-100 group-focus-within:opacity-100 transition-opacity duration-150 ease-out motion-reduce:transition-none";
 
 const HEADER_HEIGHT = 44;
 const CAPSULE_INSET = 16;
@@ -32,8 +36,38 @@ function bodyMaxHeight(layout: Layout): number {
   return Math.max(0, layout.maxHeight - HEADER_HEIGHT - inset);
 }
 
-function Row({ agent, now }: { agent: AgentRow; now: number }) {
+function Row({
+  agent,
+  now,
+  onOpen,
+}: {
+  agent: AgentRow;
+  now: number;
+  onOpen: (terminal: string) => Promise<OpenResult>;
+}) {
   const id = useId();
+  const [opening, setOpening] = useState<{ pending: boolean; error: string | null }>({
+    pending: false,
+    error: null,
+  });
+  const inFlight = useRef(false);
+  const terminal = agent.terminal;
+
+  async function open() {
+    if (!terminal || inFlight.current) return;
+    inFlight.current = true;
+    setOpening((current) => ({ ...current, pending: true }));
+    let error: string | null = null;
+    try {
+      const result = await onOpen(terminal);
+      if (!result.ok) error = result.message;
+    } catch (thrown) {
+      error = thrown instanceof Error ? thrown.message : "Unknown error";
+    }
+    inFlight.current = false;
+    setOpening({ pending: false, error });
+  }
+
   const time = relativeTime(agent.updatedAt, now);
   const place = [agent.repo, agent.worktree].filter(Boolean).join(" · ");
   const done = agent.state === "done";
@@ -45,7 +79,7 @@ function Row({ agent, now }: { agent: AgentRow; now: number }) {
       tabIndex={0}
       aria-labelledby={labelIds.join(" ")}
       aria-describedby={agent.lastMessage ? `${id}-message` : undefined}
-      className="flex gap-2.5 rounded-[10px] px-3 py-2 outline-hidden hover:bg-row-hover focus-visible:bg-row-hover focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-offset-2 focus-visible:outline-focus"
+      className="group relative flex gap-2.5 rounded-[10px] px-3 py-2 outline-hidden hover:bg-row-hover focus-visible:bg-row-hover focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-offset-2 focus-visible:outline-focus"
     >
       <StateMark kind={markKind(agent.state, agent.failed)} className="mt-px shrink-0" />
       <div className="min-w-0 flex-1">
@@ -64,7 +98,10 @@ function Row({ agent, now }: { agent: AgentRow; now: number }) {
               {place}
             </span>
           )}
-          <span id={`${id}-time`} className="ml-auto shrink-0 text-[11px] text-text-3 tabular-nums">
+          <span
+            id={`${id}-time`}
+            className="ml-auto shrink-0 text-[11px] text-text-3 tabular-nums group-hover:invisible group-focus-within:invisible"
+          >
             {time}
           </span>
         </div>
@@ -76,12 +113,58 @@ function Row({ agent, now }: { agent: AgentRow; now: number }) {
             {agent.lastMessage}
           </p>
         )}
+        {opening.error && terminal && (
+          <p role="alert" className="m-0 flex items-center gap-2 text-[12px] text-amber">
+            <span className="line-clamp-2">Couldn't open in Orca: {opening.error}</span>
+            <Button
+              variant="ghost"
+              size="xs"
+              focusableWhenDisabled
+              disabled={opening.pending}
+              onClick={() => void open()}
+              className="text-text-1"
+            >
+              Retry
+            </Button>
+          </p>
+        )}
+      </div>
+      <div className={`absolute top-2 right-2.5 flex items-center gap-2 ${FADE}`}>
+        {!terminal && (
+          <span id={`${id}-no-terminal`} className="text-[11px] text-text-3">
+            No terminal yet
+          </span>
+        )}
+        <Button
+          variant="ghost"
+          size="xs"
+          focusableWhenDisabled
+          disabled={opening.pending || !terminal}
+          aria-busy={opening.pending || undefined}
+          aria-label={`Open in Orca: ${agent.title}`}
+          aria-describedby={terminal ? undefined : `${id}-no-terminal`}
+          onClick={() => void open()}
+          className="bg-quiet text-[11.5px] text-text-1 hover:bg-quiet-hover aria-disabled:text-text-3"
+        >
+          <ArrowUpRight aria-hidden="true" />
+          Open in Orca
+        </Button>
       </div>
     </li>
   );
 }
 
-function Group({ state, agents, now }: { state: AgentState; agents: AgentRow[]; now: number }) {
+function Group({
+  state,
+  agents,
+  now,
+  onOpen,
+}: {
+  state: AgentState;
+  agents: AgentRow[];
+  now: number;
+  onOpen: (terminal: string) => Promise<OpenResult>;
+}) {
   if (agents.length === 0) return null;
   return (
     <div>
@@ -92,7 +175,7 @@ function Group({ state, agents, now }: { state: AgentState; agents: AgentRow[]; 
       </h2>
       <ul className="m-0 list-none p-0">
         {agents.map((agent) => (
-          <Row key={agent.key} agent={agent} now={now} />
+          <Row key={agent.key} agent={agent} now={now} onOpen={onOpen} />
         ))}
       </ul>
     </div>
@@ -108,7 +191,13 @@ function Message({ heading, detail }: { heading: string; detail?: string }) {
   );
 }
 
-function Body({ view }: { view: AgentsView }) {
+function Body({
+  view,
+  onOpen,
+}: {
+  view: AgentsView;
+  onOpen: (terminal: string) => Promise<OpenResult>;
+}) {
   switch (view.status) {
     case "loading":
       return <Message heading="Loading agents…" />;
@@ -129,6 +218,7 @@ function Body({ view }: { view: AgentsView }) {
           state={state}
           agents={view.agents.filter((agent) => agent.state === state)}
           now={view.at}
+          onOpen={onOpen}
         />
       ));
   }
@@ -138,11 +228,13 @@ export function AgentList({
   view,
   onCollapse,
   onOpenSettings,
+  onOpen,
   layout,
 }: {
   view: AgentsView;
   onCollapse: () => void;
   onOpenSettings: () => void;
+  onOpen: (terminal: string) => Promise<OpenResult>;
   layout: Layout;
 }) {
   const corner = layout.anchor === "corner";
@@ -213,7 +305,7 @@ export function AgentList({
         className={`overflow-y-auto overscroll-contain p-1.5 ${corner ? "rounded-b-[16px]" : "rounded-b-[18px]"}`}
         style={{ maxHeight: bodyMaxHeight(layout) }}
       >
-        <Body view={view} />
+        <Body view={view} onOpen={onOpen} />
       </div>
     </section>
   );
