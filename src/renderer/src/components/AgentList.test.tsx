@@ -1,0 +1,161 @@
+import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import type { AgentRow, AgentsView } from "../../../shared/agents";
+import { AgentList } from "./AgentList";
+
+afterEach(cleanup);
+
+const AT = 1_800_000_000_000;
+
+function row(overrides: Partial<AgentRow> & Pick<AgentRow, "key" | "state">): AgentRow {
+  return {
+    failed: false,
+    title: `title ${overrides.key}`,
+    repo: "api",
+    worktree: "checkout-fix",
+    lastMessage: `message ${overrides.key}`,
+    updatedAt: AT - 4 * 60_000,
+    ...overrides,
+  };
+}
+
+function ready(...agents: AgentRow[]): AgentsView {
+  return { status: "ready", agents, at: AT };
+}
+
+const mixed = ready(
+  row({ key: "d1", state: "done" }),
+  row({ key: "w1", state: "working" }),
+  row({ key: "n1", state: "needs-you" }),
+  row({ key: "n2", state: "needs-you" }),
+);
+
+describe("AgentList", () => {
+  it("renders groups in the order Needs you, Working, Done and hides empty groups", () => {
+    render(<AgentList view={mixed} onCollapse={() => undefined} />);
+    const headings = screen.getAllByRole("heading", { level: 2 }).map((h) => h.textContent);
+    expect(headings).toEqual(["Needs you 2", "Working 1", "Done 1"]);
+    cleanup();
+    render(
+      <AgentList view={ready(row({ key: "w1", state: "working" }))} onCollapse={() => undefined} />,
+    );
+    expect(screen.getAllByRole("heading", { level: 2 }).map((h) => h.textContent)).toEqual([
+      "Working 1",
+    ]);
+  });
+
+  it("each row shows title, repo · worktree, time and the last message", () => {
+    render(
+      <AgentList view={ready(row({ key: "a", state: "working" }))} onCollapse={() => undefined} />,
+    );
+    const item = screen.getByRole("listitem");
+    expect(item.textContent).toContain("title a");
+    expect(item.textContent).toContain("api · checkout-fix");
+    expect(item.textContent).toContain("4m");
+    expect(item.textContent).toContain("message a");
+    expect(item.getAttribute("aria-label")).toBe(
+      "title a, working, api checkout-fix, updated 4m ago",
+    );
+  });
+
+  it("drops the time clause from the row label without a timestamp", () => {
+    render(
+      <AgentList
+        view={ready(row({ key: "a", state: "needs-you", updatedAt: null }))}
+        onCollapse={() => undefined}
+      />,
+    );
+    expect(screen.getByRole("listitem").getAttribute("aria-label")).toBe(
+      "title a, needs you, api checkout-fix",
+    );
+  });
+
+  it("every row is focusable", () => {
+    render(<AgentList view={mixed} onCollapse={() => undefined} />);
+    for (const item of screen.getAllByRole("listitem")) expect(item.tabIndex).toBe(0);
+  });
+
+  it("a failed run shows the crossed ring", () => {
+    render(
+      <AgentList
+        view={ready(row({ key: "f", state: "done", failed: true }))}
+        onCollapse={() => undefined}
+      />,
+    );
+    const item = screen.getByRole("listitem");
+    expect(item.querySelector('[data-mark="failed"]')).not.toBeNull();
+    expect(item.getAttribute("aria-label")).toContain("failed");
+  });
+
+  it("shows No agents running in Orca when empty", () => {
+    render(<AgentList view={ready()} onCollapse={() => undefined} />);
+    expect(screen.getByText("No agents running in Orca")).not.toBeNull();
+  });
+
+  it("shows Loading agents… while loading", () => {
+    render(<AgentList view={{ status: "loading" }} onCollapse={() => undefined} />);
+    expect(screen.getByText("Loading agents…")).not.toBeNull();
+  });
+
+  it("shows Orca isn't running", () => {
+    render(
+      <AgentList
+        view={{ status: "orca-not-running", message: "Orca isn't running" }}
+        onCollapse={() => undefined}
+      />,
+    );
+    expect(screen.getByText("Orca isn't running")).not.toBeNull();
+    expect(screen.getByText("Dorsal checks again every few seconds")).not.toBeNull();
+  });
+
+  it("shows Can't read Orca with the message", () => {
+    render(
+      <AgentList
+        view={{ status: "error", message: "Orca timed out" }}
+        onCollapse={() => undefined}
+      />,
+    );
+    expect(screen.getByText("Can't read Orca")).not.toBeNull();
+    expect(screen.getByText("Orca timed out")).not.toBeNull();
+  });
+
+  it("Escape and the Collapse to the tab button call onCollapse", () => {
+    const onCollapse = vi.fn();
+    render(<AgentList view={mixed} onCollapse={onCollapse} />);
+    fireEvent.keyDown(screen.getAllByRole("listitem")[0] as HTMLElement, { key: "Escape" });
+    expect(onCollapse).toHaveBeenCalledTimes(1);
+    fireEvent.click(screen.getByRole("button", { name: "Collapse to the tab" }));
+    expect(onCollapse).toHaveBeenCalledTimes(2);
+  });
+
+  it("ignores other keys", () => {
+    const onCollapse = vi.fn();
+    render(<AgentList view={mixed} onCollapse={onCollapse} />);
+    fireEvent.keyDown(screen.getAllByRole("listitem")[0] as HTMLElement, { key: "a" });
+    expect(onCollapse).not.toHaveBeenCalled();
+  });
+
+  it("Tab moves through every row in order", () => {
+    render(<AgentList view={mixed} onCollapse={() => undefined} />);
+    const region = screen.getByRole("region", { name: "Dorsal agents" });
+    const stops = Array.from(region.querySelectorAll<HTMLElement>("[tabindex='0'], button"));
+    const items = within(region).getAllByRole("listitem");
+    expect(stops).toEqual([screen.getByRole("button", { name: "Collapse to the tab" }), ...items]);
+    expect(items.map((item) => item.textContent?.includes("title"))).toEqual([
+      true,
+      true,
+      true,
+      true,
+    ]);
+    expect(items.map((item) => item.getAttribute("aria-label")?.split(",")[0])).toEqual([
+      "title n1",
+      "title n2",
+      "title w1",
+      "title d1",
+    ]);
+    for (const stop of stops) {
+      stop.focus();
+      expect(document.activeElement).toBe(stop);
+    }
+  });
+});
