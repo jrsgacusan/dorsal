@@ -18,6 +18,7 @@ export type PlacementSource = () => {
 export type OverlayControllerDeps = {
   placement: PlacementSource;
   makeKey: (handle: Buffer) => PanelResult;
+  onExpanded?: (expanded: boolean) => void;
   log?: (message: string) => void;
 };
 
@@ -95,10 +96,12 @@ export function createOverlayController(win: OverlayWindow, deps: OverlayControl
           console.error(`overlay could not take the keyboard: ${result.reason}`);
           win.setFocusable(false);
         }
+        deps.onExpanded?.(true);
         return;
       }
       win.setFocusable(false);
       win.blur();
+      deps.onExpanded?.(false);
     },
   };
 }

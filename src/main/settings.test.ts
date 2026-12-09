@@ -1,25 +1,82 @@
-import { describe, expect, it, vi } from "vitest";
-import { createPlacementSettings, DEFAULT_PLACEMENT } from "./settings";
-import type { Placement, StoreLike } from "./settings";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import {
+  createPlacementSettings,
+  createShortcutSettings,
+  DEFAULT_PLACEMENT,
+  DEFAULT_SHORTCUT,
+  openSettingsStore,
+} from "./settings";
+import type { Placement, Settings, StoreLike } from "./settings";
 
-function fakeStore(initial: Placement = DEFAULT_PLACEMENT) {
-  let value = initial;
-  const listeners = new Set<(value?: Placement) => void>();
+const storeState = vi.hoisted(() => ({ failToOpen: false }));
+
+vi.mock("electron-store", () => ({
+  default: class {
+    constructor() {
+      if (storeState.failToOpen) throw new Error("corrupt store");
+    }
+  },
+}));
+
+function fakeStore(initial: Partial<Settings> = {}) {
+  const values: Settings = { placement: DEFAULT_PLACEMENT, shortcut: DEFAULT_SHORTCUT, ...initial };
+  const listeners = new Map<keyof Settings, Set<(value?: never) => void>>();
   const store: StoreLike = {
-    get: () => value,
-    set: (_key, next) => {
-      value = next;
-      for (const listener of listeners) listener(next);
+    get: (key) => values[key],
+    set: (key, next) => {
+      values[key] = next;
+      for (const listener of listeners.get(key) ?? []) listener(next as never);
     },
-    onDidChange: (_key, callback) => {
-      listeners.add(callback);
+    onDidChange: (key, callback) => {
+      const set = listeners.get(key) ?? new Set();
+      listeners.set(key, set);
+      const listener = callback as (value?: never) => void;
+      set.add(listener);
       return () => {
-        listeners.delete(callback);
+        set.delete(listener);
       };
     },
   };
-  return { store, emit: (next?: Placement) => listeners.forEach((listener) => listener(next)) };
+  return {
+    store,
+    emit: (key: keyof Settings) => {
+      for (const listener of listeners.get(key) ?? []) listener(undefined);
+    },
+  };
 }
+
+describe("createShortcutSettings", () => {
+  it("get returns the stored shortcut", () => {
+    const { store } = fakeStore({ shortcut: "Alt+Shift+Command+O" });
+    expect(createShortcutSettings(store).get()).toBe("Alt+Shift+Command+O");
+  });
+
+  it("set stores the value and reports it to listeners", () => {
+    const { store } = fakeStore();
+    const settings = createShortcutSettings(store);
+    const seen: string[] = [];
+    settings.onChange((value) => seen.push(value));
+    settings.set("Alt+Shift+Command+J");
+    expect(settings.get()).toBe("Alt+Shift+Command+J");
+    expect(seen).toEqual(["Alt+Shift+Command+J"]);
+  });
+
+  it("onChange reports the default when the key is cleared", () => {
+    const { store, emit } = fakeStore({ shortcut: "Alt+Shift+Command+O" });
+    const seen: string[] = [];
+    createShortcutSettings(store).onChange((value) => seen.push(value));
+    emit("shortcut");
+    expect(seen).toEqual([DEFAULT_SHORTCUT]);
+  });
+
+  it("does not hear placement changes", () => {
+    const { store } = fakeStore();
+    const seen: string[] = [];
+    createShortcutSettings(store).onChange((value) => seen.push(value));
+    createPlacementSettings(store).set({ anchor: "corner", displayId: null, displayLabel: null });
+    expect(seen).toEqual([]);
+  });
+});
 
 describe("createPlacementSettings", () => {
   it("returns the default placement", () => {
@@ -57,7 +114,35 @@ describe("createPlacementSettings", () => {
     const { store, emit } = fakeStore();
     const listener = vi.fn();
     createPlacementSettings(store).onChange(listener);
-    emit(undefined);
+    emit("placement");
     expect(listener).toHaveBeenCalledWith(DEFAULT_PLACEMENT);
+  });
+});
+
+describe("openSettingsStore", () => {
+  afterEach(() => {
+    storeState.failToOpen = false;
+    vi.restoreAllMocks();
+  });
+
+  it("falls back to an in-memory store when the store cannot open", () => {
+    storeState.failToOpen = true;
+    const errorSpy = vi.spyOn(console, "error").mockImplementation(() => undefined);
+    const store = openSettingsStore();
+    expect(errorSpy).toHaveBeenCalledWith(
+      "settings could not be opened, using defaults for this session",
+      expect.any(Error),
+    );
+    const settings = createShortcutSettings(store);
+    expect(settings.get()).toBe(DEFAULT_SHORTCUT);
+    expect(createPlacementSettings(store).get()).toEqual(DEFAULT_PLACEMENT);
+    const seen: string[] = [];
+    const unsubscribe = settings.onChange((value) => seen.push(value));
+    settings.set("Alt+Shift+Command+J");
+    expect(settings.get()).toBe("Alt+Shift+Command+J");
+    expect(seen).toEqual(["Alt+Shift+Command+J"]);
+    unsubscribe();
+    settings.set("Alt+Shift+Command+O");
+    expect(seen).toEqual(["Alt+Shift+Command+J"]);
   });
 });

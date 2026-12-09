@@ -1,6 +1,9 @@
 import { useEffect, useRef, useState } from "react";
+import type { CSSProperties, TransitionEvent } from "react";
 import type { AgentsView } from "../../../shared/agents";
 import type { DisplayOption, Layout, Placement } from "../../../shared/layout";
+import type { VisibilityState } from "../../../shared/visibility";
+import { CLOSE_EASING, CLOSE_MS, OPEN_EASING, OPEN_MS } from "../../../shared/motion";
 import { AgentList } from "@/components/AgentList";
 import { Announcer } from "@/components/Announcer";
 import { Pill } from "@/components/Pill";
@@ -12,6 +15,13 @@ function insetFor(layout: Layout, mode: "pill" | "list" | "settings"): string {
   return "px-2.5";
 }
 
+const MOTION_STYLE = {
+  "--motion-open-ms": `${OPEN_MS}ms`,
+  "--motion-close-ms": `${CLOSE_MS}ms`,
+  "--motion-open-easing": OPEN_EASING,
+  "--motion-close-easing": CLOSE_EASING,
+} as CSSProperties;
+
 export function Overlay({
   view,
   layout,
@@ -22,6 +32,8 @@ export function Overlay({
   onPlacementChange,
   setSize,
   setExpanded,
+  visibility,
+  onSettled,
 }: {
   view: AgentsView;
   layout: Layout;
@@ -32,6 +44,8 @@ export function Overlay({
   onPlacementChange: (next: { anchor: Layout["anchor"]; displayId: number | null }) => void;
   setSize: (size: { width: number; height: number }) => void;
   setExpanded: (expanded: boolean) => void;
+  visibility: VisibilityState;
+  onSettled: (seq: number) => void;
 }) {
   const [mode, setMode] = useState<"pill" | "list" | "settings">("pill");
   const root = useRef<HTMLDivElement>(null);
@@ -80,8 +94,32 @@ export function Overlay({
     onSettingsOpened();
   }
 
+  const modeRef = useRef(mode);
+  modeRef.current = mode;
+
+  const { visible, seq } = visibility;
+  useEffect(() => {
+    if (!visible || modeRef.current === "pill") return;
+    setMode("pill");
+    setExpandedRef.current(false);
+  }, [visible, seq]);
+
+  function handleTransitionEnd(event: TransitionEvent<HTMLDivElement>) {
+    if (event.target !== event.currentTarget) return;
+    if (event.propertyName !== "opacity" || visibility.visible) return;
+    if (mode !== "pill") change("pill");
+    onSettled(visibility.seq);
+  }
+
   return (
-    <div ref={root} className="w-fit">
+    <div
+      ref={root}
+      className="dorsal-shape w-fit"
+      data-slot="shape"
+      data-visible={visibility.visible ? "true" : "false"}
+      style={MOTION_STYLE}
+      onTransitionEnd={handleTransitionEnd}
+    >
       <div data-slot="inset" className={insetFor(layout, mode)}>
         {mode === "settings" && (
           <PlacementSettings

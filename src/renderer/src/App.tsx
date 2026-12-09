@@ -4,14 +4,36 @@ import { useCallback, useEffect, useState } from "react";
 import { Overlay } from "@/components/Overlay";
 import { useAgentsView } from "@/hooks/useAgentsView";
 import { useLayout } from "@/hooks/useLayout";
+import { useVisibility } from "@/hooks/useVisibility";
 import { createClient, createQueryClient, TRPCProvider, useTRPC } from "@/lib/trpc";
 
 function Connected() {
   const trpc = useTRPC();
   const view = useAgentsView();
+  const visibility = useVisibility();
   const layout = useLayout();
-  const size = useMutation(trpc.overlay.setSize.mutationOptions());
-  const expanded = useMutation(trpc.overlay.setExpanded.mutationOptions());
+  const size = useMutation(
+    trpc.overlay.setSize.mutationOptions({
+      onError: (error) => {
+        console.error("overlay size failed", error);
+      },
+    }),
+  );
+  const expanded = useMutation(
+    trpc.overlay.setExpanded.mutationOptions({
+      onError: (error) => {
+        console.error("overlay expanded failed", error);
+      },
+    }),
+  );
+  const settled = useMutation(
+    trpc.overlay.settled.mutationOptions({
+      onError: (error) => {
+        console.error("overlay settled failed", error);
+      },
+    }),
+  );
+  const { mutate: mutateSettled } = settled;
   const queryClient = useQueryClient();
   const displays = useQuery(trpc.displays.list.queryOptions());
   const placement = useQuery(trpc.settings.placement.queryOptions());
@@ -53,6 +75,7 @@ function Connected() {
     (next: boolean) => mutateExpanded({ expanded: next }),
     [mutateExpanded],
   );
+  const onSettled = useCallback((seq: number) => mutateSettled({ seq }), [mutateSettled]);
   return (
     <Overlay
       view={view}
@@ -64,6 +87,8 @@ function Connected() {
       onPlacementChange={(next) => setPlacement.mutate(next)}
       setSize={setSize}
       setExpanded={setExpanded}
+      visibility={visibility}
+      onSettled={onSettled}
     />
   );
 }

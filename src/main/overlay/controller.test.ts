@@ -28,6 +28,7 @@ function setup(
     geometry: options.geometry ?? ultrawide,
     anchor: "menu-bar",
   };
+  const onExpanded = vi.fn();
   const calls: string[] = [];
   const handle = Buffer.alloc(8);
   const win = {
@@ -46,8 +47,8 @@ function setup(
     return { geometry: source.geometry, anchor: source.anchor };
   });
   const log = vi.fn((_message: string) => undefined);
-  const controller = createOverlayController(win, { placement, makeKey, log });
-  return { controller, win, makeKey, calls, handle, source, placement, log };
+  const controller = createOverlayController(win, { placement, makeKey, log, onExpanded });
+  return { controller, win, makeKey, calls, handle, source, placement, log, onExpanded };
 }
 
 describe("createOverlayController", () => {
@@ -97,6 +98,26 @@ describe("createOverlayController", () => {
     controller.setExpanded(true);
     expect(calls).toEqual(["setFocusable:true", "makeKey"]);
     expect(makeKey).toHaveBeenCalledWith(handle);
+  });
+
+  it("reports the expanded state the list shows", () => {
+    const ok = setup();
+    ok.controller.setExpanded(true);
+    expect(ok.onExpanded).toHaveBeenLastCalledWith(true);
+    ok.controller.setExpanded(false);
+    expect(ok.onExpanded).toHaveBeenLastCalledWith(false);
+    const error = vi.spyOn(console, "error").mockImplementation(() => undefined);
+    const failed = setup({ key: { ok: false, reason: "no window" } });
+    failed.controller.setExpanded(true);
+    expect(failed.onExpanded).toHaveBeenCalledTimes(1);
+    expect(failed.onExpanded).toHaveBeenCalledWith(true);
+    error.mockRestore();
+  });
+
+  it("does not report when the window is destroyed", () => {
+    const { controller, onExpanded } = setup({ destroyed: true });
+    controller.setExpanded(true);
+    expect(onExpanded).not.toHaveBeenCalled();
   });
 
   it("collapsing gives the keyboard back", () => {

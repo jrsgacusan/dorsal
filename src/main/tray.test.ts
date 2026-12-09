@@ -1,3 +1,4 @@
+import { EventEmitter } from "node:events";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { MenuItemConstructorOptions } from "electron";
 
@@ -27,22 +28,42 @@ vi.mock("electron", () => {
 
 import { createTray } from "./tray";
 
-function fakePill() {
-  const listeners: Record<string, (() => void)[]> = {};
-  const pill = {
-    visible: false,
-    isVisible: () => pill.visible,
-    showInactive: vi.fn(),
-    hide: vi.fn(),
-    on(event: "show" | "hide", listener: () => void) {
-      (listeners[event] ??= []).push(listener);
-      return pill;
-    },
-    emit(event: "show" | "hide") {
-      for (const listener of listeners[event] ?? []) listener();
+function setup(
+  options: { visible?: boolean; active?: string | null; failed?: string | null } = {},
+) {
+  const events = new EventEmitter();
+  const visibility = {
+    visible: options.visible ?? true,
+    state: () => ({ visible: visibility.visible }),
+    toggle: vi.fn(),
+    events,
+  };
+  const shortcut = {
+    current: options.active === undefined ? "Alt+Shift+Command+D" : options.active,
+  };
+  const failed = { current: options.failed ?? null };
+  const chooseShortcut = vi.fn();
+  const quit = vi.fn();
+  const openPlacement = vi.fn();
+  const tray = createTray({
+    visibility,
+    shortcut: { active: () => shortcut.current, failed: () => failed.current },
+    chooseShortcut,
+    quit,
+    openPlacement,
+  });
+  return {
+    tray,
+    visibility,
+    shortcut,
+    chooseShortcut,
+    quit,
+    openPlacement,
+    change: (visible: boolean) => {
+      visibility.visible = visible;
+      events.emit("change", { visible, seq: 1 });
     },
   };
-  return pill;
 }
 
 function latest() {
@@ -53,53 +74,95 @@ function latest() {
   return template;
 }
 
+function presets() {
+  const submenu = latest()[1]?.submenu;
+  if (!Array.isArray(submenu)) throw new Error("no shortcut submenu");
+  return submenu as MenuItemConstructorOptions[];
+}
+
+function radios() {
+  return presets().filter((item) => item.type === "radio");
+}
+
 describe("createTray", () => {
   beforeEach(() => {
     trays.length = 0;
   });
 
-  it("relabels the menu when the pill shows", () => {
-    const pill = fakePill();
-    createTray(pill, vi.fn(), vi.fn());
+  it("labels the first item from the visibility target", () => {
+    setup({ visible: false });
     expect(latest()[0]?.label).toBe("Show Dorsal");
-    pill.visible = true;
-    pill.emit("show");
+    trays.length = 0;
+    setup({ visible: true });
     expect(latest()[0]?.label).toBe("Hide Dorsal");
   });
 
-  it("relabels the menu when the pill hides", () => {
-    const pill = fakePill();
-    pill.visible = true;
-    createTray(pill, vi.fn(), vi.fn());
-    expect(latest()[0]?.label).toBe("Hide Dorsal");
-    pill.visible = false;
-    pill.emit("hide");
+  it("relabels at once when the target changes", () => {
+    const { change } = setup({ visible: true });
+    change(false);
     expect(latest()[0]?.label).toBe("Show Dorsal");
+    change(true);
+    expect(latest()[0]?.label).toBe("Hide Dorsal");
   });
 
-  it("hides the pill when the first item is clicked while visible", () => {
-    const pill = fakePill();
-    pill.visible = true;
-    createTray(pill, vi.fn(), vi.fn());
+  it("clicking the first item toggles visibility", () => {
+    const { visibility } = setup();
     const click = latest()[0]?.click as () => void;
     click();
-    expect(pill.hide).toHaveBeenCalledTimes(1);
-    expect(pill.showInactive).not.toHaveBeenCalled();
+    expect(visibility.toggle).toHaveBeenCalledTimes(1);
   });
 
-  it("shows the pill when the first item is clicked while hidden", () => {
-    const pill = fakePill();
-    createTray(pill, vi.fn(), vi.fn());
-    const click = latest()[0]?.click as () => void;
+  it("checks the active shortcut preset", () => {
+    setup({ active: "Alt+Shift+Command+O" });
+    expect(radios().map((item) => item.checked)).toEqual([false, true, false]);
+    expect(radios().map((item) => item.label)).toEqual(["⌥⇧⌘D", "⌥⇧⌘O", "⌥⇧⌘J"]);
+  });
+
+  it("checks no preset when no shortcut is active", () => {
+    setup({ active: null });
+    expect(radios().map((item) => item.checked)).toEqual([false, false, false]);
+  });
+
+  it("says no shortcut is active when none registered", () => {
+    setup({ active: null });
+    expect(presets()[0]?.label).toBe("No shortcut: another app is using it");
+    expect(presets()[0]?.enabled).toBe(false);
+  });
+
+  it("names the shortcut another app is using", () => {
+    setup({ active: "Alt+Shift+Command+D", failed: "Alt+Shift+Command+O" });
+    expect(presets()[0]?.label).toBe("⌥⇧⌘O is used by another app");
+    expect(presets()[0]?.enabled).toBe(false);
+    expect(radios()).toHaveLength(3);
+  });
+
+  it("shows no notice when every shortcut works", () => {
+    setup({ active: "Alt+Shift+Command+D" });
+    expect(presets()).toHaveLength(3);
+  });
+
+  it("choosing a preset stores it", () => {
+    const { chooseShortcut } = setup();
+    const click = radios()[2]?.click as () => void;
     click();
-    expect(pill.showInactive).toHaveBeenCalledTimes(1);
-    expect(pill.hide).not.toHaveBeenCalled();
+    expect(chooseShortcut).toHaveBeenCalledWith("Alt+Shift+Command+J");
+  });
+
+  it("shows the active shortcut on the first item without registering it", () => {
+    setup({ active: "Alt+Shift+Command+J" });
+    expect(latest()[0]?.accelerator).toBe("Alt+Shift+Command+J");
+    expect(latest()[0]?.registerAccelerator).toBe(false);
+  });
+
+  it("rebuilds the menu when refresh is called", () => {
+    const { tray, shortcut } = setup({ active: "Alt+Shift+Command+D" });
+    shortcut.current = "Alt+Shift+Command+O";
+    tray.refresh();
+    expect(radios().map((item) => item.checked)).toEqual([false, true, false]);
   });
 
   it("calls quit when Quit Dorsal is clicked", () => {
-    const pill = fakePill();
-    const quit = vi.fn();
-    createTray(pill, quit, vi.fn());
+    const { quit } = setup();
     const item = latest().find((entry) => entry.label === "Quit Dorsal");
     const click = item?.click as () => void;
     click();
@@ -107,9 +170,7 @@ describe("createTray", () => {
   });
 
   it("the menu has a Placement item that opens settings", () => {
-    const pill = fakePill();
-    const openPlacement = vi.fn();
-    createTray(pill, vi.fn(), openPlacement);
+    const { openPlacement } = setup();
     const item = latest().find((entry) => entry.label === "Placement…");
     const click = item?.click as () => void;
     click();

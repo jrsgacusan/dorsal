@@ -75,6 +75,15 @@ describe("start", () => {
     expect(pill.showInactive).toHaveBeenCalledTimes(1);
     expect(deps.createPill).toHaveBeenCalledTimes(1);
   });
+
+  it("a second launch shows through showPill when given", async () => {
+    const { deps, pill, fireSecondInstance } = makeDeps(true);
+    const showPill = vi.fn();
+    await start({ ...deps, showPill });
+    fireSecondInstance();
+    expect(showPill).toHaveBeenCalledWith(pill);
+    expect(pill.showInactive).not.toHaveBeenCalled();
+  });
 });
 
 describe("start lifecycle", () => {
@@ -115,38 +124,49 @@ describe("start lifecycle", () => {
 });
 
 describe("trayMenuTemplate", () => {
+  const input = (
+    overrides: Partial<Parameters<typeof trayMenuTemplate>[0]> = {},
+  ): Parameters<typeof trayMenuTemplate>[0] => ({
+    visible: true,
+    activeShortcut: "Alt+Shift+Command+D",
+    failedShortcut: null,
+    toggle: () => undefined,
+    chooseShortcut: () => undefined,
+    quit: () => undefined,
+    openPlacement: () => undefined,
+    ...overrides,
+  });
+
   it("offers Hide while the pill is visible", () => {
-    const template = trayMenuTemplate(
-      true,
-      () => undefined,
-      () => undefined,
-      () => undefined,
-    );
+    const template = trayMenuTemplate(input());
     expect(template.map((item) => item.label)).toEqual([
       "Hide Dorsal",
+      "Shortcut",
       "Placement…",
       undefined,
       "Quit Dorsal",
     ]);
-    expect(template[2]?.type).toBe("separator");
+    expect(template[3]?.type).toBe("separator");
   });
 
   it("offers Show while the pill is hidden", () => {
-    const template = trayMenuTemplate(
-      false,
-      () => undefined,
-      () => undefined,
-      () => undefined,
-    );
+    const template = trayMenuTemplate(input({ visible: false }));
     expect(template[0]?.label).toBe("Show Dorsal");
+  });
+
+  it("lists a failed shortcut in the shortcut submenu", () => {
+    const template = trayMenuTemplate(input({ failedShortcut: "Alt+Shift+Command+K" }));
+    const submenu = template[1]?.submenu as { label?: string; enabled?: boolean }[];
+    expect(submenu[0]?.label).toBe("Alt+Shift+Command+K is used by another app");
+    expect(submenu[0]?.enabled).toBe(false);
   });
 
   it("wires the toggle and quit handlers", () => {
     const toggle = vi.fn();
     const quit = vi.fn();
-    const template = trayMenuTemplate(true, toggle, quit, () => undefined);
+    const template = trayMenuTemplate(input({ toggle, quit }));
     template[0]?.click?.({} as never, undefined, {} as never);
-    template[3]?.click?.({} as never, undefined, {} as never);
+    template[4]?.click?.({} as never, undefined, {} as never);
     expect(toggle).toHaveBeenCalledTimes(1);
     expect(quit).toHaveBeenCalledTimes(1);
   });
