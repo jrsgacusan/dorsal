@@ -1,0 +1,18 @@
+id: no-pointer-cursor
+language: tsx
+severity: error
+message: A native app does not show the hand cursor; keep the default cursor.
+files: ["src/renderer/**"]
+rule:
+  any:
+    - kind: string_fragment
+      regex: \bcursor-pointer\b
+    - kind: pair
+      all:
+        - has:
+            field: key
+            regex: ^["']?cursor["']?$
+        - has:
+            field: value
+            kind: string
+            regex: ^["']pointer["']$

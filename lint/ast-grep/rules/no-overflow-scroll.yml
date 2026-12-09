@@ -1,0 +1,19 @@
+id: no-overflow-scroll
+language: tsx
+severity: error
+message: Stray scroll containers fight the overlay; use the shared ScrollArea.
+files: ["src/renderer/**"]
+ignores: ["src/renderer/src/components/ui/scroll-area.tsx"]
+rule:
+  any:
+    - kind: string_fragment
+      regex: \boverflow(-[xy])?-(auto|scroll)\b
+    - kind: pair
+      all:
+        - has:
+            field: key
+            regex: ^["']?(overflow|overflowX|overflowY)["']?$
+        - has:
+            field: value
+            kind: string
+            regex: ^["'](auto|scroll)["']$

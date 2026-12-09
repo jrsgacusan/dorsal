@@ -1,0 +1,12 @@
+id: no-pointer-cursor
+valid:
+  - <div className="cursor-default" />
+  - <div className="cursor-grab" />
+  - 'const s = { cursor: "default" }'
+  - const label = "pointer-events-none"
+invalid:
+  - <div className="cursor-pointer" />
+  - <div className="h-2 cursor-pointer hover:bg-muted" />
+  - const b = cva("cursor-pointer")
+  - 'const s = { cursor: "pointer" }'
+  - '<div style={{ cursor: "pointer" }} />'

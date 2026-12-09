@@ -1,0 +1,7 @@
+id: no-pointer-cursor-css
+language: css
+severity: error
+message: A native app does not show the hand cursor; keep the default cursor.
+rule:
+  kind: declaration
+  regex: ^cursor\s*:\s*pointer

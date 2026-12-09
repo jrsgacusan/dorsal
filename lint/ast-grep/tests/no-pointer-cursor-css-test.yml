@@ -1,0 +1,9 @@
+id: no-pointer-cursor-css
+valid:
+  - ".a { cursor: default; }"
+  - ".a { cursor: grab; }"
+  - ".a { pointer-events: none; }"
+invalid:
+  - ".a { cursor: pointer; }"
+  - ".a:hover { cursor:pointer; }"
+  - ".a { color: red; cursor: pointer; }"

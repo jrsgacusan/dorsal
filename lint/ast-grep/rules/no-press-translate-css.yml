@@ -1,0 +1,15 @@
+id: no-press-translate-css
+language: css
+severity: error
+message: Shifting the element on press feels like a web page; use a scale on press instead.
+rule:
+  kind: rule_set
+  has:
+    kind: selectors
+    regex: :active
+  all:
+    - has:
+        kind: block
+        has:
+          kind: declaration
+          regex: translate

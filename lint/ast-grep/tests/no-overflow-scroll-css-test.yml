@@ -1,0 +1,9 @@
+id: no-overflow-scroll-css
+valid:
+  - ".a { overflow: hidden; }"
+  - ".a { overflow-x: clip; }"
+  - ".a { color: red; }"
+invalid:
+  - ".a { overflow: auto; }"
+  - ".a { overflow-y: scroll; }"
+  - ".a { overflow-x: auto; }"

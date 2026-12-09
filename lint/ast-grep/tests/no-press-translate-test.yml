@@ -1,0 +1,11 @@
+id: no-press-translate
+valid:
+  - <div className="active:not-aria-[haspopup]:scale-[0.97]" />
+  - <div className="translate-y-px" />
+  - <div className="hover:translate-y-px" />
+  - <div className="active:bg-muted" />
+invalid:
+  - <div className="active:translate-y-px" />
+  - <div className="active:not-aria-[haspopup]:translate-y-px" />
+  - <div className="active:-translate-y-1" />
+  - const b = cva("h-2 active:translate-x-px")
