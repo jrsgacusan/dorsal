@@ -1,0 +1,5 @@
+id: no-comments-css
+valid:
+  - '.a { content: "/* x */"; }'
+invalid:
+  - ".a { color: red; } /* c */"

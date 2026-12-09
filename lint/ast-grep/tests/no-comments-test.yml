@@ -1,0 +1,25 @@
+id: no-comments
+valid:
+  - const url = "http://example.com"
+  - const s = '// not a comment'
+  - const r = /\/\//
+  - const t = <div>{"/* text */"}</div>
+invalid:
+  - const a = 1 // line
+  - /* block */ const b = 2
+  - const c = <div>{/* jsx */}</div>
+  - |-
+    // @ts-expect-error
+    const d: number = 1
+  - |-
+    // @ts-ignore
+    const e = 1
+  - |-
+    // oxlint-disable-next-line no-console
+    console.log(1)
+  - |-
+    /* eslint-disable */
+    const f = 1
+  - |-
+    /** doc */
+    function g() {}

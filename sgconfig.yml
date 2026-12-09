@@ -1,0 +1,5 @@
+ruleDirs: [lint/ast-grep/rules]
+testConfigs: [{ testDir: lint/ast-grep/tests }]
+languageGlobs:
+  tsx: ["*.ts", "*.mts", "*.cts", "*.js", "*.mjs", "*.cjs"]
+  cpp: ["*.mm"]

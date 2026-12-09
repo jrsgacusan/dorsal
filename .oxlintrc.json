@@ -1,0 +1,15 @@
+{
+  "$schema": "./node_modules/oxlint/configuration_schema.json",
+  "categories": { "correctness": "error" },
+  "jsPlugins": ["./lint/oxlint/plugin.ts"],
+  "rules": {
+    "dorsal/visible-on-all-workspaces-skip-transform": "error"
+  },
+  "overrides": [
+    {
+      "files": ["src/main/overlay/**"],
+      "rules": { "dorsal/no-overlay-focus-handlers": "error" }
+    }
+  ],
+  "ignorePatterns": ["out/**", "node_modules/**", "native/*/build/**", "docs/**"]
+}
