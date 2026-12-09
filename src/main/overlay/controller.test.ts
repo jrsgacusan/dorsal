@@ -1,10 +1,28 @@
 import { describe, expect, it, vi } from "vitest";
 import type { PanelResult } from "../panel";
+import type { Anchor } from "../../shared/layout";
 import { createOverlayController } from "./controller";
+import type { PlacementSource } from "./controller";
+import type { DisplayGeometry } from "./placement";
 
-const bounds = { x: 0, y: 0, width: 5120, height: 1440 };
+const ultrawide: DisplayGeometry = {
+  id: 1,
+  label: "LG",
+  bounds: { x: 0, y: 0, width: 5120, height: 1440 },
+  workArea: { x: 0, y: 25, width: 5120, height: 1415 },
+  notch: null,
+};
+
+const builtIn: DisplayGeometry = {
+  id: 2,
+  label: "Built-in",
+  bounds: { x: 0, y: 0, width: 1512, height: 982 },
+  workArea: { x: 0, y: 38, width: 1512, height: 944 },
+  notch: null,
+};
 
 function setup(options: { destroyed?: boolean; key?: PanelResult } = {}) {
+  const source = { geometry: ultrawide, anchor: "menu-bar" as Anchor };
   const calls: string[] = [];
   const handle = Buffer.alloc(8);
   const win = {
@@ -18,8 +36,9 @@ function setup(options: { destroyed?: boolean; key?: PanelResult } = {}) {
     calls.push("makeKey");
     return options.key ?? { ok: true };
   });
-  const controller = createOverlayController(win, { display: () => ({ bounds }), makeKey });
-  return { controller, win, makeKey, calls, handle };
+  const placement: PlacementSource = () => ({ ...source, statusItems: [] });
+  const controller = createOverlayController(win, { placement, makeKey });
+  return { controller, win, makeKey, calls, handle, source };
 }
 
 describe("createOverlayController", () => {
@@ -69,5 +88,42 @@ describe("createOverlayController", () => {
     expect(win.setFocusable).not.toHaveBeenCalled();
     expect(win.blur).not.toHaveBeenCalled();
     expect(makeKey).not.toHaveBeenCalled();
+  });
+
+  it("relayout moves to the corner and emits the new layout", () => {
+    const { controller, win, source } = setup();
+    const emitted = vi.fn();
+    controller.events.on("layout", emitted);
+    controller.setSize({ width: 416, height: 300 });
+    source.geometry = builtIn;
+    source.anchor = "corner";
+    controller.relayout();
+    expect(win.setBounds).toHaveBeenLastCalledWith({ x: 1096, y: 38, width: 416, height: 300 });
+    expect(emitted).toHaveBeenCalledTimes(1);
+    expect(emitted).toHaveBeenCalledWith(expect.objectContaining({ shape: "capsule" }));
+    expect(controller.layout().shape).toBe("capsule");
+  });
+
+  it("relayout with an unchanged layout re-applies bounds but emits nothing", () => {
+    const { controller, win } = setup();
+    const emitted = vi.fn();
+    controller.events.on("layout", emitted);
+    controller.relayout();
+    expect(win.setBounds).toHaveBeenCalledTimes(1);
+    expect(emitted).not.toHaveBeenCalled();
+  });
+
+  it("relayout after the display changes re-applies the last size on the new display", () => {
+    const { controller, win, source } = setup();
+    controller.setSize({ width: 300, height: 100 });
+    source.geometry = { ...builtIn, bounds: { x: -1512, y: -982, width: 1512, height: 982 } };
+    controller.relayout();
+    expect(win.setBounds).toHaveBeenLastCalledWith({ x: -906, y: -982, width: 300, height: 100 });
+  });
+
+  it("relayout does nothing after the window is destroyed", () => {
+    const { controller, win } = setup({ destroyed: true });
+    controller.relayout();
+    expect(win.setBounds).not.toHaveBeenCalled();
   });
 });
