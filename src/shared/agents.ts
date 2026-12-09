@@ -1,0 +1,20 @@
+export type AgentState = "needs-you" | "working" | "done";
+
+export type AgentRow = {
+  key: string;
+  state: AgentState;
+  failed: boolean;
+  title: string;
+  repo: string;
+  worktree: string;
+  lastMessage: string;
+  updatedAt: number | null;
+};
+
+export type AgentsView =
+  | { status: "loading" }
+  | { status: "ready"; agents: AgentRow[]; at: number }
+  | { status: "orca-not-running"; message: string }
+  | { status: "error"; message: string };
+
+export const GROUP_ORDER: readonly AgentState[] = ["needs-you", "working", "done"];

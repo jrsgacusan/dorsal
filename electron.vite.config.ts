@@ -7,6 +7,7 @@ export default defineConfig({
   main: {},
   preload: {
     build: {
+      externalizeDeps: { exclude: ["electron-trpc"] },
       rollupOptions: {
         output: { format: "cjs", entryFileNames: "[name].cjs" },
       },

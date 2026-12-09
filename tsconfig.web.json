@@ -16,5 +16,6 @@
     "outDir": "./node_modules/.tsbuild/web",
     "paths": { "@/*": ["./src/renderer/src/*"] }
   },
-  "include": ["src/renderer/src/**/*"]
+  "include": ["src/renderer/src/**/*", "src/shared/**/*"],
+  "references": [{ "path": "./tsconfig.node.json" }]
 }
