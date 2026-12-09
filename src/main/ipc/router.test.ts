@@ -9,9 +9,15 @@ const ready: AgentsView = { status: "ready", agents: [], at: 1 };
 function setup(view: AgentsView = ready) {
   const events = new EventEmitter();
   const overlay = { setSize: vi.fn(), setExpanded: vi.fn() };
-  const router = createAppRouter({ poller: { current: () => view, events }, overlay });
+  const visibilityEvents = new EventEmitter();
+  const visibility = {
+    state: () => ({ visible: true, seq: 0 }),
+    settled: vi.fn(),
+    events: visibilityEvents,
+  };
+  const router = createAppRouter({ poller: { current: () => view, events }, overlay, visibility });
   const createCaller = initTRPC.create().createCallerFactory(router);
-  return { events, overlay, createCaller };
+  return { events, overlay, visibility, visibilityEvents, createCaller };
 }
 
 describe("app router", () => {
@@ -68,5 +74,32 @@ describe("app router", () => {
     await createCaller({}).overlay.setExpanded({ expanded: true });
     await createCaller({}).overlay.setExpanded({ expanded: false });
     expect(overlay.setExpanded.mock.calls).toEqual([[true], [false]]);
+  });
+
+  it("onVisibility yields the current state then each change and stops when aborted", async () => {
+    const { createCaller, visibilityEvents } = setup();
+    const controller = new AbortController();
+    const stream = await createCaller({}, { signal: controller.signal }).overlay.onVisibility();
+    const iterator = stream[Symbol.asyncIterator]();
+    expect(await iterator.next()).toEqual({ done: false, value: { visible: true, seq: 0 } });
+    const first = iterator.next();
+    visibilityEvents.emit("change", { visible: false, seq: 1 });
+    expect(await first).toEqual({ done: false, value: { visible: false, seq: 1 } });
+    const last = iterator.next();
+    controller.abort();
+    expect((await last).done).toBe(true);
+    expect(visibilityEvents.listenerCount("change")).toBe(0);
+  });
+
+  it("settled passes the sequence through", async () => {
+    const { createCaller, visibility } = setup();
+    await createCaller({}).overlay.settled({ seq: 4 });
+    expect(visibility.settled).toHaveBeenCalledWith(4);
+  });
+
+  it("settled rejects a negative sequence", async () => {
+    const { createCaller, visibility } = setup();
+    await expect(createCaller({}).overlay.settled({ seq: -1 })).rejects.toThrow();
+    expect(visibility.settled).not.toHaveBeenCalled();
   });
 });
