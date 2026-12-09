@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import {
+  createMemoryStore,
   createPlacementSettings,
   createShortcutSettings,
   DEFAULT_PLACEMENT,
@@ -19,7 +20,12 @@ vi.mock("electron-store", () => ({
 }));
 
 function fakeStore(initial: Partial<Settings> = {}) {
-  const values: Settings = { placement: DEFAULT_PLACEMENT, shortcut: DEFAULT_SHORTCUT, ...initial };
+  const values: Settings = {
+    placement: DEFAULT_PLACEMENT,
+    shortcut: DEFAULT_SHORTCUT,
+    seen: { since: null, turns: {} },
+    ...initial,
+  };
   const listeners = new Map<keyof Settings, Set<(value?: never) => void>>();
   const store: StoreLike = {
     get: (key) => values[key],
@@ -116,6 +122,12 @@ describe("createPlacementSettings", () => {
     createPlacementSettings(store).onChange(listener);
     emit("placement");
     expect(listener).toHaveBeenCalledWith(DEFAULT_PLACEMENT);
+  });
+});
+
+describe("createMemoryStore", () => {
+  it("memory store starts with an empty seen record", () => {
+    expect(createMemoryStore().get("seen")).toEqual({ since: null, turns: {} });
   });
 });
 
