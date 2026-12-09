@@ -7,6 +7,10 @@
   },
   "overrides": [
     {
+      "files": ["src/**"],
+      "rules": { "dorsal/orca-command-boundary": "error" }
+    },
+    {
       "files": ["src/main/overlay/**"],
       "rules": { "dorsal/no-overlay-focus-handlers": "error" }
     }

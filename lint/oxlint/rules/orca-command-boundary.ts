@@ -1,0 +1,186 @@
+import { defineRule } from "@oxlint/plugins";
+import type { ESTree } from "@oxlint/plugins";
+
+const ORCA_TOP_LEVEL = new Set([
+  "open",
+  "serve",
+  "status",
+  "agent",
+  "worktree",
+  "terminal",
+  "repo",
+  "plugin",
+  "hooks",
+  "orchestration",
+  "account",
+  "automations",
+  "file",
+  "chat",
+  "project",
+  "skills",
+  "artifacts",
+  "environment",
+  "host",
+  "mcp",
+  "reference",
+  "search",
+  "workspace",
+  "ports",
+  "vm",
+  "bot",
+  "slack",
+  "gmail",
+  "calendar",
+  "drive",
+  "docs",
+  "sheets",
+  "diagnostics",
+  "agent-context",
+  "claude-teams",
+]);
+
+const BANNED_VERBS = new Set(["launch", "create", "rm", "hooks", "install"]);
+const CHILD_PROCESS_SOURCES = new Set(["node:child_process", "child_process"]);
+const VALUE_PARENTS = new Set([
+  "VariableDeclarator",
+  "AssignmentExpression",
+  "ArrayExpression",
+  "ReturnStatement",
+]);
+
+const SPAWN_CALLS = new Set([
+  "execFile",
+  "execFileSync",
+  "spawn",
+  "spawnSync",
+  "exec",
+  "execSync",
+  "fork",
+]);
+
+function isSpawnCall(node: ESTree.Node | null | undefined): boolean {
+  if (node?.type !== "CallExpression") return false;
+  const callee = node.callee;
+  if (callee.type === "Identifier") return SPAWN_CALLS.has(callee.name);
+  if (callee.type === "MemberExpression" && callee.property.type === "Identifier") {
+    return SPAWN_CALLS.has(callee.property.name);
+  }
+  return false;
+}
+
+function staticString(node: ESTree.Node | undefined | null): string | undefined {
+  if (!node) return undefined;
+  if (node.type === "Literal" && typeof node.value === "string") return node.value;
+  if (node.type === "TemplateLiteral" && node.expressions.length === 0) {
+    return node.quasis[0]?.value.cooked ?? undefined;
+  }
+  return undefined;
+}
+
+function isOrcaCommand(elements: ReadonlyArray<ESTree.Node | null>): boolean {
+  const first = staticString(elements[0]);
+  if (first === undefined || !ORCA_TOP_LEVEL.has(first)) return false;
+  const second = elements[1];
+  if (first === "status") {
+    const flag = staticString(second);
+    return flag !== undefined && flag.startsWith("--");
+  }
+  return second === undefined || second === null || staticString(second) !== undefined;
+}
+
+function isAllowlisted(elements: ReadonlyArray<ESTree.Node | null>): boolean {
+  const first = staticString(elements[0]);
+  const second = staticString(elements[1]);
+  if (first === "status") return true;
+  if (first === "worktree") return second === "ps";
+  if (first === "agent") return second === "list";
+  return false;
+}
+
+function looksLikeOrcaBinary(value: string): boolean {
+  return value.endsWith("/orca") || value.includes("Orca.app/");
+}
+
+export const orcaCommandBoundary = defineRule({
+  meta: {
+    type: "problem",
+    messages: {
+      outsideModule: "Orca commands and binary paths belong in the Orca module, not here.",
+      childProcessOutsideModule: "Only the Orca module may import child_process.",
+      deepImport: "Import the Orca module through its index, not a file inside it.",
+      notAllowlisted:
+        "Only the read commands status, worktree ps and agent list are allowed in the Orca module.",
+      bannedVerb: "The Orca module never uses launch, create, rm, hooks or install.",
+    },
+    schema: [
+      {
+        type: "object",
+        properties: { moduleDir: { type: "string" } },
+        additionalProperties: false,
+      },
+    ],
+  },
+  create(context) {
+    const moduleDir = (context.options[0] as { moduleDir?: string } | undefined)?.moduleDir;
+    const dir = moduleDir ?? "src/main/orca/";
+    const filename = context.filename.replaceAll("\\", "/");
+    const inModule = filename.startsWith(dir) || filename.includes(`/${dir}`);
+    const moduleSources = new WeakSet<ESTree.Node>();
+
+    function checkSource(node: ESTree.Node, source: ESTree.Node | null | undefined) {
+      const value = staticString(source);
+      if (value === undefined || !source) return;
+      moduleSources.add(source);
+      if (inModule) return;
+      if (CHILD_PROCESS_SOURCES.has(value)) {
+        context.report({ messageId: "childProcessOutsideModule", node });
+        return;
+      }
+      if (/(^|\/)orca\/[^/]+/.test(value)) context.report({ messageId: "deepImport", node });
+    }
+
+    function checkString(node: ESTree.Node) {
+      if (moduleSources.has(node)) return;
+      const value = staticString(node);
+      if (value === undefined) return;
+      const parentType = node.parent?.type;
+      if (inModule) {
+        if (BANNED_VERBS.has(value) && parentType !== "ArrayExpression") {
+          context.report({ messageId: "bannedVerb", node });
+        }
+        return;
+      }
+      const isPath = looksLikeOrcaBinary(value);
+      const isBareName =
+        value === "orca" &&
+        ((parentType !== undefined && VALUE_PARENTS.has(parentType)) || isSpawnCall(node.parent));
+      if (isPath || isBareName) context.report({ messageId: "outsideModule", node });
+    }
+
+    return {
+      ImportDeclaration(node) {
+        checkSource(node, node.source);
+      },
+      ExportNamedDeclaration(node) {
+        checkSource(node, node.source);
+      },
+      ExportAllDeclaration(node) {
+        checkSource(node, node.source);
+      },
+      ImportExpression(node) {
+        checkSource(node, node.source);
+      },
+      Literal: checkString,
+      TemplateLiteral: checkString,
+      ArrayExpression(node) {
+        const elements = node.elements as ReadonlyArray<ESTree.Node | null>;
+        if (!isOrcaCommand(elements)) return;
+        if (!inModule) {
+          context.report({ messageId: "outsideModule", node });
+          return;
+        }
+        if (!isAllowlisted(elements)) context.report({ messageId: "notAllowlisted", node });
+      },
+    };
+  },
+});
