@@ -31,6 +31,7 @@ start({
   onSecondInstance: (handler) => app.on("second-instance", handler),
   whenReady: () => app.whenReady(),
   createPill: () => createPillWindow(),
+  showPill: () => visibility?.show(),
   createTray: (pill) => {
     const settings = createShortcutSettings(openSettingsStore());
     const target = createVisibility(pill);

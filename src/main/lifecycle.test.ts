@@ -75,6 +75,15 @@ describe("start", () => {
     expect(pill.showInactive).toHaveBeenCalledTimes(1);
     expect(deps.createPill).toHaveBeenCalledTimes(1);
   });
+
+  it("a second launch shows through showPill when given", async () => {
+    const { deps, pill, fireSecondInstance } = makeDeps(true);
+    const showPill = vi.fn();
+    await start({ ...deps, showPill });
+    fireSecondInstance();
+    expect(showPill).toHaveBeenCalledWith(pill);
+    expect(pill.showInactive).not.toHaveBeenCalled();
+  });
 });
 
 describe("start lifecycle", () => {

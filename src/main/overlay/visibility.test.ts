@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { createVisibility, type VisibilityState } from "./visibility";
 
 function setup() {
@@ -32,6 +32,10 @@ function setup() {
   visibility.events.on("change", (state: VisibilityState) => changes.push(state));
   return { win, visibility, timers, changes, fireShow: () => onShow() };
 }
+
+afterEach(() => {
+  vi.restoreAllMocks();
+});
 
 describe("createVisibility", () => {
   it("hide waits for the renderer before hiding the window", () => {
@@ -129,5 +133,58 @@ describe("createVisibility", () => {
     expect(win.hide).not.toHaveBeenCalled();
     visibility.show();
     expect(win.showInactive).not.toHaveBeenCalled();
+  });
+
+  it("shows the window even when a listener throws", () => {
+    vi.spyOn(console, "error").mockImplementation(() => undefined);
+    const { win, visibility } = setup();
+    visibility.hide();
+    visibility.events.on("change", () => {
+      throw new Error("listener");
+    });
+    visibility.show();
+    expect(win.showInactive).toHaveBeenCalledTimes(1);
+    expect(visibility.state()).toEqual({ visible: true, seq: 2 });
+  });
+
+  it("schedules the fallback even when a listener throws", () => {
+    const logged = vi.spyOn(console, "error").mockImplementation(() => undefined);
+    const { timers, visibility } = setup();
+    visibility.events.on("change", () => {
+      throw new Error("listener");
+    });
+    visibility.hide();
+    expect(timers).toHaveLength(1);
+    expect(logged).toHaveBeenCalledWith("visibility listener failed", expect.any(Error));
+  });
+
+  it("logs when the fallback hides the window", () => {
+    const logged = vi.spyOn(console, "error").mockImplementation(() => undefined);
+    const { timers, visibility } = setup();
+    visibility.hide();
+    timers[0]?.fn();
+    expect(logged).toHaveBeenCalledWith(
+      "hide fallback fired for seq 1: the renderer never settled",
+    );
+  });
+
+  it("a second hide-show-hide ignores both stale settles and the stale fallback", () => {
+    const { win, timers, visibility } = setup();
+    visibility.hide();
+    visibility.show();
+    visibility.hide();
+    visibility.settled(1);
+    visibility.settled(2);
+    timers[0]?.fn();
+    expect(win.hide).not.toHaveBeenCalled();
+    visibility.settled(3);
+    expect(win.hide).toHaveBeenCalledTimes(1);
+  });
+
+  it("a window shown from elsewhere cancels a pending fallback", () => {
+    const { timers, visibility, fireShow } = setup();
+    visibility.hide();
+    fireShow();
+    expect(timers[0]?.cancelled).toBe(true);
   });
 });

@@ -4,7 +4,7 @@ import { initTRPC } from "@trpc/server";
 import { z } from "zod";
 import type { AgentsView } from "../../shared/agents";
 import type { Poller } from "../agents/poller";
-import type { VisibilityState } from "../overlay/visibility";
+import type { VisibilityState } from "../../shared/visibility";
 
 export type RouterDeps = {
   poller: Pick<Poller, "current" | "events">;

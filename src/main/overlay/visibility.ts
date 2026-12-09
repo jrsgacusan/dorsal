@@ -1,7 +1,9 @@
 import { EventEmitter } from "node:events";
 import { CLOSE_MS } from "../../shared/motion";
 
-export type VisibilityState = { visible: boolean; seq: number };
+import { INITIAL_VISIBILITY, type VisibilityState } from "../../shared/visibility";
+
+export type { VisibilityState };
 
 export type VisibilityWindow = {
   showInactive(): void;
@@ -28,7 +30,7 @@ export function createVisibility(win: VisibilityWindow, deps: VisibilityDeps = {
   const fallbackMs = deps.fallbackMs ?? CLOSE_MS + FALLBACK_MARGIN_MS;
   const schedule = deps.schedule ?? defaultSchedule;
   const events = new EventEmitter();
-  let current: VisibilityState = { visible: true, seq: 0 };
+  let current: VisibilityState = INITIAL_VISIBILITY;
   let fallback: Scheduled | undefined;
   let windowHiddenAt: number | undefined;
 
@@ -39,7 +41,14 @@ export function createVisibility(win: VisibilityWindow, deps: VisibilityDeps = {
 
   function update(visible: boolean) {
     current = { visible, seq: current.seq + 1 };
-    events.emit("change", current);
+  }
+
+  function emitChange() {
+    try {
+      events.emit("change", current);
+    } catch (error) {
+      console.error("visibility listener failed", error);
+    }
   }
 
   function hideWindow(seq: number) {
@@ -54,19 +63,27 @@ export function createVisibility(win: VisibilityWindow, deps: VisibilityDeps = {
     cancelFallback();
     update(true);
     if (!win.isDestroyed()) win.showInactive();
+    emitChange();
   }
 
   function hide() {
     if (!current.visible) return;
     update(false);
     const seq = current.seq;
-    fallback = schedule(() => hideWindow(seq), fallbackMs);
+    fallback = schedule(() => {
+      if (!current.visible && current.seq === seq && windowHiddenAt !== seq) {
+        console.error(`hide fallback fired for seq ${seq}: the renderer never settled`);
+      }
+      hideWindow(seq);
+    }, fallbackMs);
+    emitChange();
   }
 
   win.on("show", () => {
     if (current.visible) return;
     cancelFallback();
     update(true);
+    emitChange();
   });
 
   return {
