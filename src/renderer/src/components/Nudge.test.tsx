@@ -133,7 +133,7 @@ describe("Nudge", () => {
     expect(screen.getByRole("alert").textContent).toContain("terminal_handle_stale");
   });
 
-  it("a not-sent reply switches to Answer in Orca", async () => {
+  it("a menu refusal shows Not sent with Answer in Orca and keeps the reply box", async () => {
     mount(1, undefined, undefined, {
       send: async () => ({ ok: false, reason: "menu", message: "Answer this one in Orca" }),
     });
@@ -141,6 +141,8 @@ describe("Nudge", () => {
     fireEvent.change(field, { target: { value: "hello" } });
     fireEvent.keyDown(field, { key: "Enter" });
     expect(await screen.findByRole("button", { name: "Answer in Orca" })).not.toBeNull();
+    expect(screen.getByText("Not sent")).not.toBeNull();
+    expect((screen.getByRole("textbox") as HTMLTextAreaElement).value).toBe("hello");
   });
 
   it("Show in list is still there", () => {

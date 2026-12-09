@@ -10,7 +10,33 @@ export const REPLY_BAR_MAX = 152;
 
 const FIELD_MAX = 112;
 
-export function ReplyReceipt({ outgoing, onRetry }: { outgoing: Outgoing; onRetry: () => void }) {
+export function ReplyReceipt({
+  outgoing,
+  onRetry,
+  onAnswer,
+}: {
+  outgoing: Outgoing;
+  onRetry: () => void;
+  onAnswer?: () => void;
+}) {
+  if (outgoing.status === "not-sent" && onAnswer) {
+    return (
+      <div className="flex items-center gap-2 text-[11px] text-text-3">
+        <CircleX aria-hidden="true" className="size-3 shrink-0 text-[#EE7C73]" />
+        <span role="status" className="min-w-0 truncate">
+          Not sent
+        </span>
+        <Button
+          variant="ghost"
+          size="xs"
+          onClick={onAnswer}
+          className="ml-auto bg-quiet text-[11.5px] text-text-1 hover:bg-quiet-hover"
+        >
+          Answer in Orca
+        </Button>
+      </div>
+    );
+  }
   if (outgoing.status === "failed") {
     return (
       <div className="flex items-center gap-2 text-[11px] text-text-3">
@@ -61,6 +87,7 @@ export function ReplyBox({
   keyboard,
   hint,
   receipt = false,
+  onAnswer,
 }: {
   agentKey: string;
   title: string;
@@ -68,6 +95,7 @@ export function ReplyBox({
   keyboard: (take: boolean) => void;
   hint: string;
   receipt?: boolean;
+  onAnswer?: () => void;
 }) {
   const id = useId();
   const field = useRef<HTMLTextAreaElement>(null);
@@ -127,7 +155,11 @@ export function ReplyBox({
         </Button>
       </div>
       {receipt && reply.outgoing ? (
-        <ReplyReceipt outgoing={reply.outgoing} onRetry={() => void store.retry(agentKey)} />
+        <ReplyReceipt
+          outgoing={reply.outgoing}
+          onRetry={() => void store.retry(agentKey)}
+          onAnswer={onAnswer}
+        />
       ) : (
         <p className="m-0 text-[11px] text-text-3">{hint}</p>
       )}

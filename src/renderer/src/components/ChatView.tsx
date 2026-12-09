@@ -48,10 +48,15 @@ export function retainTurns(shown: ChatTurn[], next: ChatTurn[]): ChatTurn[] {
   return [...shown.slice(0, shared), ...next];
 }
 
-export function confirmedBy(view: ChatViewState, outgoing: Outgoing): boolean {
-  if (view.status !== "ready" || view.at <= outgoing.sentAt) return false;
-  const last = view.turns.findLast((turn) => turn.role === "user");
-  return last?.text.trim() === outgoing.text.trim();
+export function matchingTurns(turns: ChatTurn[], text: string): number {
+  const wanted = text.trim();
+  return turns.filter((turn) => turn.role === "user" && turn.text.trim() === wanted).length;
+}
+
+export function confirmedBy(view: ChatViewState, outgoing: Outgoing, baseline: number): boolean {
+  if (outgoing.status !== "delivered" || view.status !== "ready") return false;
+  if (view.at <= outgoing.sentAt) return false;
+  return matchingTurns(view.turns, outgoing.text) > baseline;
 }
 
 function scrollSignature(view: ChatViewState, outgoing: Outgoing | null): string {
@@ -107,20 +112,46 @@ function Turn({
   );
 }
 
-type Sent = { outgoing: Outgoing; confirmed: boolean; onRetry: () => void };
+type Sent = {
+  outgoing: Outgoing;
+  confirmed: boolean;
+  onRetry: () => void;
+  onAnswer?: () => void;
+};
 
 function Receipt({ sent }: { sent: Sent }) {
   return (
     <div data-slot="receipt" className="flex justify-end pt-1.5">
-      <ReplyReceipt outgoing={sent.outgoing} onRetry={sent.onRetry} />
+      <ReplyReceipt outgoing={sent.outgoing} onRetry={sent.onRetry} onAnswer={sent.onAnswer} />
     </div>
   );
 }
 
 function receiptIndex(turns: ChatTurn[], sent: Sent | null): number {
   if (!sent?.confirmed) return -1;
-  return turns.findLastIndex(
-    (turn) => turn.role === "user" && turn.text.trim() === sent.outgoing.text.trim(),
+  const wanted = sent.outgoing.text.trim();
+  return turns.findLastIndex((turn) => turn.role === "user" && turn.text.trim() === wanted);
+}
+
+function OutgoingBubble({
+  sent,
+  instant,
+  onLink,
+}: {
+  sent: Sent;
+  instant: boolean;
+  onLink: (url: string) => void;
+}) {
+  return (
+    <div data-slot="outgoing">
+      <Turn
+        turn={{ role: "user", text: sent.outgoing.text }}
+        animate={!instant}
+        instant={instant}
+        onLink={onLink}
+      />
+      <Receipt sent={sent} />
+    </div>
   );
 }
 
@@ -173,17 +204,7 @@ function Turns({
           </div>
         );
       })}
-      {sent && !sent.confirmed && (
-        <div data-slot="outgoing">
-          <Turn
-            turn={{ role: "user", text: sent.outgoing.text }}
-            animate={!instant}
-            instant={instant}
-            onLink={onLink}
-          />
-          <Receipt sent={sent} />
-        </div>
-      )}
+      {sent && !sent.confirmed && <OutgoingBubble sent={sent} instant={instant} onLink={onLink} />}
     </div>
   );
 }
@@ -201,19 +222,28 @@ function Body({
   onLink: (url: string) => void;
   sent: Sent | null;
 }) {
-  switch (view.status) {
-    case "loading":
-      return <Note heading="Loading conversation…" />;
-    case "orca-not-running":
-      return <Note heading={view.message} />;
-    case "error":
-      return <Note heading="Can't read this conversation" detail={view.message} />;
-    case "ready":
-      if (view.turns.length === 0 && !sent) return <Note heading="No messages yet" />;
-      return (
-        <Turns view={view} atBottom={atBottom} instant={instant} onLink={onLink} sent={sent} />
-      );
+  if (view.status === "ready") {
+    if (view.turns.length === 0 && !sent) return <Note heading="No messages yet" />;
+    return <Turns view={view} atBottom={atBottom} instant={instant} onLink={onLink} sent={sent} />;
   }
+  const note =
+    view.status === "loading" ? (
+      <Note heading="Loading conversation…" />
+    ) : view.status === "orca-not-running" ? (
+      <Note heading={view.message} />
+    ) : (
+      <Note heading="Can't read this conversation" detail={view.message} />
+    );
+  return (
+    <>
+      {note}
+      {sent && (
+        <div className="px-3 pb-3">
+          <OutgoingBubble sent={sent} instant={instant} onLink={onLink} />
+        </div>
+      )}
+    </>
+  );
 }
 
 export function ChatView({
@@ -241,15 +271,20 @@ export function ChatView({
   const ref = useRef<HTMLElement>(null);
   const viewport = useRef<HTMLDivElement>(null);
   const { outgoing } = useReply(replies, agent.key);
-  const confirmedId = useRef<number | null>(null);
-  if (outgoing && confirmedBy(view, outgoing)) confirmedId.current = outgoing.id;
+  const baselines = useRef(new Map<number, number>());
+  const lastTurns = useRef<ChatTurn[]>([]);
+  if (outgoing && !baselines.current.has(outgoing.id)) {
+    baselines.current.set(outgoing.id, matchingTurns(lastTurns.current, outgoing.text));
+  }
   const sent: Sent | null = outgoing
     ? {
         outgoing,
-        confirmed: confirmedId.current === outgoing.id,
+        confirmed: confirmedBy(view, outgoing, baselines.current.get(outgoing.id) ?? 0),
         onRetry: () => void replies.retry(agent.key),
+        onAnswer: agent.terminal ? () => void open() : undefined,
       }
     : null;
+  if (view.status === "ready") lastTurns.current = view.turns;
   const { atBottom, onScroll } = useStickToBottom(viewport, scrollSignature(view, outgoing));
   const [opening, setOpening] = useState<{ pending: boolean; error: string | null }>({
     pending: false,
@@ -353,7 +388,7 @@ export function ChatView({
         <Body view={view} atBottom={atBottom} instant={reduceMotion} onLink={onLink} sent={sent} />
       </ScrollArea>
       <div className="border-t border-white/8 px-3 pt-2.5 pb-3">
-        {agent.menu || outgoing?.status === "not-sent" ? (
+        {agent.menu ? (
           <div className="flex items-center gap-2">
             <p className="m-0 min-w-0 flex-1 text-[11px] text-text-3">Menus are answered in Orca</p>
             <Button

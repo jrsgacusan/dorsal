@@ -174,6 +174,14 @@ describe("ReplyReceipt", () => {
     expect(screen.getByRole("status").textContent).toBe("Not sent");
   });
 
+  it("a not-sent receipt offers Answer in Orca", () => {
+    const onAnswer = vi.fn();
+    render(<ReplyReceipt outgoing={outgoing("not-sent")} onRetry={vi.fn()} onAnswer={onAnswer} />);
+    expect(screen.getByRole("status").textContent).toBe("Not sent");
+    fireEvent.click(screen.getByRole("button", { name: "Answer in Orca" }));
+    expect(onAnswer).toHaveBeenCalledTimes(1);
+  });
+
   it("a failed receipt shows the message and Retry", () => {
     const onRetry = vi.fn();
     render(<ReplyReceipt outgoing={outgoing("failed", "Orca isn't running")} onRetry={onRetry} />);

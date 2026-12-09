@@ -5,7 +5,6 @@ import { Badge, Mascot } from "@/components/Pill";
 import { ReplyBox } from "@/components/ReplyBox";
 import { StateMark } from "@/components/StateMark";
 import { Button } from "@/components/ui/button";
-import { useReply } from "@/hooks/useReply";
 import { relativeTime } from "@/lib/relativeTime";
 import type { ReplyStore } from "@/lib/replies";
 
@@ -28,14 +27,13 @@ export function Nudge({
   keyboard: (take: boolean) => void;
   onOpen: (terminal: string) => Promise<OpenResult>;
 }) {
-  const { outgoing } = useReply(replies, agent.key);
   const [opening, setOpening] = useState<{ pending: boolean; error: string | null }>({
     pending: false,
     error: null,
   });
   const inFlight = useRef(false);
   const terminal = agent.terminal;
-  const menu = agent.menu || outgoing?.status === "not-sent";
+  const menu = agent.menu;
 
   async function open() {
     if (!terminal || inFlight.current) return;
@@ -110,9 +108,10 @@ export function Nudge({
                 keyboard={keyboard}
                 hint="Enter sends to this agent"
                 receipt
+                onAnswer={terminal ? () => void open() : undefined}
               />
             )}
-            {opening.error && menu && (
+            {opening.error && (
               <p role="alert" className="m-0 mt-1 text-[12px] text-amber">
                 Couldn't open in Orca: {opening.error}
               </p>
