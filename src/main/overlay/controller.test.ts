@@ -21,8 +21,13 @@ const builtIn: DisplayGeometry = {
   notch: null,
 };
 
-function setup(options: { destroyed?: boolean; key?: PanelResult } = {}) {
-  const source = { geometry: ultrawide, anchor: "menu-bar" as Anchor };
+function setup(
+  options: { destroyed?: boolean; key?: PanelResult; geometry?: DisplayGeometry } = {},
+) {
+  const source: { geometry: DisplayGeometry; anchor: Anchor; error?: Error } = {
+    geometry: options.geometry ?? ultrawide,
+    anchor: "menu-bar",
+  };
   const calls: string[] = [];
   const handle = Buffer.alloc(8);
   const win = {
@@ -36,9 +41,13 @@ function setup(options: { destroyed?: boolean; key?: PanelResult } = {}) {
     calls.push("makeKey");
     return options.key ?? { ok: true };
   });
-  const placement: PlacementSource = () => ({ ...source, statusItems: [] });
-  const controller = createOverlayController(win, { placement, makeKey });
-  return { controller, win, makeKey, calls, handle, source };
+  const placement = vi.fn<PlacementSource>(() => {
+    if (source.error) throw source.error;
+    return { geometry: source.geometry, anchor: source.anchor, statusItems: [] };
+  });
+  const log = vi.fn((_message: string) => undefined);
+  const controller = createOverlayController(win, { placement, makeKey, log });
+  return { controller, win, makeKey, calls, handle, source, placement, log };
 }
 
 describe("createOverlayController", () => {
@@ -48,6 +57,37 @@ describe("createOverlayController", () => {
     expect(win.setBounds).toHaveBeenCalledWith({ x: 2462, y: 0, width: 196, height: 864 });
     controller.setSize({ width: 9000, height: 1 });
     expect(win.setBounds).toHaveBeenLastCalledWith({ x: 2340, y: 0, width: 440, height: 34 });
+  });
+
+  it("setSize uses the geometry from the last relayout", () => {
+    const { controller, placement } = setup();
+    controller.setSize({ width: 300, height: 100 });
+    controller.setSize({ width: 320, height: 120 });
+    expect(placement).toHaveBeenCalledTimes(1);
+  });
+
+  it("relayout survives a placement source that throws", () => {
+    const { controller, win, source, log } = setup();
+    const before = controller.layout();
+    source.error = new Error("no displays");
+    expect(() => controller.relayout()).not.toThrow();
+    expect(win.setBounds).not.toHaveBeenCalled();
+    expect(log).toHaveBeenCalledWith("overlay relayout failed: no displays");
+    expect(controller.layout()).toEqual(before);
+  });
+
+  it("the notch pill keeps its own height below 34", () => {
+    const { controller, win } = setup({
+      geometry: { ...builtIn, notch: { left: 663, right: 849, height: 32 } },
+    });
+    controller.setSize({ width: 312, height: 32 });
+    expect(win.setBounds).toHaveBeenLastCalledWith(expect.objectContaining({ height: 32 }));
+  });
+
+  it("a tab still floors at 34", () => {
+    const { controller, win } = setup();
+    controller.setSize({ width: 196, height: 20 });
+    expect(win.setBounds).toHaveBeenLastCalledWith(expect.objectContaining({ height: 34 }));
   });
 
   it("expanding makes the panel focusable then key", () => {

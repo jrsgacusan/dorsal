@@ -19,6 +19,7 @@ export type PlacementSource = () => {
 export type OverlayControllerDeps = {
   placement: PlacementSource;
   makeKey: (handle: Buffer) => PanelResult;
+  log?: (message: string) => void;
 };
 
 const MIN_WIDTH = 196;
@@ -29,12 +30,17 @@ function clamp(value: number, min: number, max: number): number {
   return Math.min(Math.max(value, min), max);
 }
 
+function reasonOf(error: unknown): string {
+  return error instanceof Error ? error.message : String(error);
+}
+
 function sameLayout(a: Layout, b: Layout): boolean {
   return JSON.stringify(a) === JSON.stringify(b);
 }
 
 export function createOverlayController(win: OverlayWindow, deps: OverlayControllerDeps) {
   const events = new EventEmitter();
+  const log = deps.log ?? ((message: string) => console.error(message));
   let lastSize: { width: number; height: number } = { ...PILL_WINDOW };
 
   function resolve() {
@@ -42,28 +48,38 @@ export function createOverlayController(win: OverlayWindow, deps: OverlayControl
     return { geometry, layout: collapsedLayout(geometry, anchor, statusItems) };
   }
 
-  let current = resolve().layout;
+  let current = resolve();
+
+  function minHeight(layout: Layout): number {
+    return layout.shape === "notch" ? (layout.notch?.height ?? MIN_HEIGHT) : MIN_HEIGHT;
+  }
 
   return {
     events,
     layout(): Layout {
-      return current;
+      return current.layout;
     },
     setSize(size: { width: number; height: number }) {
       if (win.isDestroyed()) return;
       lastSize = {
         width: clamp(size.width, MIN_WIDTH, MAX_WIDTH),
-        height: Math.max(MIN_HEIGHT, size.height),
+        height: Math.max(minHeight(current.layout), size.height),
       };
-      win.setBounds(anchoredBounds(deps.placement().geometry, current, lastSize));
+      win.setBounds(anchoredBounds(current.geometry, current.layout, lastSize));
     },
     relayout() {
       if (win.isDestroyed()) return;
-      const { geometry, layout } = resolve();
-      win.setBounds(anchoredBounds(geometry, layout, lastSize));
-      if (sameLayout(layout, current)) return;
-      current = layout;
-      events.emit("layout", layout);
+      let next: ReturnType<typeof resolve>;
+      try {
+        next = resolve();
+      } catch (error) {
+        log(`overlay relayout failed: ${reasonOf(error)}`);
+        return;
+      }
+      win.setBounds(anchoredBounds(next.geometry, next.layout, lastSize));
+      const changed = !sameLayout(next.layout, current.layout);
+      current = next;
+      if (changed) events.emit("layout", next.layout);
     },
     setExpanded(expanded: boolean) {
       if (win.isDestroyed()) return;
