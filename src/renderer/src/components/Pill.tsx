@@ -51,10 +51,8 @@ function PillIcon({ view, pill }: { view: AgentsView; pill: PillSummary }) {
   return <Ring color="#71747D" />;
 }
 
-const FILLETS =
-  "before:absolute before:top-0 before:-left-2.5 before:size-2.5 before:bg-[radial-gradient(circle_at_0_100%,transparent_10px,var(--fillet)_10.5px)] after:absolute after:top-0 after:-right-2.5 after:size-2.5 after:bg-[radial-gradient(circle_at_100%_100%,transparent_10px,var(--fillet)_10.5px)]";
-
-const BASE = "relative border-0 py-0 text-[12.5px] leading-[18px] font-medium text-text-2";
+const BASE =
+  "relative border-0 bg-transparent py-0 text-[12.5px] leading-[18px] font-medium text-text-2 hover:bg-transparent";
 
 function Badge({ count }: { count: number }) {
   return (
@@ -90,7 +88,7 @@ function NotchPill({
     <Button
       {...button}
       style={{ width: notch.width, height: notch.height + notch.chin }}
-      className={`${BASE} mx-auto block rounded-t-none rounded-b-[14px] bg-black px-0 hover:bg-black`}
+      className={`${BASE} mx-auto block px-0`}
     >
       <span
         aria-hidden="true"
@@ -138,16 +136,12 @@ export function Pill({
       />
     );
   }
-  const shape =
-    layout.shape === "capsule"
-      ? "rounded-full shadow-[0_2px_6px_rgba(0,0,0,0.4),0_0_0_1px_rgba(255,255,255,0.08)]"
-      : `rounded-t-none rounded-b-[16px] ${FILLETS}`;
   return (
     <Button
       aria-label={label}
       aria-expanded={expanded}
       onClick={onToggle}
-      className={`${BASE} mx-auto h-[34px] min-w-[176px] max-w-[288px] justify-center gap-2 bg-tab [--fillet:#0a0a0b] pr-3 pl-2.5 hover:bg-tab ${shape} ${dimmed ? "text-text-3" : ""}`}
+      className={`${BASE} mx-auto h-[34px] min-w-[176px] max-w-[288px] justify-center gap-2 pr-3 pl-2.5 ${dimmed ? "text-text-3" : ""}`}
     >
       <Mascot />
       <PillIcon view={view} pill={pill} />

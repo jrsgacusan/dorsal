@@ -121,29 +121,27 @@ describe("Pill", () => {
     expect(chin.textContent).toContain("2");
     expect(chin.textContent).toContain("need you");
     expect(housing.querySelector('[data-slot="mascot"]')).toBeNull();
-    expect(button.className).toContain("bg-black");
-    expect(button.className).toContain("rounded-b-[14px]");
+    expect(button.className).not.toContain("bg-black");
     expect(button.className).not.toContain("before:");
   });
 
-  it("the capsule is round on all corners", () => {
-    render(
-      <Pill layout={CAPSULE} view={ready("done")} expanded={false} onToggle={() => undefined} />,
-    );
-    const classes = screen.getByRole("button").className.split(" ");
-    expect(classes).toContain("rounded-full");
-    expect(classes).toContain(
-      "shadow-[0_2px_6px_rgba(0,0,0,0.4),0_0_0_1px_rgba(255,255,255,0.08)]",
-    );
-    expect(classes).not.toContain("rounded-t-none");
-    expect(classes.some((name) => name.startsWith("before:"))).toBe(false);
+  it("has no own background or fillets, the shape draws them", () => {
+    for (const layout of [TAB, NOTCH, CAPSULE]) {
+      render(
+        <Pill layout={layout} view={ready("done")} expanded={false} onToggle={() => undefined} />,
+      );
+      const classes = screen.getByRole("button").className.split(" ");
+      expect(classes).not.toContain("bg-tab");
+      expect(classes).not.toContain("bg-black");
+      expect(classes.some((name) => name.startsWith("before:"))).toBe(false);
+      expect(classes.some((name) => name.startsWith("after:"))).toBe(false);
+      expect(classes.some((name) => name.startsWith("shadow-"))).toBe(false);
+      cleanup();
+    }
   });
 
-  it("the tab keeps today's look", () => {
+  it("keeps the tab's size", () => {
     render(<Pill layout={TAB} view={ready("done")} expanded={false} onToggle={() => undefined} />);
-    const classes = screen.getByRole("button").className.split(" ");
-    expect(classes).toContain("rounded-t-none");
-    expect(classes).toContain("rounded-b-[16px]");
-    expect(classes).toContain("h-[34px]");
+    expect(screen.getByRole("button").className.split(" ")).toContain("h-[34px]");
   });
 });
