@@ -177,6 +177,68 @@ describe("ChatView", () => {
   });
 });
 
+function numbered(from: number, count: number): ChatTurn[] {
+  return Array.from({ length: count }, (_, index) => ({
+    role: index % 2 === 0 ? ("user" as const) : ("agent" as const),
+    text: `turn ${from + index}`,
+  }));
+}
+
+function viewportOf(container: HTMLElement, metrics: { scrollHeight: number; scrollTop: number }) {
+  const viewport = container
+    .querySelector<HTMLElement>('[role="log"]')
+    ?.closest('[style*="max-height"]');
+  if (!(viewport instanceof HTMLElement)) throw new Error("no viewport");
+  Object.defineProperty(viewport, "scrollHeight", {
+    configurable: true,
+    get: () => metrics.scrollHeight,
+  });
+  Object.defineProperty(viewport, "clientHeight", { configurable: true, get: () => 300 });
+  Object.defineProperty(viewport, "scrollTop", {
+    configurable: true,
+    get: () => metrics.scrollTop,
+    set: (value: number) => {
+      metrics.scrollTop = value;
+    },
+  });
+  return viewport;
+}
+
+describe("ChatView scrolling", () => {
+  it("stays at the bottom when a full window slides", () => {
+    const { container, rerender, props } = renderChat(ready(numbered(0, 20)));
+    const metrics = { scrollHeight: 1000, scrollTop: 700 };
+    const viewport = viewportOf(container, metrics);
+    fireEvent.scroll(viewport);
+    metrics.scrollHeight = 1100;
+    rerender(<ChatView {...props} view={ready(numbered(1, 20))} />);
+    expect(metrics.scrollTop).toBe(1100);
+  });
+
+  it("does not move while scrolled up", () => {
+    const { container, rerender, props } = renderChat(ready(numbered(0, 5)));
+    const metrics = { scrollHeight: 1000, scrollTop: 100 };
+    const viewport = viewportOf(container, metrics);
+    fireEvent.scroll(viewport);
+    metrics.scrollHeight = 1100;
+    rerender(<ChatView {...props} view={ready(numbered(0, 6))} />);
+    expect(metrics.scrollTop).toBe(100);
+  });
+});
+
+describe("ChatView entrance", () => {
+  it("animates only new turns at the bottom", () => {
+    const { container, rerender, props } = renderChat(ready(numbered(0, 3)));
+    const initial = Array.from(container.querySelectorAll<HTMLElement>("[data-turn]"));
+    expect(initial.every((node) => node.style.opacity === "1")).toBe(true);
+    rerender(<ChatView {...props} view={ready(numbered(0, 4))} />);
+    const turns = container.querySelectorAll<HTMLElement>("[data-turn]");
+    expect(turns).toHaveLength(4);
+    expect(turns[3]?.style.opacity).not.toBe("1");
+    expect(turns[0]?.style.opacity).toBe("1");
+  });
+});
+
 describe("turnKeys", () => {
   it("turn keys stay stable when the oldest turn drops", () => {
     const full: ChatTurn[] = [

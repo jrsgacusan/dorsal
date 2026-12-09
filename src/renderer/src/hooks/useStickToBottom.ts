@@ -5,7 +5,7 @@ const BOTTOM_THRESHOLD = 24;
 
 export function useStickToBottom(
   viewport: RefObject<HTMLDivElement | null>,
-  count: number,
+  signature: string,
 ): { atBottom: boolean; onScroll: () => void } {
   const stuck = useRef(true);
   const [atBottom, setAtBottom] = useState(true);
@@ -23,7 +23,7 @@ export function useStickToBottom(
     const element = viewport.current;
     if (!element || !stuck.current) return;
     element.scrollTop = element.scrollHeight;
-  }, [count, viewport]);
+  }, [signature, viewport]);
 
   return { atBottom, onScroll };
 }

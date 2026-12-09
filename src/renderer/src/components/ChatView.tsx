@@ -37,6 +37,13 @@ export function turnKeys(turns: ChatTurn[]): string[] {
   });
 }
 
+function scrollSignature(view: ChatViewState): string {
+  if (view.status !== "ready") return view.status;
+  const lastKey = turnKeys(view.turns).at(-1) ?? "";
+  const lastText = view.turns.at(-1)?.text.length ?? 0;
+  return `${view.turns.length}:${lastKey}:${lastText}`;
+}
+
 function Note({ heading, detail }: { heading: string; detail?: string }) {
   return (
     <div className="px-4 py-5 text-[13px] text-text-2">
@@ -166,8 +173,7 @@ export function ChatView({
   const reduceMotion = usePrefersReducedMotion();
   const ref = useRef<HTMLElement>(null);
   const viewport = useRef<HTMLDivElement>(null);
-  const count = view.status === "ready" ? view.turns.length : 0;
-  const { atBottom, onScroll } = useStickToBottom(viewport, count);
+  const { atBottom, onScroll } = useStickToBottom(viewport, scrollSignature(view));
   const [opening, setOpening] = useState<{ pending: boolean; error: string | null }>({
     pending: false,
     error: null,

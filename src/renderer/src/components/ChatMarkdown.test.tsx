@@ -26,8 +26,11 @@ describe("ChatMarkdown", () => {
   it("drops javascript links", () => {
     const onLink = vi.fn();
     const { container } = render(<ChatMarkdown text="[x](javascript:alert(1))" onLink={onLink} />);
-    const anchor = container.querySelector("a");
-    if (anchor) fireEvent.click(anchor);
+    const anchors = Array.from(container.querySelectorAll("a"));
+    for (const anchor of anchors) {
+      expect(anchor.getAttribute("href") ?? "").toBe("");
+      fireEvent.click(anchor);
+    }
     expect(onLink).not.toHaveBeenCalled();
     expect(container.querySelector("a[href^='javascript']")).toBeNull();
   });
