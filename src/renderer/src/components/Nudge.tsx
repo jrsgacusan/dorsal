@@ -1,9 +1,13 @@
-import { ChevronUp } from "lucide-react";
-import type { AgentRow } from "../../../shared/agents";
+import { ArrowUpRight, ChevronUp } from "lucide-react";
+import { useRef, useState } from "react";
+import type { AgentRow, OpenResult } from "../../../shared/agents";
 import { Badge, Mascot } from "@/components/Pill";
+import { ReplyBox } from "@/components/ReplyBox";
 import { StateMark } from "@/components/StateMark";
 import { Button } from "@/components/ui/button";
+import { useReply } from "@/hooks/useReply";
 import { relativeTime } from "@/lib/relativeTime";
+import type { ReplyStore } from "@/lib/replies";
 
 export function Nudge({
   agent,
@@ -11,13 +15,43 @@ export function Nudge({
   now,
   onShow,
   onDismiss,
+  replies,
+  keyboard,
+  onOpen,
 }: {
   agent: AgentRow;
   count: number;
   now: number;
   onShow: () => void;
   onDismiss: () => void;
+  replies: ReplyStore;
+  keyboard: (take: boolean) => void;
+  onOpen: (terminal: string) => Promise<OpenResult>;
 }) {
+  const { outgoing } = useReply(replies, agent.key);
+  const [opening, setOpening] = useState<{ pending: boolean; error: string | null }>({
+    pending: false,
+    error: null,
+  });
+  const inFlight = useRef(false);
+  const terminal = agent.terminal;
+  const menu = agent.menu || outgoing?.status === "not-sent";
+
+  async function open() {
+    if (!terminal || inFlight.current) return;
+    inFlight.current = true;
+    setOpening((current) => ({ ...current, pending: true }));
+    let error: string | null = null;
+    try {
+      const result = await onOpen(terminal);
+      if (!result.ok) error = result.message;
+    } catch (thrown) {
+      error = thrown instanceof Error ? thrown.message : "Unknown error";
+    }
+    inFlight.current = false;
+    setOpening({ pending: false, error });
+  }
+
   const place = [agent.repo, agent.worktree].filter(Boolean).join(" · ");
   const time = relativeTime(agent.updatedAt, now);
   return (
@@ -51,6 +85,39 @@ export function Nudge({
               {agent.lastMessage}
             </p>
           )}
+          <div className="mt-2.5">
+            {menu ? (
+              <div className="flex items-center gap-2">
+                <p className="m-0 min-w-0 flex-1 text-[11px] text-text-3">
+                  Menus are answered in Orca
+                </p>
+                <Button
+                  size="sm"
+                  disabled={opening.pending || !terminal}
+                  aria-busy={opening.pending || undefined}
+                  onClick={() => void open()}
+                  className="bg-[#E9EAEE] text-[12px] text-[#16171B] hover:bg-[#E9EAEE]/85"
+                >
+                  <ArrowUpRight aria-hidden="true" />
+                  Answer in Orca
+                </Button>
+              </div>
+            ) : (
+              <ReplyBox
+                agentKey={agent.key}
+                title={agent.title}
+                store={replies}
+                keyboard={keyboard}
+                hint="Enter sends to this agent"
+                receipt
+              />
+            )}
+            {opening.error && menu && (
+              <p role="alert" className="m-0 mt-1 text-[12px] text-amber">
+                Couldn't open in Orca: {opening.error}
+              </p>
+            )}
+          </div>
           <Button
             variant="ghost"
             size="xs"

@@ -1,7 +1,13 @@
-import { cleanup, fireEvent, render, screen } from "@testing-library/react";
-import { afterEach, describe, expect, it, vi } from "vitest";
-import type { AgentRow } from "../../../shared/agents";
+import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { MotionGlobalConfig } from "motion/react";
+import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
+import type { AgentRow, OpenResult } from "../../../shared/agents";
+import { createReplyStore, type SendReply } from "@/lib/replies";
 import { Nudge } from "./Nudge";
+
+beforeAll(() => {
+  MotionGlobalConfig.skipAnimations = true;
+});
 
 afterEach(cleanup);
 
@@ -18,10 +24,35 @@ const agent: AgentRow = {
   updatedAt: NOW - 2 * 60_000,
   terminal: "term_a",
   sessionId: null,
+  menu: false,
 };
 
-function mount(count: number, onShow = () => undefined, onDismiss = () => undefined) {
-  render(<Nudge agent={agent} count={count} now={NOW} onShow={onShow} onDismiss={onDismiss} />);
+function mount(
+  count: number,
+  onShow = () => undefined,
+  onDismiss = () => undefined,
+  options: {
+    agent?: AgentRow;
+    send?: SendReply;
+    onOpen?: (terminal: string) => Promise<OpenResult>;
+  } = {},
+) {
+  const send = vi.fn(options.send ?? (async () => ({ ok: true as const })));
+  const onOpen = vi.fn(options.onOpen ?? (async () => ({ ok: true as const })));
+  const keyboard = vi.fn();
+  render(
+    <Nudge
+      agent={options.agent ?? agent}
+      count={count}
+      now={NOW}
+      onShow={onShow}
+      onDismiss={onDismiss}
+      replies={createReplyStore(send, () => 1000)}
+      keyboard={keyboard}
+      onOpen={onOpen}
+    />,
+  );
+  return { send, onOpen, keyboard };
 }
 
 describe("Nudge", () => {
@@ -57,5 +88,63 @@ describe("Nudge", () => {
     mount(1, undefined, onDismiss);
     fireEvent.click(screen.getByRole("button", { name: "Dismiss" }));
     expect(onDismiss).toHaveBeenCalledTimes(1);
+  });
+
+  it("the nudge reply goes to the nudge's agent", () => {
+    const { send, keyboard } = mount(1);
+    const field = screen.getByRole("textbox", { name: "Reply to checkout fix" });
+    fireEvent.change(field, { target: { value: "keep the new one" } });
+    fireEvent.keyDown(field, { key: "Enter" });
+    expect(send).toHaveBeenCalledWith({ key: "a", text: "keep the new one" });
+    expect(keyboard).toHaveBeenLastCalledWith(false);
+  });
+
+  it("shows the nudge hint", () => {
+    mount(1);
+    expect(screen.getByText("Enter sends to this agent")).not.toBeNull();
+  });
+
+  it("the nudge shows its own receipt", async () => {
+    mount(1);
+    const field = screen.getByRole("textbox", { name: "Reply to checkout fix" });
+    fireEvent.change(field, { target: { value: "keep the new one" } });
+    fireEvent.keyDown(field, { key: "Enter" });
+    expect(await screen.findByText("Delivered")).not.toBeNull();
+  });
+
+  it("a menu agent shows Answer in Orca", async () => {
+    const { onOpen } = mount(1, undefined, undefined, { agent: { ...agent, menu: true } });
+    expect(screen.queryByRole("textbox")).toBeNull();
+    expect(screen.getByText("Menus are answered in Orca")).not.toBeNull();
+    await act(async () => {
+      fireEvent.click(screen.getByRole("button", { name: "Answer in Orca" }));
+    });
+    expect(onOpen).toHaveBeenCalledWith("term_a");
+  });
+
+  it("a failed open from Answer in Orca is shown", async () => {
+    mount(1, undefined, undefined, {
+      agent: { ...agent, menu: true },
+      onOpen: async () => ({ ok: false, message: "terminal_handle_stale" }),
+    });
+    await act(async () => {
+      fireEvent.click(screen.getByRole("button", { name: "Answer in Orca" }));
+    });
+    expect(screen.getByRole("alert").textContent).toContain("terminal_handle_stale");
+  });
+
+  it("a not-sent reply switches to Answer in Orca", async () => {
+    mount(1, undefined, undefined, {
+      send: async () => ({ ok: false, reason: "menu", message: "Answer this one in Orca" }),
+    });
+    const field = screen.getByRole("textbox", { name: "Reply to checkout fix" });
+    fireEvent.change(field, { target: { value: "hello" } });
+    fireEvent.keyDown(field, { key: "Enter" });
+    expect(await screen.findByRole("button", { name: "Answer in Orca" })).not.toBeNull();
+  });
+
+  it("Show in list is still there", () => {
+    mount(1);
+    expect(screen.getByRole("button", { name: "Show in list" })).not.toBeNull();
   });
 });
