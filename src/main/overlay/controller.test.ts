@@ -43,7 +43,7 @@ describe("createOverlayController", () => {
     expect(makeKey).toHaveBeenCalledWith(handle);
   });
 
-  it("reports the final expanded state", () => {
+  it("reports the expanded state the list shows", () => {
     const ok = setup();
     ok.controller.setExpanded(true);
     expect(ok.onExpanded).toHaveBeenLastCalledWith(true);
@@ -53,7 +53,7 @@ describe("createOverlayController", () => {
     const failed = setup({ key: { ok: false, reason: "no window" } });
     failed.controller.setExpanded(true);
     expect(failed.onExpanded).toHaveBeenCalledTimes(1);
-    expect(failed.onExpanded).toHaveBeenCalledWith(false);
+    expect(failed.onExpanded).toHaveBeenCalledWith(true);
     error.mockRestore();
   });
 

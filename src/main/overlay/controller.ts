@@ -46,7 +46,7 @@ export function createOverlayController(win: OverlayWindow, deps: OverlayControl
           console.error(`overlay could not take the keyboard: ${result.reason}`);
           win.setFocusable(false);
         }
-        deps.onExpanded?.(result.ok);
+        deps.onExpanded?.(true);
         return;
       }
       win.setFocusable(false);

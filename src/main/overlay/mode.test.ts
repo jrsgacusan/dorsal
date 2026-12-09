@@ -24,4 +24,13 @@ describe("createModeTracker", () => {
     modes.setVisible(true);
     expect(onMode.mock.calls).toEqual([["hidden"], ["collapsed"]]);
   });
+
+  it("returns to expanded after a hide is reversed", () => {
+    const onMode = vi.fn();
+    const modes = createModeTracker(onMode);
+    modes.setExpanded(true);
+    modes.setVisible(false);
+    modes.setVisible(true);
+    expect(onMode.mock.calls).toEqual([["expanded"], ["hidden"], ["expanded"]]);
+  });
 });
