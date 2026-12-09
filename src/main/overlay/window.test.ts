@@ -65,12 +65,12 @@ beforeEach(() => {
 });
 
 describe("createPillWindow", () => {
-  it("creates a transparent focusable panel at the top centre of the display", () => {
+  it("creates a transparent non-focusable panel at the top centre of the display", () => {
     createPillWindow();
     const { options } = last();
     expect(options["type"]).toBe("panel");
     expect(options["transparent"]).toBe(true);
-    expect(options["focusable"]).not.toBe(false);
+    expect(options["focusable"]).toBe(false);
     expect(options).toMatchObject({ x: 2462, y: 0, width: 196, height: 34 });
   });
 

@@ -18,6 +18,7 @@ export function createPillWindow(): BrowserWindow {
     enableLargerThanScreen: true,
     skipTaskbar: true,
     show: false,
+    focusable: false,
     ...pillBounds(screen.getPrimaryDisplay()),
     webPreferences: {
       preload: join(import.meta.dirname, "../preload/index.cjs"),
