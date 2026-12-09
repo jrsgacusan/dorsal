@@ -18,7 +18,7 @@ ruleTester.run("orca-command-boundary", orcaCommandBoundary, {
     { code: 'const c = ["worktree", "ps", "--agent-wait", "--json"]', filename: inModule, options },
     { code: 'const c = ["agent", "list", "--json"]', filename: inModule, options },
     {
-      code: 'const c = ["agent", "read", id, "--limit", "20", "--json"]',
+      code: 'const c = ["agent", "read", "--id", id, "--limit", "20", "--json"]',
       filename: inModule,
       options,
     },

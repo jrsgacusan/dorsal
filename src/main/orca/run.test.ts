@@ -290,8 +290,29 @@ describe("readAgent", () => {
     const pending = runnerFor(exec).readAgent("s-1");
     exec.flush();
     const result = await pending;
-    expect(exec.calls[0]?.args).toEqual(["agent", "read", "s-1", "--limit", "20", "--json"]);
+    expect(exec.calls[0]?.args).toEqual([
+      "agent",
+      "read",
+      "--id",
+      "s-1",
+      "--limit",
+      "20",
+      "--json",
+    ]);
     expect(result).toMatchObject({ ok: true, result: { orcaSessionId: "s-1", limited: true } });
+  });
+
+  it("readAgent frees the session after a failed read", async () => {
+    vi.spyOn(console, "error").mockImplementation(() => undefined);
+    const exec = fakeExec({ stdout: "not json" });
+    const runner = runnerFor(exec);
+    const first = runner.readAgent("s-1");
+    exec.flush();
+    expect(await first).toMatchObject({ ok: false });
+    const second = runner.readAgent("s-1");
+    expect(exec.calls).toHaveLength(2);
+    exec.flush();
+    await second;
   });
 
   it("readAgent shares one call per session while in flight", async () => {

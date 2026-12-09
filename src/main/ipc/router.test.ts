@@ -232,6 +232,28 @@ describe("app router", () => {
     expect(watched[0]?.signal.aborted).toBe(true);
   });
 
+  it("conversation rejects a session id that looks like a flag", async () => {
+    const view: AgentsView = { status: "ready", agents: [agent("term_a", "s-1")], at: 1 };
+    const { createCaller, conversation } = setup(view);
+    const controller = new AbortController();
+    await expect(
+      createCaller({}, { signal: controller.signal }).agents.conversation({
+        sessionId: "--environment",
+      }),
+    ).rejects.toThrow();
+    expect(conversation.watch).not.toHaveBeenCalled();
+  });
+
+  it("links.open reports a failed open", async () => {
+    vi.spyOn(console, "error").mockImplementation(() => undefined);
+    const { createCaller, links } = setup();
+    links.open.mockRejectedValueOnce(new Error("no handler"));
+    expect(await createCaller({}).links.open({ url: "https://example.com/" })).toEqual({
+      ok: false,
+      message: "Couldn't open that link",
+    });
+  });
+
   it("links.open opens http and https and mailto", async () => {
     const { createCaller, links } = setup();
     for (const url of ["http://example.com/", "https://example.com/a?b=1", "mailto:a@b.co"]) {

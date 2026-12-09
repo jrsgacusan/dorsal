@@ -64,6 +64,7 @@ async function readView(
     }
     return await viewAfterFailure(deps, result);
   } catch (error) {
+    console.error("conversation", sessionId, "read failed", error);
     return { status: "error", message: error instanceof Error ? error.message : String(error) };
   }
 }

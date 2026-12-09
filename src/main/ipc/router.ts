@@ -45,7 +45,7 @@ function isAgentsView(value: unknown): value is AgentsView {
   );
 }
 
-const conversationInput = z.object({ sessionId: z.string().min(1) });
+const conversationInput = z.object({ sessionId: z.string().regex(/^[A-Za-z0-9][A-Za-z0-9_-]*$/) });
 
 const linkInput = z.object({ url: z.string() });
 
@@ -117,10 +117,14 @@ export function createAppRouter(deps: RouterDeps) {
           yield { status: "error", message: "That agent is no longer in Orca" };
           return;
         }
+        if (!signal) throw new Error("conversation subscription needs an abort signal");
         try {
-          yield* deps.conversation.watch(input.sessionId, signal ?? new AbortController().signal);
+          yield* deps.conversation.watch(input.sessionId, signal);
         } catch (error) {
-          if (!signal?.aborted) throw error;
+          if (!signal.aborted) {
+            console.error("conversation subscription", input.sessionId, error);
+            throw error;
+          }
         }
       }),
       onChange: t.procedure.subscription(async function* ({ signal }) {
@@ -192,14 +196,16 @@ export function createAppRouter(deps: RouterDeps) {
       }),
     }),
     links: t.router({
-      open: t.procedure
-        .input(linkInput)
-        .mutation(async ({ input }): Promise<{ ok: true } | { ok: false; message: string }> => {
-          if (!isOpenableLink(input.url))
-            return { ok: false, message: "That link can't be opened" };
+      open: t.procedure.input(linkInput).mutation(async ({ input }): Promise<OpenResult> => {
+        if (!isOpenableLink(input.url)) return { ok: false, message: "That link can't be opened" };
+        try {
           await deps.links.open(input.url);
-          return { ok: true };
-        }),
+        } catch (error) {
+          console.error("link open failed", input.url, error);
+          return { ok: false, message: "Couldn't open that link" };
+        }
+        return { ok: true };
+      }),
     }),
     displays: t.router({
       list: t.procedure.query((): DisplayOption[] => deps.displays()),

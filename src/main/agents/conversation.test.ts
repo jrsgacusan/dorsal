@@ -180,6 +180,33 @@ describe("watchConversation", () => {
     });
   });
 
+  it("turns a thrown read into an error view and logs it", async () => {
+    const logged = vi.spyOn(console, "error").mockImplementation(() => undefined);
+    const h = harness({
+      readAgent: vi.fn(async (): Promise<OrcaResult<AgentReadResult>> => {
+        throw new Error("boom");
+      }),
+    });
+    await h.next();
+    expect((await h.next()).value).toEqual({ status: "error", message: "boom" });
+    expect(logged).toHaveBeenCalled();
+    logged.mockRestore();
+  });
+
+  it("recovers after an error", async () => {
+    const readAgent = vi
+      .fn<ConversationDeps["readAgent"]>()
+      .mockResolvedValueOnce({ ok: false, kind: "orca", message: "No agent" })
+      .mockResolvedValue(readResult([{ role: "user", text: "hi" }]));
+    const h = harness({ readAgent });
+    await h.next();
+    expect((await h.next()).value).toEqual({ status: "error", message: "No agent" });
+    const third = h.next();
+    await flush();
+    h.tick();
+    expect(((await third).value as ChatView).status).toBe("ready");
+  });
+
   it("reports an error message on other failures", async () => {
     const h = harness({
       readAgent: vi.fn(async (): Promise<OrcaResult<AgentReadResult>> => ({
