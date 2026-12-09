@@ -1,13 +1,11 @@
 import { describe, expect, it } from "vitest";
 import type { Layout } from "../../shared/layout";
 import {
-  anchoredBounds,
+  frameBounds,
   buildGeometries,
   collapsedLayout,
   listDisplays,
   resolveDisplay,
-  PILL_WINDOW,
-  pillBounds,
 } from "./placement";
 import type { DisplayGeometry } from "./placement";
 
@@ -79,35 +77,29 @@ describe("collapsedLayout", () => {
   });
 });
 
-describe("anchoredBounds", () => {
-  it("menu-bar bounds centre on the display", () => {
-    expect(anchoredBounds(ultrawide, tabLayout, { width: 196, height: 34 })).toEqual({
-      x: 2462,
-      y: 0,
-      width: 196,
-      height: 34,
+describe("frameBounds", () => {
+  it("a tab centres on the display at full frame width", () => {
+    expect(frameBounds(ultrawide, tabLayout)).toEqual({ x: 2320, y: 0, width: 480, height: 864 });
+  });
+
+  it("a notch centres on the notch", () => {
+    const notched: DisplayGeometry = {
+      ...builtIn,
+      notch: { left: 664, right: 848, height: 32 },
+    };
+    expect(frameBounds(notched, notchLayout)).toEqual({ x: 516, y: 0, width: 480, height: 589 });
+  });
+
+  it("a corner pins the top right of the work area and spans its height", () => {
+    expect(frameBounds(builtIn, cornerLayout)).toEqual({
+      x: 1032,
+      y: 38,
+      width: 480,
+      height: 944,
     });
   });
 
-  it("collapsed notch bounds cover only the camera housing in the menu bar", () => {
-    expect(anchoredBounds(builtIn, notchLayout, { width: 185, height: 58 })).toEqual({
-      x: 663,
-      y: 0,
-      width: 185,
-      height: 58,
-    });
-  });
-
-  it("an expanded list centres on the notch", () => {
-    expect(anchoredBounds(builtIn, notchLayout, { width: 420, height: 589 })).toEqual({
-      x: 546,
-      y: 0,
-      width: 420,
-      height: 589,
-    });
-  });
-
-  it("x is clamped into the display when the window nearly fills it", () => {
+  it("x is clamped into a display barely wider than the frame", () => {
     const narrow: DisplayGeometry = {
       id: 5,
       label: "Narrow",
@@ -115,49 +107,23 @@ describe("anchoredBounds", () => {
       workArea: { x: 100, y: 38, width: 450, height: 862 },
       notch: { left: 100, right: 285, height: 32 },
     };
-    const bounds = anchoredBounds(narrow, notchLayout, { width: 440, height: 300 });
-    expect(bounds.x).toBe(100);
-    expect(bounds.x).toBeGreaterThanOrEqual(narrow.bounds.x);
+    expect(frameBounds(narrow, notchLayout).x).toBe(100);
   });
 
-  it("a notch layout clamps height to maxHeight", () => {
-    expect(anchoredBounds(builtIn, notchLayout, { width: 420, height: 5000 }).height).toBe(589);
-  });
-
-  it("corner bounds pin the top-right of the work area and grow down-left", () => {
-    expect(anchoredBounds(builtIn, cornerLayout, { width: 196, height: 50 })).toEqual({
-      x: 1316,
-      y: 38,
-      width: 196,
-      height: 50,
-    });
-    expect(anchoredBounds(builtIn, cornerLayout, { width: 416, height: 600 })).toEqual({
-      x: 1096,
-      y: 38,
-      width: 416,
-      height: 600,
-    });
-  });
-
-  it("heights clamp to the layout's maxHeight", () => {
-    expect(anchoredBounds(builtIn, cornerLayout, { width: 416, height: 5000 }).height).toBe(944);
-    expect(anchoredBounds(ultrawide, tabLayout, { width: 440, height: 5000 }).height).toBe(864);
-  });
-
-  it("bounds follow a display's negative origin", () => {
+  it("follows a display's negative origin", () => {
     const leftTab: Layout = { anchor: "menu-bar", shape: "tab", maxHeight: 589, notch: null };
     const leftCorner: Layout = { anchor: "corner", shape: "capsule", maxHeight: 957, notch: null };
-    expect(anchoredBounds(leftAbove, leftTab, { width: 196, height: 34 })).toEqual({
-      x: -854,
+    expect(frameBounds(leftAbove, leftTab)).toEqual({
+      x: -996,
       y: -982,
-      width: 196,
-      height: 34,
+      width: 480,
+      height: 589,
     });
-    expect(anchoredBounds(leftAbove, leftCorner, { width: 196, height: 34 })).toEqual({
-      x: -196,
+    expect(frameBounds(leftAbove, leftCorner)).toEqual({
+      x: -480,
       y: -957,
-      width: 196,
-      height: 34,
+      width: 480,
+      height: 957,
     });
   });
 });
@@ -188,34 +154,6 @@ describe("buildGeometries", () => {
 
   it("without native data gives no notch", () => {
     expect(buildGeometries(displays, []).map((geometry) => geometry.notch)).toEqual([null, null]);
-  });
-});
-
-describe("pillBounds", () => {
-  it("centers the pill on a wide display at the origin", () => {
-    expect(pillBounds({ bounds: { x: 0, y: 0, width: 5120, height: 1440 } })).toEqual({
-      x: 2462,
-      y: 0,
-      width: 196,
-      height: 34,
-    });
-  });
-
-  it("uses the display origin for a display placed left and above", () => {
-    expect(pillBounds({ bounds: { x: -1512, y: -982, width: 1512, height: 982 } })).toEqual({
-      x: -854,
-      y: -982,
-      width: 196,
-      height: 34,
-    });
-  });
-
-  it("rounds an odd width", () => {
-    expect(pillBounds({ bounds: { x: 0, y: 0, width: 1513, height: 900 } }).x).toBe(659);
-  });
-
-  it("exports the window size", () => {
-    expect(PILL_WINDOW).toEqual({ width: 196, height: 34 });
   });
 });
 

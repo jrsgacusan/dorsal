@@ -1,0 +1,9 @@
+id: no-press-translate-css
+valid:
+  - ".a:active { transform: scale(0.97); }"
+  - ".a { transform: translateY(1px); }"
+  - ".a:hover { transform: translateY(1px); }"
+invalid:
+  - ".a:active { transform: translateY(1px); }"
+  - ".a:active { translate: 0 1px; }"
+  - ".a:hover, .b:active { transform: translate(0, 1px); }"

@@ -1,0 +1,24 @@
+id: no-layout-animation
+valid:
+  - <div className="transition-[color,background-color,border-color,box-shadow,opacity,transform]" />
+  - <div className="transition-opacity" />
+  - <div className="transition-transform duration-200" />
+  - "<motion.div animate={{ opacity: 1, x: 4 }} />"
+  - "<div style={{ width: 10 }} />"
+  - 'const t = { transition: "opacity 200ms" }'
+  - <div className="transition-[border-left-color]" />
+  - 'const t = { transition: "border-top-color 1s" }'
+  - "animate(el, { opacity: 1 })"
+invalid:
+  - <div className="transition-all" />
+  - <div className="h-2 transition-all duration-200" />
+  - <div className="transition-[width,opacity]" />
+  - const b = cva("transition-[height]")
+  - 'const t = { transition: "all 200ms" }'
+  - 'const t = { transitionProperty: "width" }'
+  - "<motion.div animate={{ width: 10 }} />"
+  - "<motion.div initial={{ height: 0 }} exit={{ height: 0 }} />"
+  - "<motion.div whileHover={{ top: 2 }} />"
+  - "animate(el, { width: 10 })"
+  - "animateScope(scope.current, { height: 300 })"
+  - "<div className={`a ${b} transition-all`} />"

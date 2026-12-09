@@ -1,6 +1,6 @@
 import type { Anchor, DisplayOption, Layout, Placement } from "../../shared/layout";
 
-export const PILL_WINDOW = { width: 196, height: 34 } as const;
+export const FRAME_WIDTH = 480;
 export const CHIN = 26;
 
 const MENU_BAR_HEIGHT_RATIO = 0.6;
@@ -14,10 +14,6 @@ export type DisplayGeometry = {
   workArea: Rect;
   notch: { left: number; right: number; height: number } | null;
 };
-
-function clamp(value: number, min: number, max: number): number {
-  return Math.min(Math.max(value, min), max);
-}
 
 export function buildGeometries(
   displays: { id: number; label: string; bounds: Rect; workArea: Rect }[],
@@ -33,16 +29,6 @@ export function buildGeometries(
       notch: match?.notch ? { ...match.notch, height: match.safeAreaTop } : null,
     };
   });
-}
-
-export function pillBounds(display: { bounds: Rect }): Rect {
-  const { bounds } = display;
-  return {
-    x: bounds.x + Math.round((bounds.width - PILL_WINDOW.width) / 2),
-    y: bounds.y,
-    width: PILL_WINDOW.width,
-    height: PILL_WINDOW.height,
-  };
 }
 
 export function resolveDisplay<D extends { id: number }>(
@@ -77,22 +63,24 @@ export function collapsedLayout(geometry: DisplayGeometry, anchor: Anchor): Layo
   };
 }
 
-export function anchoredBounds(
-  geometry: DisplayGeometry,
-  layout: Layout,
-  size: { width: number; height: number },
-): Rect {
+export function frameBounds(geometry: DisplayGeometry, layout: Layout): Rect {
   const { bounds, workArea } = geometry;
-  const { width } = size;
-  const height = Math.min(size.height, layout.maxHeight);
   if (layout.anchor === "corner") {
-    return { x: workArea.x + workArea.width - width, y: workArea.y, width, height };
+    return {
+      x: workArea.x + workArea.width - FRAME_WIDTH,
+      y: workArea.y,
+      width: FRAME_WIDTH,
+      height: workArea.height,
+    };
   }
   const centreX = geometry.notch
     ? (geometry.notch.left + geometry.notch.right) / 2
     : bounds.x + bounds.width / 2;
-  const x = clamp(Math.round(centreX - width / 2), bounds.x, bounds.x + bounds.width - width);
-  return { x, y: bounds.y, width, height };
+  const x = Math.max(
+    bounds.x,
+    Math.min(Math.round(centreX - FRAME_WIDTH / 2), bounds.x + bounds.width - FRAME_WIDTH),
+  );
+  return { x, y: bounds.y, width: FRAME_WIDTH, height: layout.maxHeight };
 }
 
 export function listDisplays(

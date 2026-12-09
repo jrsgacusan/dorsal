@@ -1,0 +1,11 @@
+id: no-layout-animation-css
+valid:
+  - ".a { transition: opacity 200ms; }"
+  - ".a { transition-property: transform, opacity; }"
+  - ".a { width: 10px; }"
+  - ".a { transition: border-top-color 1s; }"
+invalid:
+  - ".a { transition: all 200ms; }"
+  - ".a { transition: width 200ms ease; }"
+  - ".a { transition-property: height; }"
+  - ".a { transition: opacity 1s, left 1s; }"

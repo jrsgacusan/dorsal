@@ -1,7 +1,20 @@
 import { join } from "node:path";
 import { BrowserWindow, screen } from "electron";
 import { applyNonActivating } from "../panel";
-import { pillBounds } from "./placement";
+import { collapsedLayout, frameBounds } from "./placement";
+import type { DisplayGeometry } from "./placement";
+
+function initialBounds() {
+  const display = screen.getPrimaryDisplay();
+  const geometry: DisplayGeometry = {
+    id: display.id,
+    label: display.label,
+    bounds: display.bounds,
+    workArea: display.workArea,
+    notch: null,
+  };
+  return frameBounds(geometry, collapsedLayout(geometry, "menu-bar"));
+}
 
 export function createPillWindow(): BrowserWindow {
   const win = new BrowserWindow({
@@ -19,7 +32,7 @@ export function createPillWindow(): BrowserWindow {
     skipTaskbar: true,
     show: false,
     focusable: false,
-    ...pillBounds(screen.getPrimaryDisplay()),
+    ...initialBounds(),
     webPreferences: {
       preload: join(import.meta.dirname, "../preload/index.cjs"),
       contextIsolation: true,
@@ -28,6 +41,7 @@ export function createPillWindow(): BrowserWindow {
     },
   });
 
+  win.setIgnoreMouseEvents(true, { forward: true });
   win.setAlwaysOnTop(true, "screen-saver");
   win.setVisibleOnAllWorkspaces(true, {
     visibleOnFullScreen: true,

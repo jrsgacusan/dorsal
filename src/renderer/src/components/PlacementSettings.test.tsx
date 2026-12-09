@@ -41,6 +41,19 @@ describe("PlacementSettings", () => {
     expect(region.className.split(" ")).toContain("min-h-[300px]");
   });
 
+  it("marks the select popup interactive", async () => {
+    mount();
+    const trigger = screen.getByRole("combobox", { name: "Position" });
+    await act(async () => {
+      trigger.focus();
+    });
+    await act(async () => {
+      fireEvent.keyDown(trigger, { key: "ArrowDown" });
+    });
+    const listbox = await screen.findByRole("listbox");
+    expect(listbox.closest("[data-interactive]")).not.toBeNull();
+  });
+
   it("keyboard: opening Position and choosing Top-right corner calls onChange", async () => {
     const { onChange } = mount();
     const trigger = screen.getByRole("combobox", { name: "Position" });

@@ -1,0 +1,43 @@
+id: no-layout-animation
+language: tsx
+severity: error
+message: Animating layout properties or all properties forces layout every frame; animate transform and opacity only.
+files: ["src/renderer/**"]
+rule:
+  any:
+    - kind: string_fragment
+      regex: \btransition-all\b|\btransition-\[([^\]]*[,_])?(width|height|top|left|right|bottom|inset|min-width|max-width|min-height|max-height)([,_][^\]]*)?\]
+    - kind: pair
+      all:
+        - has:
+            field: key
+            regex: ^["']?(transition|transitionProperty)["']?$
+        - has:
+            field: value
+            kind: string
+            regex: (^|[\s,"'])(all|width|height|top|left|right|bottom|inset|min-width|max-width|min-height|max-height)($|[\s,"';])
+    - kind: pair
+      all:
+        - has:
+            field: key
+            regex: ^["']?(width|height|top|left|right|bottom|inset)["']?$
+        - inside:
+            kind: jsx_attribute
+            stopBy: end
+            has:
+              kind: property_identifier
+              regex: ^(animate|initial|exit|whileHover|whileTap|whileFocus|whileInView)$
+    - kind: pair
+      all:
+        - has:
+            field: key
+            regex: ^["']?(width|height|top|left|right|bottom|inset|minWidth|maxWidth|minHeight|maxHeight)["']?$
+        - inside:
+            kind: object
+            inside:
+              kind: arguments
+              inside:
+                kind: call_expression
+                has:
+                  field: function
+                  regex: ^(animate|animateScope)$

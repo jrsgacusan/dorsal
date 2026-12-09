@@ -46,7 +46,8 @@ function setup(
     }),
   };
   const overlay = {
-    setSize: vi.fn(),
+    setInteractive: vi.fn(),
+    relocated: vi.fn(),
     setExpanded: vi.fn(),
     layout: vi.fn((): Layout => tab),
     events: layoutEvents,
@@ -162,18 +163,38 @@ describe("app router", () => {
     });
   });
 
-  it("setSize forwards the size", async () => {
+  it("setInteractive forwards the boolean and rejects a non-boolean", async () => {
     const { createCaller, overlay } = setup();
-    await createCaller({}).overlay.setSize({ width: 400, height: 120 });
-    expect(overlay.setSize).toHaveBeenCalledWith({ width: 400, height: 120 });
+    await createCaller({}).overlay.setInteractive({ interactive: true });
+    await createCaller({}).overlay.setInteractive({ interactive: false });
+    expect(overlay.setInteractive.mock.calls).toEqual([[true], [false]]);
+    await expect(
+      createCaller({}).overlay.setInteractive({ interactive: "yes" as unknown as boolean }),
+    ).rejects.toThrow();
+    expect(overlay.setInteractive).toHaveBeenCalledTimes(2);
   });
 
-  it("setSize rejects non-positive sizes", async () => {
+  it("relocated forwards the seq and rejects negative and fractional seqs", async () => {
     const { createCaller, overlay } = setup();
-    await expect(createCaller({}).overlay.setSize({ width: 0, height: 10 })).rejects.toThrow();
-    await expect(createCaller({}).overlay.setSize({ width: 10, height: -5 })).rejects.toThrow();
-    await expect(createCaller({}).overlay.setSize({ width: 10.5, height: 5 })).rejects.toThrow();
-    expect(overlay.setSize).not.toHaveBeenCalled();
+    await createCaller({}).overlay.relocated({ seq: 3 });
+    expect(overlay.relocated).toHaveBeenCalledWith(3);
+    await expect(createCaller({}).overlay.relocated({ seq: -1 })).rejects.toThrow();
+    await expect(createCaller({}).overlay.relocated({ seq: 1.5 })).rejects.toThrow();
+    expect(overlay.relocated).toHaveBeenCalledTimes(1);
+  });
+
+  it("onRelocate yields each relocate seq and stops when aborted", async () => {
+    const { createCaller, layoutEvents } = setup();
+    const controller = new AbortController();
+    const stream = await createCaller({}, { signal: controller.signal }).overlay.onRelocate();
+    const iterator = stream[Symbol.asyncIterator]();
+    const first = iterator.next();
+    layoutEvents.emit("relocate", 4);
+    expect(await first).toEqual({ done: false, value: 4 });
+    const last = iterator.next();
+    controller.abort();
+    expect((await last).done).toBe(true);
+    expect(layoutEvents.listenerCount("relocate")).toBe(0);
   });
 
   it("setExpanded forwards the flag", async () => {

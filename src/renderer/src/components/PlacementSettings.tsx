@@ -69,7 +69,10 @@ function Picker({
           collisionAvoidance={{ side: "flip", align: "shift" }}
           className="z-50"
         >
-          <Select.Popup className="min-w-(--anchor-width) rounded-lg border border-field-line bg-panel-solid p-1 text-[13px] text-text-1 shadow-[0_8px_24px_rgba(0,0,0,0.45)] outline-hidden">
+          <Select.Popup
+            data-interactive
+            className="min-w-(--anchor-width) rounded-lg border border-field-line bg-panel-solid p-1 text-[13px] text-text-1 shadow-[0_8px_24px_rgba(0,0,0,0.45)] outline-hidden"
+          >
             <Select.List>
               {items.map((item) => (
                 <Select.Item
@@ -96,13 +99,11 @@ export function PlacementSettings({
   placement,
   onChange,
   onClose,
-  corner = false,
 }: {
   displays: DisplayOption[];
   placement: Placement | undefined;
   onChange: (next: Change) => void;
   onClose: () => void;
-  corner?: boolean;
 }) {
   const ref = useRef<HTMLElement>(null);
   const openPickers = useRef(0);
@@ -131,11 +132,9 @@ export function PlacementSettings({
       ref={ref}
       tabIndex={-1}
       aria-label="Placement settings"
-      className={`mx-auto min-h-[300px] w-[400px] bg-panel text-text-1 outline-hidden backdrop-blur ${corner ? "rounded-[16px] shadow-[0_2px_6px_rgba(0,0,0,0.4),0_0_0_1px_rgba(255,255,255,0.08)]" : "rounded-b-[18px]"}`}
+      className="mx-auto min-h-[300px] w-[400px] text-text-1 outline-hidden"
     >
-      <header
-        className={`flex h-11 items-center bg-tab px-3 text-[12.5px] font-medium text-text-2 ${corner ? "rounded-t-[16px]" : ""}`}
-      >
+      <header className="flex h-11 items-center px-3 text-[12.5px] font-medium text-text-2">
         <h2 className="m-0 text-[12.5px] font-medium">Placement</h2>
         <Button
           variant="ghost"

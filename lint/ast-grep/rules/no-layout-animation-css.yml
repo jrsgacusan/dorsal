@@ -1,0 +1,7 @@
+id: no-layout-animation-css
+language: css
+severity: error
+message: Animating layout properties or all properties forces layout every frame; animate transform and opacity only.
+rule:
+  kind: declaration
+  regex: ^transition(-property)?\s*:([^;]*[\s,])?(width|height|top|left|right|bottom|inset|all|min-width|max-width|min-height|max-height)($|[\s,;])

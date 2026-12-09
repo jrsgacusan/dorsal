@@ -2,7 +2,6 @@
 
 @theme {
   --color-tab: #0a0a0b;
-  --color-panel: rgba(22, 23, 27, 0.9);
   --color-panel-solid: #16171b;
   --color-row-hover: #1f2025;
   --color-field: #1c1d21;
@@ -39,6 +38,14 @@
 html,
 body {
   overflow: clip;
+  overscroll-behavior: none;
+}
+
+body {
+  cursor: default;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-font-smoothing: antialiased;
 }
 
 html,

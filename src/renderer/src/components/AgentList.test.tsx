@@ -1,13 +1,53 @@
-import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { MotionGlobalConfig } from "motion/react";
+import type { ElementType } from "react";
+import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import type { AgentRow, AgentsView } from "../../../shared/agents";
 import type { Layout } from "../../../shared/layout";
+import { INSTANT, OPEN_SPRING } from "../../../shared/motion";
 import { AgentList } from "./AgentList";
+
+const stateMarkSpy = vi.hoisted(() => vi.fn());
+
+const rowProps = vi.hoisted(() => [] as { transition: unknown; initial: unknown }[]);
+
+vi.mock("motion/react", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("motion/react")>();
+  const { createElement, forwardRef } = await import("react");
+  const Li = actual.motion.li as ElementType;
+  const Recording = forwardRef<HTMLLIElement, Record<string, unknown>>((props, ref) => {
+    rowProps.push({ transition: props.transition, initial: props.initial });
+    return createElement(Li, { ...props, ref });
+  });
+  const motion = new Proxy(actual.motion, {
+    get: (target, key) => (key === "li" ? Recording : Reflect.get(target, key)),
+  });
+  return { ...actual, motion };
+});
+
+vi.mock("@/components/StateMark", async () => {
+  const actual =
+    await vi.importActual<typeof import("@/components/StateMark")>("@/components/StateMark");
+  return {
+    ...actual,
+    StateMark: (props: Parameters<typeof actual.StateMark>[0]) => {
+      stateMarkSpy(props.kind);
+      return actual.StateMark(props);
+    },
+  };
+});
+
+beforeAll(() => {
+  MotionGlobalConfig.skipAnimations = true;
+});
 
 const TAB: Layout = { anchor: "menu-bar", shape: "tab", maxHeight: 600, notch: null };
 const CAPSULE: Layout = { anchor: "corner", shape: "capsule", maxHeight: 944, notch: null };
 
-afterEach(cleanup);
+afterEach(() => {
+  cleanup();
+  stateMarkSpy.mockClear();
+});
 
 const AT = 1_800_000_000_000;
 
@@ -24,8 +64,13 @@ function row(overrides: Partial<AgentRow> & Pick<AgentRow, "key" | "state">): Ag
   };
 }
 
-function ready(...agents: AgentRow[]): AgentsView {
+function ready(...agents: AgentRow[]): Extract<AgentsView, { status: "ready" }> {
   return { status: "ready", agents, at: AT };
+}
+
+function scrollViewport(container: HTMLElement): HTMLElement {
+  const root = container.querySelector('[data-slot="scroll-area"]');
+  return root?.firstElementChild as HTMLElement;
 }
 
 const noOpen = async () => ({ ok: true as const });
@@ -404,8 +449,8 @@ describe("AgentList", () => {
         onOpenSettings={() => undefined}
       />,
     );
-    const body = container.querySelector(".overflow-y-auto") as HTMLElement;
-    expect(body.style.maxHeight).toBe("456px");
+    const body = scrollViewport(container);
+    expect(body.style.maxHeight).toBe("420px");
     cleanup();
     const capsule = render(
       <AgentList
@@ -416,11 +461,36 @@ describe("AgentList", () => {
         onOpenSettings={() => undefined}
       />,
     );
-    const capsuleBody = capsule.container.querySelector(".overflow-y-auto") as HTMLElement;
-    expect(capsuleBody.style.maxHeight).toBe("440px");
+    const capsuleBody = scrollViewport(capsule.container);
+    expect(capsuleBody.style.maxHeight).toBe("404px");
   });
 
-  it("the corner list is round on all corners", () => {
+  it("leaves room for the header, padding and shadow inside the window in every layout", () => {
+    const layouts: { layout: Layout; inset: number }[] = [
+      {
+        layout: { anchor: "menu-bar", shape: "notch", maxHeight: 589, notch: null },
+        inset: 0,
+      },
+      { layout: { ...TAB, maxHeight: 600 }, inset: 0 },
+      { layout: { ...CAPSULE, maxHeight: 886 }, inset: 16 },
+    ];
+    for (const { layout, inset } of layouts) {
+      const { container } = render(
+        <AgentList
+          onOpen={noOpen}
+          layout={layout}
+          view={mixed}
+          onCollapse={() => undefined}
+          onOpenSettings={() => undefined}
+        />,
+      );
+      const body = Number.parseFloat(scrollViewport(container).style.maxHeight);
+      expect(body + 44 + 12 + 24 + inset).toBeLessThanOrEqual(layout.maxHeight);
+      cleanup();
+    }
+  });
+
+  it("draws no background, blur, radius, shadow or fillets of its own", () => {
     render(
       <AgentList
         onOpen={noOpen}
@@ -431,11 +501,164 @@ describe("AgentList", () => {
       />,
     );
     const classes = screen.getByRole("region", { name: "Dorsal agents" }).className.split(" ");
-    expect(classes).toContain("rounded-[16px]");
-    expect(classes).toContain(
-      "shadow-[0_2px_6px_rgba(0,0,0,0.4),0_0_0_1px_rgba(255,255,255,0.08)]",
+    expect(classes).toContain("w-[400px]");
+    expect(classes).toContain("text-text-1");
+    for (const name of classes) {
+      expect(name).not.toMatch(/^(bg-|backdrop-|rounded|shadow|before:|after:)/);
+    }
+  });
+
+  it("scrolls the body in the shared scroll area", () => {
+    render(
+      <AgentList
+        onOpen={noOpen}
+        layout={TAB}
+        view={mixed}
+        onCollapse={() => undefined}
+        onOpenSettings={() => undefined}
+      />,
     );
-    expect(classes.some((name) => name.startsWith("before:"))).toBe(false);
+    const region = screen.getByRole("region", { name: "Dorsal agents" });
+    expect(region.querySelector('[data-slot="scroll-area"]')).not.toBeNull();
+  });
+
+  it("lets message text be selected", () => {
+    render(
+      <AgentList
+        onOpen={noOpen}
+        layout={TAB}
+        view={ready(row({ key: "a", state: "working" }))}
+        onCollapse={() => undefined}
+        onOpenSettings={() => undefined}
+      />,
+    );
+    expect(screen.getByText("message a").classList.contains("select-text")).toBe(true);
+  });
+
+  describe("row updates", () => {
+    function renderView(view: AgentsView) {
+      return (
+        <AgentList
+          onOpen={noOpen}
+          layout={TAB}
+          view={view}
+          onCollapse={() => undefined}
+          onOpenSettings={() => undefined}
+        />
+      );
+    }
+
+    const first = ready(row({ key: "a", state: "working" }), row({ key: "b", state: "needs-you" }));
+
+    it("does not re-render rows when the same snapshot arrives again", () => {
+      const { rerender } = render(renderView({ ...first, at: 60_000 + AT }));
+      const before = stateMarkSpy.mock.calls.length;
+      expect(before).toBeGreaterThan(0);
+      const copy = ready(...first.agents.map((agent) => ({ ...agent })));
+      rerender(renderView({ ...copy, at: 61_000 + AT }));
+      expect(stateMarkSpy.mock.calls.length).toBe(before);
+    });
+
+    it("re-renders only the row whose message changed", () => {
+      const { rerender } = render(renderView(first));
+      const before = stateMarkSpy.mock.calls.length;
+      const changed = ready(
+        ...first.agents.map((agent, index) =>
+          index === 0 ? { ...agent, lastMessage: "new words" } : { ...agent },
+        ),
+      );
+      rerender(renderView(changed));
+      expect(stateMarkSpy.mock.calls.length).toBe(before + 1);
+      expect(screen.getByText("new words")).not.toBeNull();
+    });
+
+    it("re-renders a row when any agent field changes", () => {
+      const { rerender } = render(renderView(first));
+      const before = stateMarkSpy.mock.calls.length;
+      rerender(
+        renderView(
+          ready(
+            ...first.agents.map((agent, index) =>
+              index === 0 ? { ...agent, terminal: "term_other" } : { ...agent },
+            ),
+          ),
+        ),
+      );
+      expect(stateMarkSpy.mock.calls.length).toBe(before + 1);
+      rerender(
+        renderView(
+          ready(
+            ...first.agents.map((agent, index) =>
+              index === 0 ? { ...agent, terminal: "term_other", repo: "web" } : { ...agent },
+            ),
+          ),
+        ),
+      );
+      expect(stateMarkSpy.mock.calls.length).toBe(before + 2);
+    });
+
+    it("a row that moves group does not fade in again", async () => {
+      MotionGlobalConfig.skipAnimations = false;
+      try {
+        const { rerender } = render(renderView(ready(row({ key: "a", state: "working" }))));
+        await waitFor(() =>
+          expect(Number(screen.getByRole("listitem").style.opacity || 1)).toBe(1),
+        );
+        rerender(
+          renderView(ready(row({ key: "a", state: "done" }), row({ key: "b", state: "done" }))),
+        );
+        for (const item of screen.getAllByRole("listitem")) {
+          expect(Number(item.style.opacity || 1)).toBe(1);
+        }
+      } finally {
+        MotionGlobalConfig.skipAnimations = true;
+      }
+    });
+
+    it("drops row slides and the entrance offset under Reduce Motion", () => {
+      const listeners = new Set<(event: { matches: boolean }) => void>();
+      const query = {
+        matches: false,
+        addEventListener: (_type: string, listener: (event: { matches: boolean }) => void) => {
+          listeners.add(listener);
+        },
+        removeEventListener: (_type: string, listener: (event: { matches: boolean }) => void) => {
+          listeners.delete(listener);
+        },
+      };
+      vi.stubGlobal(
+        "matchMedia",
+        vi.fn(() => query),
+      );
+      try {
+        rowProps.length = 0;
+        render(renderView(first));
+        expect(rowProps.at(-1)?.transition).toEqual(OPEN_SPRING);
+        expect(rowProps.at(-1)?.initial).toEqual({ opacity: 0, y: 4 });
+        rowProps.length = 0;
+        act(() => {
+          query.matches = true;
+          for (const listener of listeners) listener({ matches: true });
+        });
+        expect(rowProps.length).toBeGreaterThan(0);
+        expect(rowProps.at(-1)?.transition).toEqual(INSTANT);
+        cleanup();
+        rowProps.length = 0;
+        render(renderView(first));
+        expect(rowProps.at(-1)?.transition).toEqual(INSTANT);
+        expect(rowProps.at(-1)?.initial).toEqual({ opacity: 0 });
+      } finally {
+        vi.unstubAllGlobals();
+      }
+    });
+
+    it("keeps a row's key when it moves to another group", () => {
+      const { rerender } = render(renderView(ready(row({ key: "a", state: "working" }))));
+      expect(screen.queryByText(/^Working/)).not.toBeNull();
+      rerender(renderView(ready(row({ key: "a", state: "done" }))));
+      expect(screen.queryByText(/^Done/)).not.toBeNull();
+      expect(screen.queryByText(/^Working/)).toBeNull();
+    });
   });
 
   describe("Open in Orca", () => {

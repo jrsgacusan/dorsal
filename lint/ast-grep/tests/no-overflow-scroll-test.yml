@@ -1,0 +1,15 @@
+id: no-overflow-scroll
+valid:
+  - <div className="overflow-hidden" />
+  - <div className="overflow-visible" />
+  - <div className="overflow-clip" />
+  - 'const s = { overflow: "hidden" }'
+invalid:
+  - <div className="overflow-auto" />
+  - <div className="h-2 overflow-y-auto" />
+  - <div className="overflow-x-scroll" />
+  - const c = cn("x", "overflow-scroll")
+  - 'const s = { overflow: "auto" }'
+  - 'const s = { overflowY: "scroll" }'
+  - '<div style={{ overflowX: "auto" }} />'
+  - "<div className={`a ${b} overflow-auto`} />"

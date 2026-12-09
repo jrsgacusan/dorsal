@@ -1,10 +1,12 @@
 import { QueryClientProvider, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { MotionConfig } from "motion/react";
 import { useSubscription } from "@trpc/tanstack-react-query";
 import { useCallback, useEffect, useState } from "react";
 import type { OpenResult } from "../../shared/agents";
 import { Overlay } from "@/components/Overlay";
 import { useAgentsView } from "@/hooks/useAgentsView";
 import { useLayout } from "@/hooks/useLayout";
+import { usePrefersReducedMotion } from "@/hooks/usePrefersReducedMotion";
 import { useVisibility } from "@/hooks/useVisibility";
 import { createClient, createQueryClient, TRPCProvider, useTRPC } from "@/lib/trpc";
 
@@ -13,10 +15,17 @@ function Connected() {
   const view = useAgentsView();
   const visibility = useVisibility();
   const layout = useLayout();
-  const size = useMutation(
-    trpc.overlay.setSize.mutationOptions({
+  const interactive = useMutation(
+    trpc.overlay.setInteractive.mutationOptions({
       onError: (error) => {
-        console.error("overlay size failed", error);
+        console.error("overlay interactive failed", error);
+      },
+    }),
+  );
+  const relocatedMutation = useMutation(
+    trpc.overlay.relocated.mutationOptions({
+      onError: (error) => {
+        console.error("overlay relocated failed", error);
       },
     }),
   );
@@ -78,12 +87,23 @@ function Connected() {
   useEffect(() => {
     refreshPlacement();
   }, [layout, refreshPlacement]);
-  const { mutate: mutateSize } = size;
+  const { mutate: mutateInteractive } = interactive;
+  const { mutate: mutateRelocated } = relocatedMutation;
   const { mutate: mutateExpanded } = expanded;
-  const setSize = useCallback(
-    (next: { width: number; height: number }) => mutateSize(next),
-    [mutateSize],
+  const setInteractive = useCallback(
+    (next: boolean) => mutateInteractive({ interactive: next }),
+    [mutateInteractive],
   );
+  const [relocate, setRelocate] = useState(0);
+  useSubscription(
+    trpc.overlay.onRelocate.subscriptionOptions(undefined, {
+      onData: (seq) => setRelocate(seq),
+      onError: (error) => {
+        console.error("relocate subscription", error);
+      },
+    }),
+  );
+  const onRelocated = useCallback((seq: number) => mutateRelocated({ seq }), [mutateRelocated]);
   const setExpanded = useCallback(
     (next: boolean) => mutateExpanded({ expanded: next }),
     [mutateExpanded],
@@ -99,10 +119,12 @@ function Connected() {
       onSettingsOpened={refreshPlacement}
       onPlacementChange={(next) => setPlacement.mutate(next)}
       onOpen={onOpen}
-      setSize={setSize}
       setExpanded={setExpanded}
       visibility={visibility}
       onSettled={onSettled}
+      relocate={relocate}
+      onRelocated={onRelocated}
+      setInteractive={setInteractive}
     />
   );
 }
@@ -110,10 +132,13 @@ function Connected() {
 export function App() {
   const [queryClient] = useState(createQueryClient);
   const [trpcClient] = useState(createClient);
+  const reduce = usePrefersReducedMotion();
   return (
     <QueryClientProvider client={queryClient}>
       <TRPCProvider trpcClient={trpcClient} queryClient={queryClient}>
-        <Connected />
+        <MotionConfig reducedMotion={reduce ? "always" : "never"}>
+          <Connected />
+        </MotionConfig>
       </TRPCProvider>
     </QueryClientProvider>
   );

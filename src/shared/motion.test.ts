@@ -1,0 +1,49 @@
+import { describe, expect, it } from "vitest";
+import {
+  CLOSE_MS,
+  CLOSE_SPRING,
+  FADE_IN,
+  FADE_OUT,
+  INSTANT,
+  OPENING_MS,
+  OPEN_MS,
+  OPEN_SPRING,
+  ROW_STAGGER_S,
+  rowDelay,
+} from "./motion";
+
+describe("motion settings", () => {
+  it("closes in 60 to 70% of the open time", () => {
+    const springRatio = CLOSE_SPRING.visualDuration / OPEN_SPRING.visualDuration;
+    const msRatio = CLOSE_MS / OPEN_MS;
+    expect(springRatio).toBeGreaterThanOrEqual(0.6);
+    expect(springRatio).toBeLessThanOrEqual(0.7);
+    expect(msRatio).toBeGreaterThanOrEqual(0.6);
+    expect(msRatio).toBeLessThanOrEqual(0.7);
+  });
+
+  it("opens with a slight bounce and closes with none", () => {
+    expect(OPEN_SPRING.bounce).toBeGreaterThan(0);
+    expect(OPEN_SPRING.bounce).toBeLessThan(0.3);
+    expect(CLOSE_SPRING.bounce).toBe(0);
+  });
+
+  it("staggers rows 30 to 50 ms apart", () => {
+    expect(ROW_STAGGER_S * 1000).toBeGreaterThanOrEqual(30);
+    expect(ROW_STAGGER_S * 1000).toBeLessThanOrEqual(50);
+    expect(rowDelay(3) - rowDelay(2)).toBeCloseTo(ROW_STAGGER_S, 10);
+  });
+
+  it("fades content out faster than the shape closes", () => {
+    expect(FADE_OUT.duration).toBeLessThan(CLOSE_SPRING.visualDuration);
+  });
+
+  it("has an instant transition", () => {
+    expect(INSTANT).toEqual({ duration: 0 });
+  });
+
+  it("fades content in after most of the open", () => {
+    expect(FADE_IN.delay).toBeGreaterThanOrEqual(0.25);
+    expect(OPENING_MS).toBe(OPEN_MS + FADE_IN.delay * 1000);
+  });
+});

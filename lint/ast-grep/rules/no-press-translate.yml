@@ -1,0 +1,8 @@
+id: no-press-translate
+language: tsx
+severity: error
+message: Shifting the element on press feels like a web page; use a scale on press instead.
+files: ["src/renderer/**"]
+rule:
+  kind: string_fragment
+  regex: \bactive:(\S*:)?-?translate-

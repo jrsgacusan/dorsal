@@ -1,0 +1,7 @@
+id: no-overflow-scroll-css
+language: css
+severity: error
+message: Stray scroll containers fight the overlay; use the shared ScrollArea.
+rule:
+  kind: declaration
+  regex: ^overflow(-[xy]|-block|-inline)?\s*:[^;]*\b(auto|scroll)\b

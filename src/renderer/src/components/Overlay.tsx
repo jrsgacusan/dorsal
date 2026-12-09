@@ -1,18 +1,58 @@
-import { useEffect, useRef, useState } from "react";
+import { AnimatePresence, motion, useAnimate, type Transition } from "motion/react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import type { CSSProperties, TransitionEvent } from "react";
 import type { AgentsView, OpenResult } from "../../../shared/agents";
 import type { DisplayOption, Layout, Placement } from "../../../shared/layout";
 import type { VisibilityState } from "../../../shared/visibility";
-import { CLOSE_EASING, CLOSE_MS, OPEN_EASING, OPEN_MS } from "../../../shared/motion";
+import {
+  CLOSE_EASING,
+  CLOSE_MS,
+  CLOSE_SPRING,
+  FADE_IN,
+  FADE_OUT,
+  INSTANT,
+  OPEN_EASING,
+  OPEN_MS,
+  OPEN_SPRING,
+  OPENING_MS,
+  RELOCATE_DEADLINE_MS,
+  RELOCATE_FADE,
+} from "../../../shared/motion";
 import { AgentList } from "@/components/AgentList";
 import { Announcer } from "@/components/Announcer";
 import { Pill } from "@/components/Pill";
 import { PlacementSettings } from "@/components/PlacementSettings";
+import { useClickThrough } from "@/hooks/useClickThrough";
+import { usePrefersReducedMotion } from "@/hooks/usePrefersReducedMotion";
 
-function insetFor(layout: Layout, mode: "pill" | "list" | "settings"): string {
+type Mode = "pill" | "list" | "settings";
+
+const CAPSULE_SHADOW = "0 2px 6px rgba(0,0,0,0.4), 0 0 0 1px rgba(255,255,255,0.08)";
+const FILLET_LEFT = "radial-gradient(circle at 0 100%, transparent 10px, #0a0a0b 10.5px)";
+const FILLET_RIGHT = "radial-gradient(circle at 100% 100%, transparent 10px, #0a0a0b 10.5px)";
+
+function insetFor(layout: Layout, mode: Mode): string {
   if (layout.shape === "capsule") return "p-2";
   if (layout.shape === "notch" && mode === "pill") return "";
   return "px-2.5";
+}
+
+function shapeStyle(layout: Layout, mode: Mode): CSSProperties {
+  const capsule = layout.shape === "capsule";
+  let top = 0;
+  let bottom = mode === "pill" ? (layout.shape === "notch" ? 14 : 16) : 18;
+  if (capsule) {
+    top = mode === "pill" ? 17 : 16;
+    bottom = top;
+  }
+  return {
+    borderTopLeftRadius: top,
+    borderTopRightRadius: top,
+    borderBottomRightRadius: bottom,
+    borderBottomLeftRadius: bottom,
+    boxShadow: capsule ? CAPSULE_SHADOW : undefined,
+    transformOrigin: layout.anchor === "corner" ? "top right" : "top center",
+  };
 }
 
 const MOTION_STYLE = {
@@ -31,10 +71,12 @@ export function Overlay({
   onSettingsOpened,
   onPlacementChange,
   onOpen,
-  setSize,
   setExpanded,
   visibility,
   onSettled,
+  relocate,
+  onRelocated,
+  setInteractive,
 }: {
   view: AgentsView;
   layout: Layout;
@@ -44,50 +86,65 @@ export function Overlay({
   onSettingsOpened: () => void;
   onPlacementChange: (next: { anchor: Layout["anchor"]; displayId: number | null }) => void;
   onOpen: (terminal: string) => Promise<OpenResult>;
-  setSize: (size: { width: number; height: number }) => void;
   setExpanded: (expanded: boolean) => void;
   visibility: VisibilityState;
   onSettled: (seq: number) => void;
+  relocate: number;
+  onRelocated: (seq: number) => void;
+  setInteractive: (interactive: boolean) => void;
 }) {
-  const [mode, setMode] = useState<"pill" | "list" | "settings">("pill");
-  const root = useRef<HTMLDivElement>(null);
-  const lastSize = useRef<string>("");
-
-  useEffect(() => {
-    const element = root.current;
-    if (!element) return;
-    const observer = new ResizeObserver((entries) => {
-      const entry = entries[entries.length - 1];
-      if (!entry) return;
-      const size = {
-        width: Math.ceil(entry.contentRect.width),
-        height: Math.ceil(entry.contentRect.height),
-      };
-      const signature = `${size.width}x${size.height}`;
-      if (signature === lastSize.current) return;
-      lastSize.current = signature;
-      setSize(size);
-    });
-    observer.observe(element);
-    return () => observer.disconnect();
-  }, [setSize]);
+  const [mode, setMode] = useState<Mode>("pill");
+  const reduceMotion = usePrefersReducedMotion();
+  const [scope, animateScope] = useAnimate<HTMLDivElement>();
+  const { recheck } = useClickThrough(setInteractive);
+  const recheckRef = useRef(recheck);
+  recheckRef.current = recheck;
 
   const setExpandedRef = useRef(setExpanded);
   setExpandedRef.current = setExpanded;
   const settingsOpenedRef = useRef(onSettingsOpened);
   settingsOpenedRef.current = onSettingsOpened;
+  const onRelocatedRef = useRef(onRelocated);
+  onRelocatedRef.current = onRelocated;
   const handled = useRef(0);
+
+  const opening = useRef(false);
+  const openingTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+
+  function finishOpening() {
+    opening.current = false;
+    clearTimeout(openingTimer.current);
+  }
+
+  function completeLayout() {
+    finishOpening();
+    recheckRef.current();
+  }
+
+  function startOpening() {
+    finishOpening();
+    opening.current = true;
+    openingTimer.current = setTimeout(finishOpening, OPENING_MS);
+  }
+
+  useEffect(() => () => clearTimeout(openingTimer.current), []);
+
+  function show(next: Mode) {
+    if (next === "pill") finishOpening();
+    else startOpening();
+    setMode(next);
+  }
 
   useEffect(() => {
     if (settingsRequest === handled.current) return;
     handled.current = settingsRequest;
-    setMode("settings");
+    show("settings");
     setExpandedRef.current(true);
     settingsOpenedRef.current();
   }, [settingsRequest]);
 
-  function change(next: "pill" | "list" | "settings") {
-    setMode(next);
+  function change(next: Mode) {
+    show(next);
     setExpanded(next !== "pill");
   }
 
@@ -101,10 +158,81 @@ export function Overlay({
 
   const { visible, seq } = visibility;
   useEffect(() => {
+    recheckRef.current();
     if (!visible || modeRef.current === "pill") return;
-    setMode("pill");
+    show("pill");
     setExpandedRef.current(false);
   }, [visible, seq]);
+
+  useEffect(() => {
+    const timer = setTimeout(() => recheckRef.current(), OPENING_MS);
+    return () => clearTimeout(timer);
+  }, [mode]);
+
+  const relocated = useRef(0);
+  const awaiting = useRef<Layout | null>(null);
+  const committedLayout = useRef(layout);
+  const latestLayout = useRef(layout);
+  latestLayout.current = layout;
+
+  const fadedOut = useRef(false);
+
+  const fadeIn = useCallback(() => {
+    awaiting.current = null;
+    fadedOut.current = false;
+    if (scope.current === null) return;
+    Promise.resolve(animateScope(scope.current, { opacity: 1 }, RELOCATE_FADE)).catch(
+      (error: unknown) => {
+        console.error("relocate fade-in failed", error);
+      },
+    );
+  }, [animateScope, scope]);
+
+  useEffect(() => {
+    if (relocate === 0 || relocate === relocated.current) return;
+    relocated.current = relocate;
+    awaiting.current = committedLayout.current;
+    fadedOut.current = false;
+    let cancelled = false;
+    const ack = () => {
+      if (cancelled) return;
+      fadedOut.current = true;
+      onRelocatedRef.current(relocate);
+      if (awaiting.current !== null && awaiting.current !== latestLayout.current) fadeIn();
+    };
+    const deadline = setTimeout(() => {
+      if (!cancelled) fadeIn();
+    }, RELOCATE_DEADLINE_MS);
+    if (scope.current === null) {
+      ack();
+    } else {
+      Promise.resolve(animateScope(scope.current, { opacity: 0 }, RELOCATE_FADE)).then(
+        ack,
+        (error: unknown) => {
+          console.error("relocate fade-out failed", error);
+          ack();
+        },
+      );
+    }
+    return () => {
+      cancelled = true;
+      clearTimeout(deadline);
+    };
+  }, [relocate, animateScope, scope, fadeIn]);
+
+  useEffect(() => {
+    if (fadedOut.current && awaiting.current !== null && awaiting.current !== layout) fadeIn();
+  }, [layout, fadeIn]);
+
+  useEffect(() => {
+    committedLayout.current = layout;
+  }, [layout]);
+
+  const renderedMode = useRef(mode);
+  const closing = renderedMode.current !== "pill" && mode === "pill";
+  useEffect(() => {
+    renderedMode.current = mode;
+  }, [mode]);
 
   function handleTransitionEnd(event: TransitionEvent<HTMLDivElement>) {
     if (event.target !== event.currentTarget) return;
@@ -113,37 +241,96 @@ export function Overlay({
     onSettled(visibility.seq);
   }
 
+  let shapeTransition: Transition = CLOSE_SPRING;
+  if (reduceMotion) shapeTransition = INSTANT;
+  else if (mode !== "pill") shapeTransition = OPEN_SPRING;
+  else if (closing) shapeTransition = { ...CLOSE_SPRING, delay: FADE_OUT.duration };
+
+  const corner = layout.anchor === "corner";
+  const fillets = layout.shape !== "capsule" && !(layout.shape === "notch" && mode === "pill");
+
   return (
     <div
-      ref={root}
-      className="dorsal-shape w-fit"
-      data-slot="shape"
+      data-slot="frame"
+      className="dorsal-shape w-full"
       data-visible={visibility.visible ? "true" : "false"}
       style={MOTION_STYLE}
       onTransitionEnd={handleTransitionEnd}
     >
-      <div data-slot="inset" className={insetFor(layout, mode)}>
-        {mode === "settings" && (
-          <PlacementSettings
-            displays={displays}
-            placement={placement}
-            corner={layout.anchor === "corner"}
-            onChange={onPlacementChange}
-            onClose={() => change("pill")}
-          />
-        )}
-        {mode === "list" && (
-          <AgentList
-            view={view}
-            layout={layout}
-            onCollapse={() => change("pill")}
-            onOpenSettings={openSettings}
-            onOpen={onOpen}
-          />
-        )}
-        {mode === "pill" && (
-          <Pill view={view} layout={layout} expanded={false} onToggle={() => change("list")} />
-        )}
+      <div ref={scope} data-slot="relocate">
+        <div data-slot="inset" className={insetFor(layout, mode)}>
+          <motion.div
+            key={`${layout.anchor}-${layout.shape}`}
+            data-slot="shape"
+            data-interactive
+            layout
+            className={`relative w-fit bg-tab ${corner ? "ml-auto" : "mx-auto"}`}
+            style={shapeStyle(layout, mode)}
+            transition={shapeTransition}
+            onLayoutAnimationComplete={completeLayout}
+            onClickCapture={(event) => {
+              if (!opening.current) return;
+              event.stopPropagation();
+              change("pill");
+            }}
+          >
+            {fillets && (
+              <>
+                <motion.span
+                  layout
+                  transition={reduceMotion ? INSTANT : undefined}
+                  aria-hidden="true"
+                  className="absolute top-0 -left-2.5 size-2.5"
+                  style={{ backgroundImage: FILLET_LEFT }}
+                />
+                <motion.span
+                  layout
+                  transition={reduceMotion ? INSTANT : undefined}
+                  aria-hidden="true"
+                  className="absolute top-0 -right-2.5 size-2.5"
+                  style={{ backgroundImage: FILLET_RIGHT }}
+                />
+              </>
+            )}
+            <div className="relative overflow-hidden rounded-[inherit]">
+              <AnimatePresence mode="popLayout" initial={false}>
+                <motion.div
+                  key={mode}
+                  layout
+                  initial={{ opacity: 0 }}
+                  animate={{ opacity: 1, transition: FADE_IN }}
+                  exit={{ opacity: 0, transition: FADE_OUT }}
+                >
+                  {mode === "settings" && (
+                    <PlacementSettings
+                      displays={displays}
+                      placement={placement}
+                      onChange={onPlacementChange}
+                      onClose={() => change("pill")}
+                    />
+                  )}
+                  {mode === "list" && (
+                    <AgentList
+                      view={view}
+                      layout={layout}
+                      onCollapse={() => change("pill")}
+                      onOpenSettings={openSettings}
+                      onOpen={onOpen}
+                    />
+                  )}
+                  {mode === "pill" && (
+                    <Pill
+                      view={view}
+                      layout={layout}
+                      expanded={false}
+                      onToggle={() => change("list")}
+                    />
+                  )}
+                </motion.div>
+              </AnimatePresence>
+            </div>
+          </motion.div>
+        </div>
       </div>
       <Announcer view={view} />
     </div>
