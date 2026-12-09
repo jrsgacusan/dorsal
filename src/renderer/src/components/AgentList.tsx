@@ -1,5 +1,5 @@
 import { ChevronUp } from "lucide-react";
-import { useEffect, useId, useRef, type KeyboardEvent } from "react";
+import { useEffect, useId, useRef } from "react";
 import {
   GROUP_ORDER,
   type AgentRow,
@@ -140,18 +140,23 @@ export function AgentList({ view, onCollapse }: { view: AgentsView; onCollapse: 
     ref.current?.focus();
   }, []);
 
-  function onKeyDown(event: KeyboardEvent) {
-    if (event.key !== "Escape") return;
-    event.stopPropagation();
-    onCollapse();
-  }
+  const collapseRef = useRef(onCollapse);
+  collapseRef.current = onCollapse;
+
+  useEffect(() => {
+    function onKeyDown(event: KeyboardEvent) {
+      if (event.key !== "Escape") return;
+      collapseRef.current();
+    }
+    document.addEventListener("keydown", onKeyDown);
+    return () => document.removeEventListener("keydown", onKeyDown);
+  }, []);
 
   return (
     <section
       ref={ref}
       tabIndex={-1}
       aria-label="Dorsal agents"
-      onKeyDown={onKeyDown}
       className="relative mx-auto w-[400px] rounded-b-[18px] bg-panel text-text-1 outline-hidden backdrop-blur before:absolute before:top-0 before:-left-2.5 before:size-2.5 before:bg-[radial-gradient(circle_at_0_100%,transparent_10px,#0a0a0b_10.5px)] after:absolute after:top-0 after:-right-2.5 after:size-2.5 after:bg-[radial-gradient(circle_at_100%_100%,transparent_10px,#0a0a0b_10.5px)]"
     >
       <header className="flex h-11 items-center gap-2 bg-tab px-3 text-[12.5px] font-medium text-text-2">

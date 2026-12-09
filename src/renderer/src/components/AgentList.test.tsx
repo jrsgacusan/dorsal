@@ -172,6 +172,43 @@ describe("AgentList", () => {
     expect(onCollapse).not.toHaveBeenCalled();
   });
 
+  it("Escape collapses when focus is on the body", () => {
+    const onCollapse = vi.fn();
+    render(<AgentList view={mixed} onCollapse={onCollapse} />);
+    (document.activeElement as HTMLElement | null)?.blur();
+    fireEvent.keyDown(document.body, { key: "Escape" });
+    expect(onCollapse).toHaveBeenCalledTimes(1);
+  });
+
+  it("Escape collapses after the focused row is removed", () => {
+    const onCollapse = vi.fn();
+    const { rerender } = render(<AgentList view={mixed} onCollapse={onCollapse} />);
+    (screen.getAllByRole("listitem")[0] as HTMLElement).focus();
+    rerender(
+      <AgentList
+        view={{ status: "orca-not-running", message: "Orca isn't running" }}
+        onCollapse={onCollapse}
+      />,
+    );
+    fireEvent.keyDown(document.body, { key: "Escape" });
+    expect(onCollapse).toHaveBeenCalledTimes(1);
+  });
+
+  it("other keys do nothing", () => {
+    const onCollapse = vi.fn();
+    render(<AgentList view={mixed} onCollapse={onCollapse} />);
+    fireEvent.keyDown(document.body, { key: "a" });
+    expect(onCollapse).not.toHaveBeenCalled();
+  });
+
+  it("the listener is removed on unmount", () => {
+    const onCollapse = vi.fn();
+    const { unmount } = render(<AgentList view={mixed} onCollapse={onCollapse} />);
+    unmount();
+    fireEvent.keyDown(document.body, { key: "Escape" });
+    expect(onCollapse).not.toHaveBeenCalled();
+  });
+
   it("Tab moves through every row in order", () => {
     render(<AgentList view={mixed} onCollapse={() => undefined} />);
     const region = screen.getByRole("region", { name: "Dorsal agents" });
