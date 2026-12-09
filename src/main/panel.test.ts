@@ -1,0 +1,35 @@
+import { describe, expect, it } from "vitest";
+import { applyNonActivating } from "./panel";
+
+const handle = Buffer.alloc(8);
+
+describe("applyNonActivating", () => {
+  it("reports ok when the addon accepts the window", () => {
+    expect(applyNonActivating(handle, () => ({ makeNonActivating: () => true }))).toEqual({
+      ok: true,
+    });
+  });
+
+  it("reports the reason when the addon returns false", () => {
+    expect(applyNonActivating(handle, () => ({ makeNonActivating: () => false }))).toEqual({
+      ok: false,
+      reason: "makeNonActivating returned false",
+    });
+  });
+
+  it("reports the reason when the addon fails to load", () => {
+    const load = () => {
+      throw new Error("not built");
+    };
+    expect(applyNonActivating(handle, load)).toEqual({ ok: false, reason: "not built" });
+  });
+
+  it("reports the reason when the addon throws while applying", () => {
+    const load = () => ({
+      makeNonActivating: () => {
+        throw new Error("bad handle");
+      },
+    });
+    expect(applyNonActivating(handle, load)).toEqual({ ok: false, reason: "bad handle" });
+  });
+});
