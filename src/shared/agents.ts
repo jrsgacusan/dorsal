@@ -18,4 +18,6 @@ export type AgentsView =
   | { status: "orca-not-running"; message: string }
   | { status: "error"; message: string };
 
+export type OpenResult = { ok: true } | { ok: false; message: string };
+
 export const GROUP_ORDER: readonly AgentState[] = ["needs-you", "working", "done"];

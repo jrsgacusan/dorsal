@@ -126,7 +126,7 @@ describe("app router", () => {
     const { createCaller, orca } = setup({ status: "loading" });
     expect(await createCaller({}).agents.open({ terminal: "term_a" })).toEqual({
       ok: false,
-      message: "That agent is no longer in Orca",
+      message: "Orca isn't ready yet. Try again in a moment",
     });
     expect(orca.openTerminal).not.toHaveBeenCalled();
   });

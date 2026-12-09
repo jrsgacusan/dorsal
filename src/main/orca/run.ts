@@ -33,7 +33,7 @@ function failure(kind: OrcaFailure["kind"], message: string): OrcaFailure {
   return { ok: false, kind, message };
 }
 
-function parseReply(key: string, stdout: string, resultSchema?: z.ZodType): OrcaResult<unknown> {
+function parseReply(key: string, stdout: string, resultSchema: z.ZodType): OrcaResult<unknown> {
   let json: unknown;
   try {
     json = JSON.parse(stdout);
@@ -49,7 +49,6 @@ function parseReply(key: string, stdout: string, resultSchema?: z.ZodType): Orca
   if (!envelope.data.ok) {
     return failure("orca", envelope.data.error?.message ?? "Orca returned an error");
   }
-  if (!resultSchema) return { ok: true, result: envelope.data.result };
   const parsed = resultSchema.safeParse(envelope.data.result);
   if (!parsed.success) {
     console.error("orca", key, "schema", z.prettifyError(parsed.error));
@@ -74,7 +73,7 @@ export function createOrcaRunner(
     label: string,
     binary: string,
     args: readonly string[],
-    resultSchema: z.ZodType | undefined,
+    resultSchema: z.ZodType,
   ): Promise<OrcaResult<unknown>> {
     return new Promise((resolve) => {
       exec(binary, args, { timeout, maxBuffer: MAX_BUFFER }, (error, stdout, stderr) => {
@@ -107,7 +106,7 @@ export function createOrcaRunner(
         (error, _stdout, stderr) => {
           if (!error) return resolve({ ok: true });
           console.error("orca", "raise", error.message, stderr);
-          resolve(failure("spawn", "Couldn't bring Orca forward"));
+          resolve(failure("spawn", "Switched to the terminal, but couldn't bring Orca forward"));
         },
       );
     });
@@ -116,8 +115,16 @@ export function createOrcaRunner(
   async function openTerminal(handle: string): Promise<{ ok: true } | OrcaFailure> {
     const binary = findBinary();
     if (!binary) return failure("not-installed", "Orca CLI not found");
-    const switched = await invoke("terminal switch", binary, switchTerminalArgs(handle), undefined);
-    if (!switched.ok) return switched;
+    const switched = await invoke(
+      "terminal switch",
+      binary,
+      switchTerminalArgs(handle),
+      z.unknown(),
+    );
+    if (!switched.ok) {
+      console.error("orca", "terminal switch", handle, switched.kind, switched.message);
+      return switched;
+    }
     return raiseOrca();
   }
 
@@ -131,3 +138,5 @@ export function createOrcaRunner(
 
   return { run, openTerminal };
 }
+
+export type OrcaRunner = ReturnType<typeof createOrcaRunner>;

@@ -235,8 +235,36 @@ describe("createOrcaRunner", () => {
       expect(await runner.openTerminal("term_a")).toEqual({
         ok: false,
         kind: "spawn",
-        message: "Couldn't bring Orca forward",
+        message: "Switched to the terminal, but couldn't bring Orca forward",
       });
+    });
+
+    it("does not raise on an unparseable switch reply", async () => {
+      vi.spyOn(console, "error").mockImplementation(() => undefined);
+      const exec = queueExec([{ stdout: "garbage" }]);
+      const runner = createOrcaRunner({ execFile: exec.execFile, findBinary: () => "/bin/orca" });
+      expect(await runner.openTerminal("term_a")).toMatchObject({ ok: false, kind: "bad-json" });
+      expect(exec.calls).toHaveLength(1);
+    });
+
+    it("logs a failed switch", async () => {
+      const logged = vi.spyOn(console, "error").mockImplementation(() => undefined);
+      const exec = queueExec([
+        {
+          error: Object.assign(new Error("exit 1"), { code: 1 }),
+          stdout:
+            '{"id":"x","ok":false,"error":{"code":"terminal_handle_stale","message":"terminal_handle_stale"}}',
+        },
+      ]);
+      const runner = createOrcaRunner({ execFile: exec.execFile, findBinary: () => "/bin/orca" });
+      await runner.openTerminal("term_a");
+      expect(logged).toHaveBeenCalledWith(
+        "orca",
+        "terminal switch",
+        "term_a",
+        "orca",
+        "terminal_handle_stale",
+      );
     });
 
     it("reports a missing CLI", async () => {
