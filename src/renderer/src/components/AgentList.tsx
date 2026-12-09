@@ -43,28 +43,33 @@ type RowProps = {
   agent: AgentRow;
   time: string;
   delay: number;
+  enter: boolean;
   onOpen: (terminal: string) => Promise<OpenResult>;
 };
 
+const ROW_FIELDS: Record<keyof AgentRow, true> = {
+  key: true,
+  state: true,
+  failed: true,
+  title: true,
+  repo: true,
+  worktree: true,
+  lastMessage: true,
+  updatedAt: true,
+  terminal: true,
+};
+
+const ROW_FIELD_NAMES = Object.keys(ROW_FIELDS) as (keyof AgentRow)[];
+
 function sameRow(previous: RowProps, next: RowProps): boolean {
-  const a = previous.agent;
-  const b = next.agent;
   return (
-    a.key === b.key &&
-    a.state === b.state &&
-    a.failed === b.failed &&
-    a.title === b.title &&
-    a.repo === b.repo &&
-    a.worktree === b.worktree &&
-    a.lastMessage === b.lastMessage &&
-    a.updatedAt === b.updatedAt &&
-    a.terminal === b.terminal &&
+    ROW_FIELD_NAMES.every((field) => previous.agent[field] === next.agent[field]) &&
     previous.time === next.time &&
     previous.onOpen === next.onOpen
   );
 }
 
-const Row = memo(function Row({ agent, time, delay, onOpen }: RowProps) {
+const Row = memo(function Row({ agent, time, delay, enter, onOpen }: RowProps) {
   const id = useId();
   const [opening, setOpening] = useState<{ pending: boolean; error: string | null }>({
     pending: false,
@@ -98,7 +103,7 @@ const Row = memo(function Row({ agent, time, delay, onOpen }: RowProps) {
       layoutId={agent.key}
       layout="position"
       transition={OPEN_SPRING}
-      initial={{ opacity: 0, y: 4 }}
+      initial={enter ? { opacity: 0, y: 4 } : false}
       animate={{ opacity: 1, y: 0, transition: { ...FADE_IN, delay } }}
       tabIndex={0}
       aria-labelledby={labelIds.join(" ")}
@@ -208,6 +213,7 @@ function Group({
             agent={agent}
             time={relativeTime(agent.updatedAt, now)}
             delay={stagger ? rowDelay(firstIndex + index) : 0}
+            enter={stagger}
             onOpen={onOpen}
           />
         ))}

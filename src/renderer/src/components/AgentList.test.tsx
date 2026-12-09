@@ -529,6 +529,49 @@ describe("AgentList", () => {
       expect(screen.getByText("new words")).not.toBeNull();
     });
 
+    it("re-renders a row when any agent field changes", () => {
+      const { rerender } = render(renderView(first));
+      const before = stateMarkSpy.mock.calls.length;
+      rerender(
+        renderView(
+          ready(
+            ...first.agents.map((agent, index) =>
+              index === 0 ? { ...agent, terminal: "term_other" } : { ...agent },
+            ),
+          ),
+        ),
+      );
+      expect(stateMarkSpy.mock.calls.length).toBe(before + 1);
+      rerender(
+        renderView(
+          ready(
+            ...first.agents.map((agent, index) =>
+              index === 0 ? { ...agent, terminal: "term_other", repo: "web" } : { ...agent },
+            ),
+          ),
+        ),
+      );
+      expect(stateMarkSpy.mock.calls.length).toBe(before + 2);
+    });
+
+    it("a row that moves group does not fade in again", async () => {
+      MotionGlobalConfig.skipAnimations = false;
+      try {
+        const { rerender } = render(renderView(ready(row({ key: "a", state: "working" }))));
+        await waitFor(() =>
+          expect(Number(screen.getByRole("listitem").style.opacity || 1)).toBe(1),
+        );
+        rerender(
+          renderView(ready(row({ key: "a", state: "done" }), row({ key: "b", state: "done" }))),
+        );
+        for (const item of screen.getAllByRole("listitem")) {
+          expect(Number(item.style.opacity || 1)).toBe(1);
+        }
+      } finally {
+        MotionGlobalConfig.skipAnimations = true;
+      }
+    });
+
     it("keeps a row's key when it moves to another group", () => {
       const { rerender } = render(renderView(ready(row({ key: "a", state: "working" }))));
       expect(screen.queryByText(/^Working/)).not.toBeNull();
