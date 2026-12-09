@@ -538,6 +538,44 @@ describe("createPoller", () => {
     expect(groups[0]?.[0]).toMatchObject({ from: "working", to: "needs-you" });
   });
 
+  it("emits groups for an agent that moved into needs-you while Orca was failing", async () => {
+    const { poller, ticks, groups } = setup({
+      ps: [ok(psAsking("working", "")), fail("orca", "boom"), ok(psAsking("done", "Ship it?"))],
+      status: [statusUp],
+    });
+    poller.start();
+    await settle();
+    ticks[0]?.fn();
+    await settle();
+    expect(poller.current().status).toBe("error");
+    ticks[1]?.fn();
+    await settle();
+    expect(groups).toHaveLength(1);
+    expect(groups[0]?.[0]).toMatchObject({ from: "working", to: "needs-you" });
+  });
+
+  it("still emits the change when a groups listener throws", async () => {
+    vi.spyOn(console, "error").mockImplementation(() => undefined);
+    const { poller, ticks, emitted } = setup({
+      ps: [
+        ok(psAsking("working", "")),
+        ok(psAsking("done", "Ship it?")),
+        ok(psAsking("working", "")),
+      ],
+    });
+    poller.events.on("groups", () => {
+      throw new Error("listener");
+    });
+    poller.start();
+    await settle();
+    ticks[0]?.fn();
+    await settle();
+    expect(emitted).toHaveLength(2);
+    ticks[1]?.fn();
+    await settle();
+    expect(emitted).toHaveLength(3);
+  });
+
   it("emits no groups on the first snapshot", async () => {
     const { poller, groups } = setup({ ps: [ok(psAsking("done", "Ship it?"))] });
     poller.start();

@@ -95,22 +95,30 @@ export function createAppRouter(deps: RouterDeps) {
         if (!known) return { ok: false, message: "That agent is no longer in Orca" };
         const opened = await deps.orca.openTerminal(input.terminal);
         if (!opened.ok) return { ok: false, message: opened.message };
-        deps.seen.mark(
-          known.key,
-          known.updatedAt,
-          view.agents.map((agent) => agent.key),
-        );
+        try {
+          deps.seen.mark(
+            known.key,
+            known.updatedAt,
+            view.agents.map((agent) => agent.key),
+          );
+        } catch (error) {
+          console.error("seen mark failed", known.key, error);
+        }
         deps.poller.refresh();
         return { ok: true };
       }),
       markSeen: t.procedure.input(markSeenInput).mutation(({ input }): void => {
         const view = deps.poller.current();
         if (view.status !== "ready") return;
-        deps.seen.mark(
-          input.key,
-          input.updatedAt,
-          view.agents.map((agent) => agent.key),
-        );
+        try {
+          deps.seen.mark(
+            input.key,
+            input.updatedAt,
+            view.agents.map((agent) => agent.key),
+          );
+        } catch (error) {
+          console.error("seen mark failed", input.key, error);
+        }
         deps.poller.refresh();
       }),
       onGroupChange: t.procedure.subscription(async function* ({ signal }) {

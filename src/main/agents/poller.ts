@@ -59,23 +59,29 @@ export function createPoller(deps: PollerDeps) {
   let loggedPlan: { ms: number | null; reason: string } | undefined;
   let lastEmitAt = 0;
   let lastRows: AgentRow[] | null = null;
+  let lastReady: AgentRow[] | null = null;
 
   function publish(next: AgentsView) {
     const changed = withoutTime(next) !== withoutTime(view);
-    const previous = view;
+    const previousReady = lastReady;
     view = next;
+    if (next.status === "ready") lastReady = next.agents;
     const time = now();
     const stale = next.status === "ready" && time - lastEmitAt >= refreshMs;
     if (!changed && !stale) return;
     lastEmitAt = time;
     try {
       events.emit("change", view);
-      if (previous.status === "ready" && next.status === "ready") {
-        const groups = diffGroups(previous.agents, next.agents);
-        if (groups.length > 0) events.emit("groups", groups);
-      }
     } catch (error) {
-      console.error("poller", error);
+      console.error("poller change listener", error);
+    }
+    if (next.status === "ready" && previousReady) {
+      try {
+        const groups = diffGroups(previousReady, next.agents);
+        if (groups.length > 0) events.emit("groups", groups);
+      } catch (error) {
+        console.error("poller groups listener", error);
+      }
     }
   }
 

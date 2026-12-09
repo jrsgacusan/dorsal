@@ -31,6 +31,20 @@ describe("createSeenStore", () => {
     expect(seen.isSeen("k", null)).toBe(true);
   });
 
+  it("keeps a seen turn after Dorsal restarts", () => {
+    const store = createMemoryStore();
+    createSeenStore(store, () => 1000).mark("k", 2000, ["k"]);
+    const restarted = createSeenStore(store, () => 9000);
+    expect(restarted.isSeen("k", 2000)).toBe(true);
+    expect(restarted.isSeen("k", 9500)).toBe(false);
+  });
+
+  it("does not treat Object prototype names as seen", () => {
+    const seen = createSeenStore(createMemoryStore(), () => 1000);
+    expect(seen.isSeen("constructor", 5000)).toBe(false);
+    expect(seen.isSeen("toString", null)).toBe(false);
+  });
+
   it("drops seen turns for agents that are gone", () => {
     const store = createMemoryStore();
     const seen = createSeenStore(store, () => 1000);

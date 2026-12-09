@@ -201,6 +201,37 @@ describe("app router", () => {
     expect(seen.mark).toHaveBeenCalledWith("a", 7, ["a"]);
   });
 
+  it("open still succeeds and refreshes when marking seen throws", async () => {
+    const error = vi.spyOn(console, "error").mockImplementation(() => undefined);
+    const view: AgentsView = {
+      status: "ready",
+      agents: [{ ...agent("term_a"), key: "a", updatedAt: 7 }],
+      at: 1,
+    };
+    const { createCaller, seen, refresh } = setup(view);
+    seen.mark.mockImplementation(() => {
+      throw new Error("disk full");
+    });
+    expect(await createCaller({}).agents.open({ terminal: "term_a" })).toEqual({ ok: true });
+    expect(refresh).toHaveBeenCalledTimes(1);
+    expect(error).toHaveBeenCalled();
+    error.mockRestore();
+  });
+
+  it("markSeen logs and does not throw when marking seen throws", async () => {
+    const error = vi.spyOn(console, "error").mockImplementation(() => undefined);
+    const view: AgentsView = { status: "ready", agents: [{ ...agent("t1"), key: "a" }], at: 1 };
+    const { createCaller, seen } = setup(view);
+    seen.mark.mockImplementation(() => {
+      throw new Error("disk full");
+    });
+    await expect(
+      createCaller({}).agents.markSeen({ key: "a", updatedAt: 5 }),
+    ).resolves.toBeUndefined();
+    expect(error).toHaveBeenCalled();
+    error.mockRestore();
+  });
+
   it("open does not mark it when Orca failed", async () => {
     const view: AgentsView = { status: "ready", agents: [agent("term_a")], at: 1 };
     const { createCaller, orca, seen } = setup(view);

@@ -10,14 +10,14 @@ export function createSeenStore(store: StoreLike, now: () => number) {
   const isSeen: SeenCheck = (key, updatedAt) => {
     const record = store.get("seen");
     if (updatedAt !== null && record.since !== null && updatedAt <= record.since) return true;
-    return key in record.turns && record.turns[key] === updatedAt;
+    return Object.hasOwn(record.turns, key) && record.turns[key] === updatedAt;
   };
 
   function mark(key: string, updatedAt: number | null, keep: readonly string[]): void {
     const record = store.get("seen");
     const turns: Record<string, number | null> = {};
     for (const kept of keep) {
-      if (kept in record.turns) turns[kept] = record.turns[kept] ?? null;
+      if (Object.hasOwn(record.turns, kept)) turns[kept] = record.turns[kept] ?? null;
     }
     turns[key] = updatedAt;
     store.set("seen", { since: record.since, turns });
