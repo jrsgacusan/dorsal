@@ -18,5 +18,10 @@ rule:
               kind: property_identifier
               regex: ^type$
           - has:
-              kind: string
-              regex: ^["'](date|datetime-local|time|month|week)["']$
+              any:
+                - kind: string
+                  regex: (?i)^["'](date|datetime-local|time|month|week)["']$
+                - kind: jsx_expression
+                  has:
+                    kind: string
+                    regex: (?i)^["'](date|datetime-local|time|month|week)["']$

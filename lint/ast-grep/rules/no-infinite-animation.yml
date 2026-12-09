@@ -8,5 +8,5 @@ rule:
   all:
     - has:
         kind: property_name
-        regex: ^animation(-iteration-count)?$
-    - regex: \binfinite\b
+        regex: (?i)^((-webkit-)?animation(-iteration-count)?|--animate-.*)$
+    - regex: (?i)(^|[^-\w])infinite($|[^-\w])

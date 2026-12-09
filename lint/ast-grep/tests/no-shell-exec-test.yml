@@ -1,9 +1,18 @@
 id: no-shell-exec
 valid:
   - import { spawn } from 'node:child_process'
+  - import { spawn, execFile } from "node:child_process"
   - execa('ls', ['-la'])
+  - 'spawn("ls", [], { shell: false })'
+  - const m = /x/.exec(s)
 invalid:
   - import { exec } from 'node:child_process'
   - import { execSync } from 'child_process'
   - "spawn('ls', [], { shell: true })"
   - "execa('ls', { shell: true })"
+  - const cp = require("child_process")
+  - const { exec } = require("node:child_process")
+  - import cp from "node:child_process"
+  - import * as cp from "child_process"
+  - 'spawn("ls", [], { shell: "/bin/zsh" })'
+  - 'spawn("ls", [], { "shell": true })'

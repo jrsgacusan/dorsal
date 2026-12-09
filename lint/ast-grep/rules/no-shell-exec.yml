@@ -15,11 +15,35 @@ rule:
         has:
           field: source
           regex: ^["'](node:)?child_process["']$
+    - kind: import_statement
+      all:
+        - has:
+            field: source
+            regex: ^["'](node:)?child_process["']$
+        - has:
+            kind: import_clause
+            has:
+              any:
+                - kind: identifier
+                - kind: namespace_import
+    - kind: call_expression
+      all:
+        - has:
+            field: function
+            regex: ^require$
+        - has:
+            field: arguments
+            has:
+              kind: string
+              regex: ^["'](node:)?child_process["']$
     - kind: pair
       all:
         - has:
             field: key
-            regex: ^shell$
-        - has:
-            field: value
-            kind: "true"
+            regex: ^["']?shell["']?$
+        - not:
+            has:
+              field: value
+              kind: "false"
+    - kind: shorthand_property_identifier
+      regex: ^shell$

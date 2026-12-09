@@ -1,6 +1,9 @@
 id: no-set-interval
 valid:
   - setTimeout(f, 1000)
+  - timers.clearInterval(id)
 invalid:
   - setInterval(f, 1000)
   - window.setInterval(f, 1)
+  - globalThis.setInterval(f, 1)
+  - self.setInterval(f, 1)

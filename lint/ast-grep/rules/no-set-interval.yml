@@ -6,4 +6,4 @@ files: ["src/renderer/**"]
 rule:
   any:
     - pattern: setInterval($$$A)
-    - pattern: window.setInterval($$$A)
+    - pattern: $O.setInterval($$$A)

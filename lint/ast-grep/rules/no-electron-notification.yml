@@ -15,4 +15,16 @@ rule:
         has:
           field: source
           regex: ^["']electron["']$
-    - pattern: electron.Notification
+    - kind: shorthand_property_identifier_pattern
+      regex: ^Notification$
+      inside:
+        kind: variable_declarator
+        stopBy: end
+        has:
+          field: value
+          regex: ^require\(["']electron["']\)$
+    - kind: member_expression
+      has:
+        field: property
+        regex: ^Notification$
+    - pattern: new Notification($$$A)
