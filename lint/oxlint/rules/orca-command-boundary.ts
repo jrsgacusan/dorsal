@@ -77,15 +77,19 @@ function staticString(node: ESTree.Node | undefined | null): string | undefined 
   return undefined;
 }
 
+function staticPrefix(node: ESTree.Node | undefined | null): string | undefined {
+  if (node?.type === "TemplateLiteral") return node.quasis[0]?.value.cooked ?? undefined;
+  return staticString(node);
+}
+
 function isOrcaCommand(elements: ReadonlyArray<ESTree.Node | null>): boolean {
   const first = staticString(elements[0]);
   if (first === undefined || !ORCA_TOP_LEVEL.has(first)) return false;
-  const second = elements[1];
   if (first === "status") {
-    const flag = staticString(second);
+    const flag = staticString(elements[1]);
     return flag !== undefined && flag.startsWith("--");
   }
-  return second === undefined || second === null || staticString(second) !== undefined;
+  return true;
 }
 
 function isAllowlisted(elements: ReadonlyArray<ESTree.Node | null>): boolean {
@@ -141,9 +145,13 @@ export const orcaCommandBoundary = defineRule({
 
     function checkString(node: ESTree.Node) {
       if (moduleSources.has(node)) return;
+      const parentType = node.parent?.type;
+      if (!inModule && staticPrefix(node)?.startsWith("orca ")) {
+        context.report({ messageId: "outsideModule", node });
+        return;
+      }
       const value = staticString(node);
       if (value === undefined) return;
-      const parentType = node.parent?.type;
       if (inModule) {
         if (BANNED_VERBS.has(value) && parentType !== "ArrayExpression") {
           context.report({ messageId: "bannedVerb", node });

@@ -35,6 +35,36 @@ ruleTester.run("orca-command-boundary", orcaCommandBoundary, {
   ],
   invalid: [
     {
+      code: 'const c = ["agent", sub, "--json"]',
+      filename: inRunner,
+      options,
+      errors: [{ messageId: "notAllowlisted" }],
+    },
+    {
+      code: 'const c = ["worktree", ...rest]',
+      filename: inRunner,
+      options,
+      errors: [{ messageId: "notAllowlisted" }],
+    },
+    {
+      code: 'const c = ["worktree", sub]',
+      filename: outside,
+      options,
+      errors: [{ messageId: "outsideModule" }],
+    },
+    {
+      code: 'const s = "orca worktree rm x"',
+      filename: outside,
+      options,
+      errors: [{ messageId: "outsideModule" }],
+    },
+    {
+      code: "const s = `orca agent send ${id}`",
+      filename: outside,
+      options,
+      errors: [{ messageId: "outsideModule" }],
+    },
+    {
       code: 'const c = ["agent", "launch", "x"]',
       filename: inRunner,
       options,
