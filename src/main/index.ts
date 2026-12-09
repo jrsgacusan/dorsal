@@ -1,3 +1,4 @@
+import { EventEmitter } from "node:events";
 import { app, globalShortcut, screen } from "electron";
 import type { Tray } from "electron";
 import { createIPCHandler } from "electron-trpc/main";
@@ -7,11 +8,20 @@ import { start } from "./lifecycle";
 import type { Running } from "./lifecycle";
 import { createOrcaRunner } from "./orca";
 import { createOverlayController } from "./overlay/controller";
+import type { PlacementSource } from "./overlay/controller";
+import { trackDisplays } from "./overlay/displays";
 import { createModeTracker } from "./overlay/mode";
+import { buildGeometries, listDisplays, resolveDisplay } from "./overlay/placement";
+import { createScreenProbe } from "./overlay/screens";
 import { createVisibility } from "./overlay/visibility";
 import { createPillWindow } from "./overlay/window";
 import { makeKeyWindow } from "./panel";
-import { createShortcutSettings, openSettingsStore } from "./settings";
+import {
+  createPlacementSettings,
+  createShortcutSettings,
+  openSettingsStore,
+  type StoreLike,
+} from "./settings";
 import { createShortcut } from "./shortcut";
 import { createTray } from "./tray";
 
@@ -19,10 +29,18 @@ let running: Running<ReturnType<typeof createPillWindow>, Tray> | undefined;
 
 const poller = createPoller({ runner: createOrcaRunner() });
 let ipcHandler: Disposable | undefined;
+let store: StoreLike | undefined;
 let tray: ReturnType<typeof createTray> | undefined;
 let visibility: ReturnType<typeof createVisibility> | undefined;
 let modes: ReturnType<typeof createModeTracker> | undefined;
 let shortcut: ReturnType<typeof createShortcut> | undefined;
+const disposers: (() => void)[] = [];
+const commands = new EventEmitter();
+
+function settingsStore(): StoreLike {
+  store ??= openSettingsStore();
+  return store;
+}
 
 start({
   requestLock: () => app.requestSingleInstanceLock(),
@@ -33,7 +51,7 @@ start({
   createPill: () => createPillWindow(),
   showPill: () => visibility?.show(),
   createTray: (pill) => {
-    const settings = createShortcutSettings(openSettingsStore());
+    const settings = createShortcutSettings(settingsStore());
     const target = createVisibility(pill);
     const tracker = createModeTracker((mode) => poller.setMode(mode));
     target.events.on("change", (state: { visible: boolean }) => tracker.setVisible(state.visible));
@@ -50,18 +68,46 @@ start({
       shortcut,
       chooseShortcut: (accelerator) => settings.set(accelerator),
       quit: () => app.quit(),
+      openPlacement: () => {
+        target.show();
+        commands.emit("command", "open-settings");
+      },
     });
     return tray;
   },
   onReady: (pill) => {
+    const probe = createScreenProbe();
+    const settings = createPlacementSettings(settingsStore());
+    const placement: PlacementSource = () => {
+      const native = probe.screens();
+      const geometries = buildGeometries(screen.getAllDisplays(), native);
+      const placed = settings.get();
+      return {
+        geometry: resolveDisplay(geometries, screen.getPrimaryDisplay().id, placed.displayId),
+        anchor: placed.anchor,
+      };
+    };
     const overlay = createOverlayController(pill, {
-      display: () => screen.getPrimaryDisplay(),
+      placement,
       makeKey: (handle) => makeKeyWindow(handle),
       onExpanded: (expanded) => modes?.setExpanded(expanded),
     });
     if (!visibility) throw new Error("visibility was not created");
+    overlay.relayout();
+    disposers.push(
+      trackDisplays(screen, () => overlay.relayout()),
+      settings.onChange(() => overlay.relayout()),
+    );
     ipcHandler = createIPCHandler({
-      router: createAppRouter({ poller, overlay, visibility }),
+      router: createAppRouter({
+        poller,
+        overlay,
+        visibility,
+        commands,
+        displays: () =>
+          listDisplays(screen.getAllDisplays(), screen.getPrimaryDisplay().id, settings.get()),
+        settings,
+      }),
       preload: false,
     });
     poller.start();
@@ -78,6 +124,7 @@ start({
 app.on("before-quit", () => {
   poller.stop();
   shortcut?.dispose();
+  for (const dispose of disposers.splice(0)) dispose();
   ipcHandler?.[Symbol.dispose]();
   running?.tray.destroy();
 });

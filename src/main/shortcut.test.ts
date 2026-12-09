@@ -1,23 +1,12 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { createShortcutSettings, type StoreLike } from "./settings";
+import { createMemoryStore, createShortcutSettings } from "./settings";
 import { createShortcut } from "./shortcut";
 
 vi.mock("electron-store", () => ({ default: class {} }));
 
 function setup(initial: string, taken: string[] = [], throwing: string[] = []) {
-  let value = initial;
-  const listeners = new Set<(value?: string) => void>();
-  const store: StoreLike = {
-    get: () => value,
-    set: (_key, next) => {
-      value = next;
-      for (const listener of listeners) listener(next);
-    },
-    onDidChange: (_key, callback) => {
-      listeners.add(callback);
-      return () => listeners.delete(callback);
-    },
-  };
+  const store = createMemoryStore();
+  store.set("shortcut", initial);
   const registered = new Map<string, () => void>();
   const blocked = new Set(taken);
   const exploding = new Set(throwing);

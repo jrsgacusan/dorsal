@@ -1,12 +1,29 @@
 import Store from "electron-store";
+import { ANCHORS } from "../shared/layout";
+import type { Placement } from "../shared/layout";
+
+export type { Placement };
 
 export const DEFAULT_SHORTCUT = "Alt+Shift+Command+D";
 
-export type StoreLike = {
-  get(key: "shortcut"): string;
-  set(key: "shortcut", value: string): void;
-  onDidChange(key: "shortcut", callback: (value?: string) => void): () => void;
+export const DEFAULT_PLACEMENT: Placement = {
+  anchor: "menu-bar",
+  displayId: null,
+  displayLabel: null,
 };
+
+export type Settings = { placement: Placement; shortcut: string };
+
+export type StoreLike = {
+  get<K extends keyof Settings>(key: K): Settings[K];
+  set<K extends keyof Settings>(key: K, value: Settings[K]): void;
+  onDidChange<K extends keyof Settings>(
+    key: K,
+    callback: (value?: Settings[K]) => void,
+  ): () => void;
+};
+
+const DEFAULTS: Settings = { placement: DEFAULT_PLACEMENT, shortcut: DEFAULT_SHORTCUT };
 
 export function createShortcutSettings(store: StoreLike) {
   return {
@@ -17,19 +34,36 @@ export function createShortcutSettings(store: StoreLike) {
   };
 }
 
-function createMemoryStore(): StoreLike {
-  const values = new Map<string, string>([["shortcut", DEFAULT_SHORTCUT]]);
-  const listeners = new Set<(value?: string) => void>();
+export function createPlacementSettings(store: StoreLike) {
   return {
-    get: (key) => values.get(key) ?? DEFAULT_SHORTCUT,
-    set: (key, value) => {
-      values.set(key, value);
-      for (const listener of listeners) listener(value);
+    get(): Placement {
+      return store.get("placement");
     },
-    onDidChange: (_key, callback) => {
-      listeners.add(callback);
+    set(next: Placement): void {
+      store.set("placement", next);
+    },
+    onChange(listener: (value: Placement) => void): () => void {
+      return store.onDidChange("placement", (value) => listener(value ?? DEFAULT_PLACEMENT));
+    },
+  };
+}
+
+export function createMemoryStore(): StoreLike {
+  const values: Settings = { ...DEFAULTS };
+  const listeners = new Map<keyof Settings, Set<(value?: never) => void>>();
+  return {
+    get: (key) => values[key],
+    set: (key, value) => {
+      values[key] = value;
+      for (const listener of listeners.get(key) ?? []) listener(value as never);
+    },
+    onDidChange: (key, callback) => {
+      const set = listeners.get(key) ?? new Set();
+      listeners.set(key, set);
+      const listener = callback as (value?: never) => void;
+      set.add(listener);
       return () => {
-        listeners.delete(callback);
+        set.delete(listener);
       };
     },
   };
@@ -37,8 +71,20 @@ function createMemoryStore(): StoreLike {
 
 export function openSettingsStore(): StoreLike {
   try {
-    return new Store<{ shortcut: string }>({
-      schema: { shortcut: { type: "string", default: DEFAULT_SHORTCUT } },
+    return new Store<Settings>({
+      schema: {
+        placement: {
+          type: "object",
+          properties: {
+            anchor: { enum: [...ANCHORS] },
+            displayId: { type: ["integer", "null"] },
+            displayLabel: { type: ["string", "null"] },
+          },
+          required: ["anchor", "displayId", "displayLabel"],
+          default: DEFAULT_PLACEMENT,
+        },
+        shortcut: { type: "string", default: DEFAULT_SHORTCUT },
+      },
       watch: true,
       clearInvalidConfig: true,
     });

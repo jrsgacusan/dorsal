@@ -133,6 +133,7 @@ describe("trayMenuTemplate", () => {
     toggle: () => undefined,
     chooseShortcut: () => undefined,
     quit: () => undefined,
+    openPlacement: () => undefined,
     ...overrides,
   });
 
@@ -141,10 +142,11 @@ describe("trayMenuTemplate", () => {
     expect(template.map((item) => item.label)).toEqual([
       "Hide Dorsal",
       "Shortcut",
+      "Placement…",
       undefined,
       "Quit Dorsal",
     ]);
-    expect(template[2]?.type).toBe("separator");
+    expect(template[3]?.type).toBe("separator");
   });
 
   it("offers Show while the pill is hidden", () => {
@@ -164,7 +166,7 @@ describe("trayMenuTemplate", () => {
     const quit = vi.fn();
     const template = trayMenuTemplate(input({ toggle, quit }));
     template[0]?.click?.({} as never, undefined, {} as never);
-    template[3]?.click?.({} as never, undefined, {} as never);
+    template[4]?.click?.({} as never, undefined, {} as never);
     expect(toggle).toHaveBeenCalledTimes(1);
     expect(quit).toHaveBeenCalledTimes(1);
   });

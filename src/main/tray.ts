@@ -11,6 +11,7 @@ export type TrayMenuInput = {
   toggle: () => void;
   chooseShortcut: (accelerator: string) => void;
   quit: () => void;
+  openPlacement: () => void;
 };
 
 export type TrayDeps = {
@@ -18,6 +19,7 @@ export type TrayDeps = {
   shortcut: { active(): string | null; failed(): string | null };
   chooseShortcut: (accelerator: string) => void;
   quit: () => void;
+  openPlacement: () => void;
 };
 
 function shortcutNotices(input: TrayMenuInput): MenuItemConstructorOptions[] {
@@ -53,6 +55,7 @@ export function trayMenuTemplate(input: TrayMenuInput): MenuItemConstructorOptio
         })),
       ],
     },
+    { label: "Placement…", click: input.openPlacement },
     { type: "separator" },
     { label: "Quit Dorsal", click: input.quit },
   ];
@@ -79,6 +82,7 @@ export function createTray(deps: TrayDeps): Tray & { refresh(): void } {
           toggle: () => deps.visibility.toggle(),
           chooseShortcut: deps.chooseShortcut,
           quit: deps.quit,
+          openPlacement: deps.openPlacement,
         }),
       ),
     );

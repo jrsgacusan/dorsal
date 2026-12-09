@@ -1,11 +1,19 @@
 import { useEffect, useRef, useState } from "react";
 import type { CSSProperties, TransitionEvent } from "react";
 import type { AgentsView } from "../../../shared/agents";
+import type { DisplayOption, Layout, Placement } from "../../../shared/layout";
 import type { VisibilityState } from "../../../shared/visibility";
 import { CLOSE_EASING, CLOSE_MS, OPEN_EASING, OPEN_MS } from "../../../shared/motion";
 import { AgentList } from "@/components/AgentList";
 import { Announcer } from "@/components/Announcer";
 import { Pill } from "@/components/Pill";
+import { PlacementSettings } from "@/components/PlacementSettings";
+
+function insetFor(layout: Layout, mode: "pill" | "list" | "settings"): string {
+  if (layout.shape === "capsule") return "p-2";
+  if (layout.shape === "notch" && mode === "pill") return "";
+  return "px-2.5";
+}
 
 const MOTION_STYLE = {
   "--motion-open-ms": `${OPEN_MS}ms`,
@@ -16,18 +24,30 @@ const MOTION_STYLE = {
 
 export function Overlay({
   view,
+  layout,
+  displays,
+  placement,
+  settingsRequest,
+  onSettingsOpened,
+  onPlacementChange,
   setSize,
   setExpanded,
   visibility,
   onSettled,
 }: {
   view: AgentsView;
+  layout: Layout;
+  displays: DisplayOption[];
+  placement: Placement | undefined;
+  settingsRequest: number;
+  onSettingsOpened: () => void;
+  onPlacementChange: (next: { anchor: Layout["anchor"]; displayId: number | null }) => void;
   setSize: (size: { width: number; height: number }) => void;
   setExpanded: (expanded: boolean) => void;
   visibility: VisibilityState;
   onSettled: (seq: number) => void;
 }) {
-  const [expanded, setExpandedState] = useState(false);
+  const [mode, setMode] = useState<"pill" | "list" | "settings">("pill");
   const root = useRef<HTMLDivElement>(null);
   const lastSize = useRef<string>("");
 
@@ -50,25 +70,44 @@ export function Overlay({
     return () => observer.disconnect();
   }, [setSize]);
 
-  const expandedRef = useRef(expanded);
-  expandedRef.current = expanded;
+  const setExpandedRef = useRef(setExpanded);
+  setExpandedRef.current = setExpanded;
+  const settingsOpenedRef = useRef(onSettingsOpened);
+  settingsOpenedRef.current = onSettingsOpened;
+  const handled = useRef(0);
+
+  useEffect(() => {
+    if (settingsRequest === handled.current) return;
+    handled.current = settingsRequest;
+    setMode("settings");
+    setExpandedRef.current(true);
+    settingsOpenedRef.current();
+  }, [settingsRequest]);
+
+  function change(next: "pill" | "list" | "settings") {
+    setMode(next);
+    setExpanded(next !== "pill");
+  }
+
+  function openSettings() {
+    change("settings");
+    onSettingsOpened();
+  }
+
+  const modeRef = useRef(mode);
+  modeRef.current = mode;
 
   const { visible, seq } = visibility;
   useEffect(() => {
-    if (!visible || !expandedRef.current) return;
-    setExpandedState(false);
-    setExpanded(false);
-  }, [visible, seq, setExpanded]);
-
-  function change(next: boolean) {
-    setExpandedState(next);
-    setExpanded(next);
-  }
+    if (!visible || modeRef.current === "pill") return;
+    setMode("pill");
+    setExpandedRef.current(false);
+  }, [visible, seq]);
 
   function handleTransitionEnd(event: TransitionEvent<HTMLDivElement>) {
     if (event.target !== event.currentTarget) return;
     if (event.propertyName !== "opacity" || visibility.visible) return;
-    if (expanded) change(false);
+    if (mode !== "pill") change("pill");
     onSettled(visibility.seq);
   }
 
@@ -81,11 +120,26 @@ export function Overlay({
       style={MOTION_STYLE}
       onTransitionEnd={handleTransitionEnd}
     >
-      <div className="px-2.5">
-        {expanded ? (
-          <AgentList view={view} onCollapse={() => change(false)} />
-        ) : (
-          <Pill view={view} expanded={false} onToggle={() => change(true)} />
+      <div data-slot="inset" className={insetFor(layout, mode)}>
+        {mode === "settings" && (
+          <PlacementSettings
+            displays={displays}
+            placement={placement}
+            corner={layout.anchor === "corner"}
+            onChange={onPlacementChange}
+            onClose={() => change("pill")}
+          />
+        )}
+        {mode === "list" && (
+          <AgentList
+            view={view}
+            layout={layout}
+            onCollapse={() => change("pill")}
+            onOpenSettings={openSettings}
+          />
+        )}
+        {mode === "pill" && (
+          <Pill view={view} layout={layout} expanded={false} onToggle={() => change("list")} />
         )}
       </div>
       <Announcer view={view} />

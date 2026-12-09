@@ -1,8 +1,10 @@
 import { on } from "node:events";
-import type { EventEmitter } from "node:events";
 import { initTRPC } from "@trpc/server";
 import { z } from "zod";
+import type { EventEmitter } from "node:events";
 import type { AgentsView } from "../../shared/agents";
+import { ANCHORS } from "../../shared/layout";
+import type { DisplayOption, Layout, Placement } from "../../shared/layout";
 import type { Poller } from "../agents/poller";
 import type { VisibilityState } from "../../shared/visibility";
 
@@ -11,12 +13,17 @@ export type RouterDeps = {
   overlay: {
     setSize(size: { width: number; height: number }): void;
     setExpanded(expanded: boolean): void;
+    layout(): Layout;
+    events: EventEmitter;
   };
   visibility: {
     state(): VisibilityState;
     settled(seq: number): void;
     events: EventEmitter;
   };
+  commands: EventEmitter;
+  displays(): DisplayOption[];
+  settings: { get(): Placement; set(next: Placement): void };
 };
 
 const t = initTRPC.create();
@@ -53,6 +60,19 @@ function isVisibilityState(value: unknown): value is VisibilityState {
   );
 }
 
+const placementInput = z.object({
+  anchor: z.enum(ANCHORS),
+  displayId: z.number().int().nullable(),
+});
+
+function isLayout(value: unknown): value is Layout {
+  return typeof value === "object" && value !== null && "shape" in value && "anchor" in value;
+}
+
+function isCommand(value: unknown): value is "open-settings" {
+  return value === "open-settings";
+}
+
 export function createAppRouter(deps: RouterDeps) {
   return t.router({
     agents: t.router({
@@ -76,6 +96,17 @@ export function createAppRouter(deps: RouterDeps) {
       setExpanded: t.procedure.input(expandedInput).mutation(({ input }) => {
         deps.overlay.setExpanded(input.expanded);
       }),
+      layout: t.procedure.subscription(async function* ({ signal }) {
+        const changes = on(deps.overlay.events, "layout", { signal });
+        try {
+          yield deps.overlay.layout();
+          for await (const [layout] of changes) {
+            if (isLayout(layout)) yield layout;
+          }
+        } catch (error) {
+          if (!signal?.aborted) throw error;
+        }
+      }),
       onVisibility: t.procedure.subscription(async function* ({ signal }) {
         const changes = on(deps.visibility.events, "change", { signal });
         try {
@@ -89,6 +120,32 @@ export function createAppRouter(deps: RouterDeps) {
       }),
       settled: t.procedure.input(settledInput).mutation(({ input }) => {
         deps.visibility.settled(input.seq);
+      }),
+      commands: t.procedure.subscription(async function* ({ signal }) {
+        const commands = on(deps.commands, "command", { signal });
+        try {
+          for await (const [command] of commands) {
+            if (isCommand(command)) yield command;
+          }
+        } catch (error) {
+          if (!signal?.aborted) throw error;
+        }
+      }),
+    }),
+    displays: t.router({
+      list: t.procedure.query((): DisplayOption[] => deps.displays()),
+    }),
+    settings: t.router({
+      placement: t.procedure.query((): Placement => deps.settings.get()),
+      setPlacement: t.procedure.input(placementInput).mutation(({ input }) => {
+        const saved = deps.settings.get();
+        const match = deps.displays().find((display) => display.id === input.displayId);
+        const keptLabel = saved.displayId === input.displayId ? saved.displayLabel : null;
+        deps.settings.set({
+          anchor: input.anchor,
+          displayId: input.displayId,
+          displayLabel: input.displayId === null ? null : (match?.label ?? keptLabel),
+        });
       }),
     }),
   });

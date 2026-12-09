@@ -44,11 +44,13 @@ function setup(
   const failed = { current: options.failed ?? null };
   const chooseShortcut = vi.fn();
   const quit = vi.fn();
+  const openPlacement = vi.fn();
   const tray = createTray({
     visibility,
     shortcut: { active: () => shortcut.current, failed: () => failed.current },
     chooseShortcut,
     quit,
+    openPlacement,
   });
   return {
     tray,
@@ -56,6 +58,7 @@ function setup(
     shortcut,
     chooseShortcut,
     quit,
+    openPlacement,
     change: (visible: boolean) => {
       visibility.visible = visible;
       events.emit("change", { visible, seq: 1 });
@@ -164,5 +167,13 @@ describe("createTray", () => {
     const click = item?.click as () => void;
     click();
     expect(quit).toHaveBeenCalledTimes(1);
+  });
+
+  it("the menu has a Placement item that opens settings", () => {
+    const { openPlacement } = setup();
+    const item = latest().find((entry) => entry.label === "Placement…");
+    const click = item?.click as () => void;
+    click();
+    expect(openPlacement).toHaveBeenCalledTimes(1);
   });
 });

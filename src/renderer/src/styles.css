@@ -37,6 +37,11 @@
 }
 
 html,
+body {
+  overflow: clip;
+}
+
+html,
 body,
 #root {
   background: transparent;

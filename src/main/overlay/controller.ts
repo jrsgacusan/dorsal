@@ -1,41 +1,91 @@
+import { EventEmitter } from "node:events";
 import type { BrowserWindow } from "electron";
+import type { Anchor, Layout } from "../../shared/layout";
 import type { PanelResult } from "../panel";
-import { topCentreBounds } from "./placement";
-
-type Rect = { x: number; y: number; width: number; height: number };
+import { PILL_WINDOW, anchoredBounds, collapsedLayout } from "./placement";
+import type { DisplayGeometry } from "./placement";
 
 export type OverlayWindow = Pick<
   BrowserWindow,
   "setBounds" | "setFocusable" | "blur" | "getNativeWindowHandle" | "isDestroyed"
 >;
 
+export type PlacementSource = () => {
+  geometry: DisplayGeometry;
+  anchor: Anchor;
+};
+
 export type OverlayControllerDeps = {
-  display: () => { bounds: Rect };
+  placement: PlacementSource;
   makeKey: (handle: Buffer) => PanelResult;
   onExpanded?: (expanded: boolean) => void;
+  log?: (message: string) => void;
 };
 
 const MIN_WIDTH = 196;
 const MAX_WIDTH = 440;
 const MIN_HEIGHT = 34;
-const MAX_HEIGHT_RATIO = 0.6;
 
 function clamp(value: number, min: number, max: number): number {
   return Math.min(Math.max(value, min), max);
 }
 
+function reasonOf(error: unknown): string {
+  return error instanceof Error ? error.message : String(error);
+}
+
+function sameLayout(a: Layout, b: Layout): boolean {
+  return JSON.stringify(a) === JSON.stringify(b);
+}
+
 export function createOverlayController(win: OverlayWindow, deps: OverlayControllerDeps) {
+  const events = new EventEmitter();
+  const log = deps.log ?? ((message: string) => console.error(message));
+  let lastSize: { width: number; height: number } = { ...PILL_WINDOW };
+
+  function resolve() {
+    const { geometry, anchor } = deps.placement();
+    return { geometry, layout: collapsedLayout(geometry, anchor) };
+  }
+
+  let current = resolve();
+
+  function minWidth(layout: Layout): number {
+    return layout.shape === "notch" && layout.notch ? layout.notch.width : MIN_WIDTH;
+  }
+
+  function minHeight(layout: Layout): number {
+    return layout.shape === "notch" && layout.notch
+      ? layout.notch.height + layout.notch.chin
+      : MIN_HEIGHT;
+  }
+
   return {
+    events,
+    layout(): Layout {
+      return current.layout;
+    },
     setSize(size: { width: number; height: number }) {
       if (win.isDestroyed()) return;
-      const display = deps.display();
-      const maxHeight = Math.max(MIN_HEIGHT, Math.round(display.bounds.height * MAX_HEIGHT_RATIO));
-      win.setBounds(
-        topCentreBounds(display, {
-          width: clamp(size.width, MIN_WIDTH, MAX_WIDTH),
-          height: clamp(size.height, MIN_HEIGHT, maxHeight),
-        }),
-      );
+      lastSize = {
+        width: clamp(size.width, minWidth(current.layout), MAX_WIDTH),
+        height: Math.max(minHeight(current.layout), size.height),
+      };
+      win.setBounds(anchoredBounds(current.geometry, current.layout, lastSize));
+    },
+    relayout() {
+      if (win.isDestroyed()) return;
+      let next: ReturnType<typeof resolve>;
+      try {
+        next = resolve();
+      } catch (error) {
+        log(`overlay relayout failed: ${reasonOf(error)}`);
+        return;
+      }
+      win.setBounds(anchoredBounds(next.geometry, next.layout, lastSize));
+      const changed = !sameLayout(next.layout, current.layout);
+      current = next;
+      if (changed) events.emit("layout", next.layout);
     },
     setExpanded(expanded: boolean) {
       if (win.isDestroyed()) return;

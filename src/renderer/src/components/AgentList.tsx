@@ -1,4 +1,4 @@
-import { ChevronUp } from "lucide-react";
+import { ChevronUp, Settings2 } from "lucide-react";
 import { useEffect, useId, useRef } from "react";
 import {
   GROUP_ORDER,
@@ -6,13 +6,14 @@ import {
   type AgentState,
   type AgentsView,
 } from "../../../shared/agents";
+import type { Layout } from "../../../shared/layout";
 import { markKind, StateMark } from "@/components/StateMark";
 import { Button } from "@/components/ui/button";
 import { relativeTime } from "@/lib/relativeTime";
 import { countStates } from "@/lib/summary";
 
 const HEADER_HEIGHT = 44;
-const MAX_HEIGHT_RATIO = 0.6;
+const CAPSULE_INSET = 16;
 
 const GROUP_LABEL: Record<AgentState, string> = {
   "needs-you": "Needs you",
@@ -26,8 +27,9 @@ const STATE_WORDS: Record<AgentState, string> = {
   done: "done",
 };
 
-function bodyMaxHeight(): number {
-  return Math.max(0, Math.round(window.screen.height * MAX_HEIGHT_RATIO) - HEADER_HEIGHT);
+function bodyMaxHeight(layout: Layout): number {
+  const inset = layout.anchor === "corner" ? CAPSULE_INSET : 0;
+  return Math.max(0, layout.maxHeight - HEADER_HEIGHT - inset);
 }
 
 function Row({ agent, now }: { agent: AgentRow; now: number }) {
@@ -132,7 +134,18 @@ function Body({ view }: { view: AgentsView }) {
   }
 }
 
-export function AgentList({ view, onCollapse }: { view: AgentsView; onCollapse: () => void }) {
+export function AgentList({
+  view,
+  onCollapse,
+  onOpenSettings,
+  layout,
+}: {
+  view: AgentsView;
+  onCollapse: () => void;
+  onOpenSettings: () => void;
+  layout: Layout;
+}) {
+  const corner = layout.anchor === "corner";
   const ref = useRef<HTMLElement>(null);
   const { needs } = countStates(view);
 
@@ -157,9 +170,11 @@ export function AgentList({ view, onCollapse }: { view: AgentsView; onCollapse: 
       ref={ref}
       tabIndex={-1}
       aria-label="Dorsal agents"
-      className="relative mx-auto w-[400px] rounded-b-[18px] bg-panel text-text-1 outline-hidden backdrop-blur before:absolute before:top-0 before:-left-2.5 before:size-2.5 before:bg-[radial-gradient(circle_at_0_100%,transparent_10px,#0a0a0b_10.5px)] after:absolute after:top-0 after:-right-2.5 after:size-2.5 after:bg-[radial-gradient(circle_at_100%_100%,transparent_10px,#0a0a0b_10.5px)]"
+      className={`relative mx-auto w-[400px] bg-panel text-text-1 outline-hidden backdrop-blur ${corner ? "rounded-[16px] shadow-[0_2px_6px_rgba(0,0,0,0.4),0_0_0_1px_rgba(255,255,255,0.08)]" : "rounded-b-[18px] before:absolute before:top-0 before:-left-2.5 before:size-2.5 before:bg-[radial-gradient(circle_at_0_100%,transparent_10px,#0a0a0b_10.5px)] after:absolute after:top-0 after:-right-2.5 after:size-2.5 after:bg-[radial-gradient(circle_at_100%_100%,transparent_10px,#0a0a0b_10.5px)]"}`}
     >
-      <header className="flex h-11 items-center gap-2 bg-tab px-3 text-[12.5px] font-medium text-text-2">
+      <header
+        className={`flex h-11 items-center gap-2 bg-tab px-3 text-[12.5px] font-medium text-text-2 ${corner ? "rounded-t-[16px]" : ""}`}
+      >
         {needs > 0 ? (
           <>
             <span className="min-w-[18px] rounded-full bg-amber-counter px-1.5 text-center text-[11px] leading-[18px] font-semibold text-amber-counter-bg tabular-nums">
@@ -178,16 +193,25 @@ export function AgentList({ view, onCollapse }: { view: AgentsView; onCollapse: 
         <Button
           variant="ghost"
           size="icon-sm"
+          aria-label="Placement settings"
+          onClick={onOpenSettings}
+          className={`text-text-2 ${view.status === "ready" ? "" : "ml-auto"}`}
+        >
+          <Settings2 aria-hidden="true" />
+        </Button>
+        <Button
+          variant="ghost"
+          size="icon-sm"
           aria-label="Collapse to the tab"
           onClick={onCollapse}
-          className={`text-text-2 ${view.status === "ready" ? "" : "ml-auto"}`}
+          className="text-text-2"
         >
           <ChevronUp aria-hidden="true" />
         </Button>
       </header>
       <div
-        className="overflow-y-auto overscroll-contain rounded-b-[18px] p-1.5"
-        style={{ maxHeight: bodyMaxHeight() }}
+        className={`overflow-y-auto overscroll-contain p-1.5 ${corner ? "rounded-b-[16px]" : "rounded-b-[18px]"}`}
+        style={{ maxHeight: bodyMaxHeight(layout) }}
       >
         <Body view={view} />
       </div>
