@@ -7,6 +7,7 @@ import { ANCHORS } from "../../shared/layout";
 import type { DisplayOption, Layout, Placement } from "../../shared/layout";
 import type { Poller } from "../agents/poller";
 import type { OrcaRunner } from "../orca";
+import type { VisibilityState } from "../../shared/visibility";
 
 export type RouterDeps = {
   poller: Pick<Poller, "current" | "events">;
@@ -14,6 +15,11 @@ export type RouterDeps = {
     setSize(size: { width: number; height: number }): void;
     setExpanded(expanded: boolean): void;
     layout(): Layout;
+    events: EventEmitter;
+  };
+  visibility: {
+    state(): VisibilityState;
+    settled(seq: number): void;
     events: EventEmitter;
   };
   commands: EventEmitter;
@@ -44,6 +50,19 @@ const sizeInput = z.object({
 const openInput = z.object({ terminal: z.string().min(1) });
 
 const expandedInput = z.object({ expanded: z.boolean() });
+
+const settledInput = z.object({ seq: z.number().int().nonnegative() });
+
+function isVisibilityState(value: unknown): value is VisibilityState {
+  return (
+    typeof value === "object" &&
+    value !== null &&
+    "visible" in value &&
+    typeof value.visible === "boolean" &&
+    "seq" in value &&
+    typeof value.seq === "number"
+  );
+}
 
 const placementInput = z.object({
   anchor: z.enum(ANCHORS),
@@ -101,6 +120,20 @@ export function createAppRouter(deps: RouterDeps) {
         } catch (error) {
           if (!signal?.aborted) throw error;
         }
+      }),
+      onVisibility: t.procedure.subscription(async function* ({ signal }) {
+        const changes = on(deps.visibility.events, "change", { signal });
+        try {
+          yield deps.visibility.state();
+          for await (const [state] of changes) {
+            if (isVisibilityState(state)) yield state;
+          }
+        } catch (error) {
+          if (!signal?.aborted) throw error;
+        }
+      }),
+      settled: t.procedure.input(settledInput).mutation(({ input }) => {
+        deps.visibility.settled(input.seq);
       }),
       commands: t.procedure.subscription(async function* ({ signal }) {
         const commands = on(deps.commands, "command", { signal });

@@ -7,18 +7,18 @@ import {
   type OrcaResult,
   type OrcaResultFor,
 } from "../orca";
+import { isBusyState, pollPlan, type OverlayMode } from "./plan";
 
 type Scheduled = { cancel(): void };
 
 export type PollerDeps = {
   runner: { run<K extends "ps" | "status">(key: K): Promise<OrcaResult<OrcaResultFor<K>>> };
   refreshMs?: number;
-  intervalMs?: number;
+  log?: (line: string) => void;
   now?: () => number;
   schedule?: (fn: () => void, ms: number) => Scheduled;
 };
 
-const DEFAULT_INTERVAL_MS = 5000;
 const DEFAULT_REFRESH_MS = 15000;
 
 function checksStatus(kind: OrcaFailure["kind"]): boolean {
@@ -40,15 +40,20 @@ function logFailure(error: unknown) {
 }
 
 export function createPoller(deps: PollerDeps) {
-  const intervalMs = deps.intervalMs ?? DEFAULT_INTERVAL_MS;
   const refreshMs = deps.refreshMs ?? DEFAULT_REFRESH_MS;
   const now = deps.now ?? Date.now;
   const schedule = deps.schedule ?? defaultSchedule;
+  const log = deps.log ?? ((line: string) => console.info(line));
   const events = new EventEmitter();
   let view: AgentsView = { status: "loading" };
   let running = false;
   let polling = false;
   let pending: Scheduled | undefined;
+  let pendingMs: number | null = null;
+  let mode: OverlayMode = "collapsed";
+  let busy = false;
+  let pollAgain = false;
+  let loggedPlan: { ms: number | null; reason: string } | undefined;
   let lastEmitAt = 0;
 
   function publish(next: AgentsView) {
@@ -78,9 +83,32 @@ export function createPoller(deps: PollerDeps) {
     return { status: "error", message: failure.message };
   }
 
+  function logPlan(plan: { ms: number | null; reason: string }) {
+    if (loggedPlan && plan.ms === loggedPlan.ms && plan.reason === loggedPlan.reason) return;
+    loggedPlan = plan;
+    log(`poll interval ${plan.ms === null ? "off" : `${plan.ms} ms`} (${plan.reason})`);
+  }
+
+  function scheduleNext() {
+    if (!running) return;
+    const plan = pollPlan(mode, view, busy);
+    logPlan(plan);
+    if (plan.ms === null) return;
+    pendingMs = plan.ms;
+    pending = schedule(tick, plan.ms);
+  }
+
   async function readView(): Promise<AgentsView> {
+    busy = false;
+    if (view.status === "orca-not-running") {
+      const status = await deps.runner.run("status");
+      if (status.ok && isOrcaDown(status.result)) return view;
+    }
     const ps = await deps.runner.run("ps");
     if (ps.ok) {
+      busy = ps.result.worktrees.some((worktree) =>
+        worktree.agents.some((agent) => isBusyState(agent.state)),
+      );
       return { status: "ready", agents: toAgentRows(ps.result), at: now() };
     }
     return viewAfterFailure(ps);
@@ -95,18 +123,50 @@ export function createPoller(deps: PollerDeps) {
       publish({ status: "error", message: error instanceof Error ? error.message : String(error) });
     } finally {
       polling = false;
-      if (running) pending = schedule(tick, intervalMs);
+      if (pollAgain && running && mode !== "hidden") {
+        pollAgain = false;
+        poll().catch(logFailure);
+      } else {
+        pollAgain = false;
+        scheduleNext();
+      }
     }
   }
 
   function tick() {
     pending = undefined;
-    if (running) poll().catch(logFailure);
+    if (running && mode !== "hidden") poll().catch(logFailure);
+  }
+
+  function setMode(next: OverlayMode) {
+    if (next === mode) return;
+    const previous = mode;
+    mode = next;
+    if (!running) return;
+    if (next === "hidden") {
+      pending?.cancel();
+      pending = undefined;
+      logPlan(pollPlan(mode, view, busy));
+      return;
+    }
+    if (previous === "hidden") {
+      if (polling) pollAgain = true;
+      else poll().catch(logFailure);
+      return;
+    }
+    const plan = pollPlan(mode, view, busy);
+    if (plan.ms === pendingMs && pending) return;
+    logPlan(plan);
+    if (polling) return;
+    pending?.cancel();
+    scheduleNext();
   }
 
   return {
     events,
     current: () => view,
+    setMode,
+    mode: () => mode,
     start() {
       if (running) return;
       running = true;

@@ -25,16 +25,13 @@ const fail = (kind: OrcaFailure["kind"], message: string): OrcaResult<unknown> =
 const statusUp = ok({ app: { running: true }, runtime: { reachable: true } });
 const statusDown = ok({ app: { running: false }, runtime: { reachable: false } });
 
-function setup(
-  replies: Partial<Record<Key, Reply[]>>,
-  intervalMs?: number,
-  options: { manualClock?: boolean } = {},
-) {
+function setup(replies: Partial<Record<Key, Reply[]>>, options: { manualClock?: boolean } = {}) {
   const queues: Record<Key, Reply[]> = {
     ps: [...(replies.ps ?? [])],
     status: [...(replies.status ?? [])],
   };
   const calls: Key[] = [];
+  const logs: string[] = [];
   const ticks: Array<{ fn: () => void; ms: number; cancelled: boolean }> = [];
   let clock = 0;
   const run = async (key: Key) => {
@@ -45,7 +42,7 @@ function setup(
   };
   const poller = createPoller({
     runner: { run: run as PollerDeps["runner"]["run"] },
-    ...(intervalMs === undefined ? {} : { intervalMs }),
+    log: (line) => logs.push(line),
     now: () => (options.manualClock ? clock : ++clock),
     schedule: (fn, ms) => {
       const tick = { fn, ms, cancelled: false };
@@ -63,6 +60,7 @@ function setup(
     poller,
     calls,
     ticks,
+    logs,
     emitted,
     setNow: (value: number) => {
       clock = value;
@@ -154,7 +152,7 @@ describe("createPoller", () => {
   it("recovers to ready on the next tick without restart", async () => {
     const { poller, ticks } = setup({
       ps: [fail("orca", "Orca is not running"), ok(psWith("working"))],
-      status: [statusDown],
+      status: [statusDown, statusUp],
     });
     poller.start();
     await settle();
@@ -216,11 +214,207 @@ describe("createPoller", () => {
     expect(ticks[0]?.ms).toBe(5000);
   });
 
-  it("honours a custom interval", async () => {
-    const { poller, ticks } = setup({ ps: [ok(psWith("working"))] }, 250);
+  it("polls every 10 s when every agent is done or idle", async () => {
+    const { poller, ticks } = setup({ ps: [ok(psWith("done", "idle"))] });
     poller.start();
     await settle();
-    expect(ticks[0]?.ms).toBe(250);
+    expect(ticks[0]?.ms).toBe(10000);
+  });
+
+  it("polls every 3 s once expanded", async () => {
+    const { poller, ticks } = setup({ ps: [ok(psWith("working"))] });
+    poller.start();
+    await settle();
+    poller.setMode("expanded");
+    expect(ticks[0]?.cancelled).toBe(true);
+    expect(ticks[1]?.ms).toBe(3000);
+    expect(ticks[1]?.cancelled).toBe(false);
+  });
+
+  it("stops polling while hidden", async () => {
+    const { poller, ticks, calls, logs } = setup({ ps: [ok(psWith("working"))] });
+    poller.start();
+    await settle();
+    poller.setMode("hidden");
+    expect(ticks[0]?.cancelled).toBe(true);
+    expect(ticks).toHaveLength(1);
+    ticks[0]?.fn();
+    await settle();
+    expect(calls).toEqual(["ps"]);
+    expect(logs.at(-1)).toBe("poll interval off (hidden)");
+  });
+
+  it("polls at once when shown again", async () => {
+    const { poller, ticks, calls } = setup({ ps: [ok(psWith("working"))] });
+    poller.start();
+    await settle();
+    poller.setMode("hidden");
+    poller.setMode("collapsed");
+    await settle();
+    expect(calls).toEqual(["ps", "ps"]);
+    expect(ticks.filter((tick) => !tick.cancelled)).toHaveLength(1);
+  });
+
+  it("polls again after an in-flight poll when shown", async () => {
+    let release: (value: OrcaResult<unknown>) => void = () => undefined;
+    const held = new Promise<OrcaResult<unknown>>((resolve) => {
+      release = resolve;
+    });
+    const { poller, calls } = setup({ ps: [held] });
+    poller.start();
+    await settle();
+    poller.setMode("hidden");
+    poller.setMode("collapsed");
+    release(ok(psWith("working")));
+    await settle();
+    expect(calls).toEqual(["ps", "ps"]);
+  });
+
+  it("while orca is down polls status every 30 s and skips ps", async () => {
+    const { poller, ticks, calls } = setup({
+      ps: [fail("timeout", "slow")],
+      status: [statusDown],
+    });
+    poller.start();
+    await settle();
+    expect(poller.current().status).toBe("orca-not-running");
+    expect(ticks[0]?.ms).toBe(30000);
+    ticks[0]?.fn();
+    await settle();
+    expect(calls).toEqual(["ps", "status", "status"]);
+    expect(poller.current().status).toBe("orca-not-running");
+  });
+
+  it("returns to ps once orca is back", async () => {
+    const { poller, ticks, calls } = setup({
+      ps: [fail("timeout", "slow"), ok(psWith("working"))],
+      status: [statusDown, statusUp],
+    });
+    poller.start();
+    await settle();
+    ticks[0]?.fn();
+    await settle();
+    expect(calls.slice(-2)).toEqual(["status", "ps"]);
+    expect(poller.current().status).toBe("ready");
+    expect(ticks.at(-1)?.ms).toBe(5000);
+  });
+
+  it("logs each interval change once", async () => {
+    const { poller, logs } = setup({ ps: [ok(psWith("working"))] });
+    poller.start();
+    await settle();
+    poller.setMode("expanded");
+    poller.setMode("expanded");
+    expect(logs).toEqual([
+      "poll interval 5000 ms (collapsed, agents busy)",
+      "poll interval 3000 ms (expanded)",
+    ]);
+  });
+
+  it("a poll in flight when hidden schedules nothing after it ends", async () => {
+    let release: (value: OrcaResult<unknown>) => void = () => undefined;
+    const held = new Promise<OrcaResult<unknown>>((resolve) => {
+      release = resolve;
+    });
+    const { poller, ticks, calls, logs } = setup({ ps: [held] });
+    poller.start();
+    await settle();
+    poller.setMode("hidden");
+    release(ok(psWith("working")));
+    await settle();
+    expect(ticks).toHaveLength(0);
+    expect(calls).toEqual(["ps"]);
+    expect(logs.at(-1)).toBe("poll interval off (hidden)");
+  });
+
+  it("hide, show and hide during one poll polls once and schedules nothing", async () => {
+    let release: (value: OrcaResult<unknown>) => void = () => undefined;
+    const held = new Promise<OrcaResult<unknown>>((resolve) => {
+      release = resolve;
+    });
+    const { poller, ticks, calls } = setup({ ps: [held] });
+    poller.start();
+    await settle();
+    poller.setMode("hidden");
+    poller.setMode("collapsed");
+    poller.setMode("hidden");
+    release(ok(psWith("working")));
+    await settle();
+    expect(calls).toEqual(["ps"]);
+    expect(ticks).toHaveLength(0);
+    poller.setMode("collapsed");
+    await settle();
+    expect(calls).toEqual(["ps", "ps"]);
+  });
+
+  it("logs the table as agent and Orca states change", async () => {
+    const { poller, ticks, logs } = setup({
+      ps: [
+        ok(psWith("working")),
+        ok(psWith("done")),
+        fail("timeout", "slow"),
+        ok(psWith("working")),
+        ok(psWith("done")),
+      ],
+      status: [statusDown, statusDown, statusUp],
+    });
+    poller.start();
+    await settle();
+    for (let index = 0; index < 5; index += 1) {
+      ticks[index]?.fn();
+      await settle();
+    }
+    expect(logs).toEqual([
+      "poll interval 5000 ms (collapsed, agents busy)",
+      "poll interval 10000 ms (collapsed, all agents done or idle)",
+      "poll interval 30000 ms (Orca not running)",
+      "poll interval 5000 ms (collapsed, agents busy)",
+      "poll interval 10000 ms (collapsed, all agents done or idle)",
+    ]);
+  });
+
+  it("logs a new reason at the same interval", async () => {
+    const { poller, ticks, logs } = setup({
+      ps: [fail("orca", "Runtime is starting"), ok(psWith("working"))],
+      status: [statusUp],
+    });
+    poller.start();
+    await settle();
+    ticks[0]?.fn();
+    await settle();
+    expect(logs).toEqual([
+      "poll interval 5000 ms (collapsed, no agent list yet)",
+      "poll interval 5000 ms (collapsed, agents busy)",
+    ]);
+  });
+
+  it("shown while Orca is down checks status, not ps", async () => {
+    const { poller, calls } = setup({
+      ps: [fail("timeout", "slow")],
+      status: [statusDown],
+    });
+    poller.start();
+    await settle();
+    poller.setMode("hidden");
+    poller.setMode("collapsed");
+    await settle();
+    expect(calls).toEqual(["ps", "status", "status"]);
+    expect(poller.current().status).toBe("orca-not-running");
+  });
+
+  it("forgets busy agents when ps fails", async () => {
+    const { poller, ticks, logs } = setup({
+      ps: [ok(psWith("working")), fail("orca", "Runtime is starting"), ok(psWith("done"))],
+      status: [statusUp],
+    });
+    poller.start();
+    await settle();
+    ticks[0]?.fn();
+    await settle();
+    expect(poller.current().status).toBe("error");
+    ticks[1]?.fn();
+    await settle();
+    expect(logs.at(-1)).toBe("poll interval 10000 ms (collapsed, all agents done or idle)");
   });
 
   it("keeps polling when a change listener throws", async () => {
@@ -271,9 +465,12 @@ describe("createPoller", () => {
   });
 
   it("re-emits an unchanged ready view after refreshMs", async () => {
-    const { poller, ticks, emitted, setNow } = setup({ ps: [ok(psWith("working"))] }, undefined, {
-      manualClock: true,
-    });
+    const { poller, ticks, emitted, setNow } = setup(
+      { ps: [ok(psWith("working"))] },
+      {
+        manualClock: true,
+      },
+    );
     poller.start();
     await settle();
     expect(emitted).toHaveLength(1);
@@ -287,9 +484,12 @@ describe("createPoller", () => {
   });
 
   it("does not re-emit an unchanged view before refreshMs", async () => {
-    const { poller, ticks, emitted, setNow } = setup({ ps: [ok(psWith("working"))] }, undefined, {
-      manualClock: true,
-    });
+    const { poller, ticks, emitted, setNow } = setup(
+      { ps: [ok(psWith("working"))] },
+      {
+        manualClock: true,
+      },
+    );
     poller.start();
     await settle();
     for (const [index, time] of [5000, 10000, 14999].entries()) {

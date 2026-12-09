@@ -48,3 +48,23 @@ body,
   margin: 0;
   font-family: var(--font-sans);
 }
+
+.dorsal-shape {
+  transform-origin: 50% 0;
+  transition-property: transform, opacity;
+  transition-duration: var(--motion-open-ms);
+  transition-timing-function: var(--motion-open-easing);
+}
+
+.dorsal-shape[data-visible="false"] {
+  transform: scale(0.6, 0);
+  opacity: 0;
+  transition-duration: var(--motion-close-ms);
+  transition-timing-function: var(--motion-close-easing);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .dorsal-shape[data-visible="false"] {
+    transform: none;
+  }
+}

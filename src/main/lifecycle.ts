@@ -7,6 +7,7 @@ export type Deps<P extends { showInactive(): void }, T> = {
   createPill(): P;
   createTray(pill: P): T;
   onReady?(pill: P): void;
+  showPill?(pill: P): void;
 };
 
 export type Running<P, T> = { pill: P; tray: T };
@@ -20,7 +21,9 @@ export async function start<P extends { showInactive(): void }, T>(
   }
   let pill: P | undefined;
   deps.onSecondInstance(() => {
-    pill?.showInactive();
+    if (!pill) return;
+    if (deps.showPill) deps.showPill(pill);
+    else pill.showInactive();
   });
   deps.hideDock();
   await deps.whenReady();

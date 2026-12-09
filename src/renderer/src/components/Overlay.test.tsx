@@ -1,4 +1,5 @@
-import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { cleanup, createEvent, fireEvent, render, screen } from "@testing-library/react";
+import type { ComponentProps } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { AgentsView } from "../../../shared/agents";
 import type { Layout } from "../../../shared/layout";
@@ -11,6 +12,8 @@ const BASE = {
   onSettingsOpened: () => undefined,
   onPlacementChange: () => undefined,
   onOpen: async () => ({ ok: true as const }),
+  visibility: { visible: true, seq: 0 },
+  onSettled: () => undefined,
 };
 const TAB: Layout = { anchor: "menu-bar", shape: "tab", maxHeight: 600, notch: null };
 const NOTCH: Layout = {
@@ -62,18 +65,37 @@ const view: AgentsView = {
   at: 0,
 };
 
+type Props = Partial<ComponentProps<typeof Overlay>>;
+
+function renderOverlay(props: Props = {}) {
+  return render(
+    <Overlay
+      {...BASE}
+      layout={TAB}
+      view={view}
+      setSize={() => undefined}
+      setExpanded={() => undefined}
+      {...props}
+    />,
+  );
+}
+
+function endTransition(element: Element, propertyName: string) {
+  const event = createEvent.transitionEnd(element);
+  Object.defineProperty(event, "propertyName", { value: propertyName });
+  fireEvent(element, event);
+}
+
+function shape() {
+  const element = document.querySelector('[data-slot="shape"]');
+  if (!(element instanceof HTMLElement)) throw new Error("no shape");
+  return element;
+}
+
 describe("Overlay", () => {
   it("clicking the pill expands and calls setExpanded(true)", () => {
     const setExpanded = vi.fn();
-    render(
-      <Overlay
-        {...BASE}
-        layout={TAB}
-        view={view}
-        setSize={() => undefined}
-        setExpanded={setExpanded}
-      />,
-    );
+    renderOverlay({ setExpanded });
     fireEvent.click(screen.getByRole("button", { name: /Show agents/ }));
     expect(setExpanded).toHaveBeenCalledTimes(1);
     expect(setExpanded).toHaveBeenCalledWith(true);
@@ -82,15 +104,7 @@ describe("Overlay", () => {
 
   it("collapsing calls setExpanded(false)", () => {
     const setExpanded = vi.fn();
-    render(
-      <Overlay
-        {...BASE}
-        layout={TAB}
-        view={view}
-        setSize={() => undefined}
-        setExpanded={setExpanded}
-      />,
-    );
+    renderOverlay({ setExpanded });
     fireEvent.click(screen.getByRole("button", { name: /Show agents/ }));
     fireEvent.click(screen.getByRole("button", { name: "Collapse to the tab" }));
     expect(setExpanded).toHaveBeenLastCalledWith(false);
@@ -101,15 +115,7 @@ describe("Overlay", () => {
 
   it("Escape in the list collapses it", () => {
     const setExpanded = vi.fn();
-    render(
-      <Overlay
-        {...BASE}
-        layout={TAB}
-        view={view}
-        setSize={() => undefined}
-        setExpanded={setExpanded}
-      />,
-    );
+    renderOverlay({ setExpanded });
     fireEvent.click(screen.getByRole("button", { name: /Show agents/ }));
     fireEvent.keyDown(screen.getByRole("region", { name: "Dorsal agents" }), { key: "Escape" });
     expect(setExpanded).toHaveBeenLastCalledWith(false);
@@ -117,15 +123,7 @@ describe("Overlay", () => {
 
   it("reports its size through setSize, rounded up and only when it changes", () => {
     const setSize = vi.fn();
-    render(
-      <Overlay
-        {...BASE}
-        layout={TAB}
-        view={view}
-        setSize={setSize}
-        setExpanded={() => undefined}
-      />,
-    );
+    renderOverlay({ setSize });
     expect(observed).toHaveLength(1);
     const report = observed[0] as (entries: Entry[]) => void;
     report([{ contentRect: { width: 200.2, height: 33.1 } }]);
@@ -137,16 +135,157 @@ describe("Overlay", () => {
   });
 
   it("announces the summary", () => {
-    render(
+    renderOverlay();
+    expect(screen.getByRole("status").textContent).toBe("1 agent working");
+  });
+
+  it("marks the shape visible or hidden", () => {
+    const { rerender } = renderOverlay();
+    expect(shape().dataset.visible).toBe("true");
+    rerender(
       <Overlay
         {...BASE}
         layout={TAB}
         view={view}
         setSize={() => undefined}
         setExpanded={() => undefined}
+        visibility={{ visible: false, seq: 1 }}
       />,
     );
-    expect(screen.getByRole("status").textContent).toBe("1 agent working");
+    expect(shape().dataset.visible).toBe("false");
+  });
+
+  it("reports a settled hide with its sequence", () => {
+    const onSettled = vi.fn();
+    renderOverlay({ visibility: { visible: false, seq: 3 }, onSettled });
+    endTransition(shape(), "opacity");
+    expect(onSettled).toHaveBeenCalledTimes(1);
+    expect(onSettled).toHaveBeenCalledWith(3);
+  });
+
+  it("ignores transitions of other properties and of children", () => {
+    const onSettled = vi.fn();
+    renderOverlay({ visibility: { visible: false, seq: 3 }, onSettled });
+    endTransition(shape(), "transform");
+    const child = shape().querySelector("button");
+    if (!child) throw new Error("no child");
+    endTransition(child, "opacity");
+    expect(onSettled).not.toHaveBeenCalled();
+  });
+
+  it("does not report while visible", () => {
+    const onSettled = vi.fn();
+    renderOverlay({ onSettled });
+    endTransition(shape(), "opacity");
+    expect(onSettled).not.toHaveBeenCalled();
+  });
+
+  it("collapses the list after a settled hide", () => {
+    const setExpanded = vi.fn();
+    const onSettled = vi.fn();
+    const { rerender } = renderOverlay({ setExpanded, onSettled });
+    fireEvent.click(screen.getByRole("button", { name: /Show agents/ }));
+    expect(screen.getByRole("region", { name: "Dorsal agents" })).not.toBeNull();
+    rerender(
+      <Overlay
+        {...BASE}
+        layout={TAB}
+        view={view}
+        setSize={() => undefined}
+        setExpanded={setExpanded}
+        visibility={{ visible: false, seq: 2 }}
+        onSettled={onSettled}
+      />,
+    );
+    endTransition(shape(), "opacity");
+    expect(onSettled).toHaveBeenCalledWith(2);
+    expect(screen.queryByRole("region", { name: "Dorsal agents" })).toBeNull();
+    expect(screen.getByRole("button", { name: /Show agents/ })).not.toBeNull();
+    expect(setExpanded).toHaveBeenLastCalledWith(false);
+  });
+
+  it("collapses before reporting a settled hide", () => {
+    const calls: string[] = [];
+    const setExpanded = vi.fn((next: boolean) => calls.push(`setExpanded(${next})`));
+    const onSettled = vi.fn((seq: number) => calls.push(`onSettled(${seq})`));
+    const { rerender } = renderOverlay({ setExpanded, onSettled });
+    fireEvent.click(screen.getByRole("button", { name: /Show agents/ }));
+    calls.length = 0;
+    rerender(
+      <Overlay
+        {...BASE}
+        layout={TAB}
+        view={view}
+        setSize={() => undefined}
+        setExpanded={setExpanded}
+        visibility={{ visible: false, seq: 2 }}
+        onSettled={onSettled}
+      />,
+    );
+    endTransition(shape(), "opacity");
+    expect(calls).toEqual(["setExpanded(false)", "onSettled(2)"]);
+  });
+
+  it("a collapsed hide settles without collapsing", () => {
+    const setExpanded = vi.fn();
+    const onSettled = vi.fn();
+    renderOverlay({ setExpanded, onSettled, visibility: { visible: false, seq: 1 } });
+    endTransition(shape(), "opacity");
+    expect(onSettled).toHaveBeenCalledWith(1);
+    expect(setExpanded).not.toHaveBeenCalled();
+  });
+
+  it("reports the sequence of the latest hide", () => {
+    const onSettled = vi.fn();
+    const { rerender } = renderOverlay({ onSettled, visibility: { visible: false, seq: 3 } });
+    for (const visibility of [
+      { visible: true, seq: 4 },
+      { visible: false, seq: 5 },
+    ]) {
+      rerender(
+        <Overlay
+          {...BASE}
+          layout={TAB}
+          view={view}
+          setSize={() => undefined}
+          setExpanded={() => undefined}
+          visibility={visibility}
+          onSettled={onSettled}
+        />,
+      );
+    }
+    endTransition(shape(), "opacity");
+    expect(onSettled).toHaveBeenCalledTimes(1);
+    expect(onSettled).toHaveBeenCalledWith(5);
+  });
+
+  it("collapses when shown again while still expanded", () => {
+    const setExpanded = vi.fn();
+    const { rerender } = renderOverlay({ setExpanded });
+    fireEvent.click(screen.getByRole("button", { name: /Show agents/ }));
+    for (const visibility of [
+      { visible: false, seq: 1 },
+      { visible: true, seq: 2 },
+    ]) {
+      rerender(
+        <Overlay
+          {...BASE}
+          layout={TAB}
+          view={view}
+          setSize={() => undefined}
+          setExpanded={setExpanded}
+          visibility={visibility}
+        />,
+      );
+    }
+    expect(screen.queryByRole("region", { name: "Dorsal agents" })).toBeNull();
+    expect(setExpanded).toHaveBeenLastCalledWith(false);
+  });
+
+  it("sets the motion settings as custom properties", () => {
+    renderOverlay();
+    expect(shape().style.getPropertyValue("--motion-open-ms")).toBe("360ms");
+    expect(shape().style.getPropertyValue("--motion-close-ms")).toBe("240ms");
   });
 
   it("the capsule root has an 8 pt inset", () => {
