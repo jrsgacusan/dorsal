@@ -10,7 +10,7 @@
         "MACOSX_DEPLOYMENT_TARGET": "13.0"
       },
       "link_settings": {
-        "libraries": ["-framework AppKit"]
+        "libraries": ["-framework AppKit", "-framework CoreGraphics"]
       }
     }
   ]
