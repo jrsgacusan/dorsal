@@ -9,7 +9,7 @@ export function isBusyState(state: string | null | undefined): boolean {
 
 export function pollPlan(mode: OverlayMode, view: AgentsView, busy: boolean): PollPlan {
   if (mode === "hidden") return { ms: null, reason: "hidden" };
-  if (view.status === "orca-not-running") return { ms: 30000, reason: "orca not running" };
+  if (view.status === "orca-not-running") return { ms: 30000, reason: "Orca not running" };
   if (mode === "expanded") return { ms: 3000, reason: "expanded" };
   if (view.status !== "ready") return { ms: 5000, reason: "collapsed, no agent list yet" };
   if (busy) return { ms: 5000, reason: "collapsed, agents busy" };

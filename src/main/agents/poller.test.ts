@@ -25,10 +25,7 @@ const fail = (kind: OrcaFailure["kind"], message: string): OrcaResult<unknown> =
 const statusUp = ok({ app: { running: true }, runtime: { reachable: true } });
 const statusDown = ok({ app: { running: false }, runtime: { reachable: false } });
 
-function setup(
-  replies: Partial<Record<Key, Reply[]>>,
-  options: { manualClock?: boolean } = {},
-) {
+function setup(replies: Partial<Record<Key, Reply[]>>, options: { manualClock?: boolean } = {}) {
   const queues: Record<Key, Reply[]> = {
     ps: [...(replies.ps ?? [])],
     status: [...(replies.status ?? [])],
@@ -362,9 +359,12 @@ describe("createPoller", () => {
   });
 
   it("re-emits an unchanged ready view after refreshMs", async () => {
-    const { poller, ticks, emitted, setNow } = setup({ ps: [ok(psWith("working"))] }, {
-      manualClock: true,
-    });
+    const { poller, ticks, emitted, setNow } = setup(
+      { ps: [ok(psWith("working"))] },
+      {
+        manualClock: true,
+      },
+    );
     poller.start();
     await settle();
     expect(emitted).toHaveLength(1);
@@ -378,9 +378,12 @@ describe("createPoller", () => {
   });
 
   it("does not re-emit an unchanged view before refreshMs", async () => {
-    const { poller, ticks, emitted, setNow } = setup({ ps: [ok(psWith("working"))] }, {
-      manualClock: true,
-    });
+    const { poller, ticks, emitted, setNow } = setup(
+      { ps: [ok(psWith("working"))] },
+      {
+        manualClock: true,
+      },
+    );
     poller.start();
     await settle();
     for (const [index, time] of [5000, 10000, 14999].entries()) {

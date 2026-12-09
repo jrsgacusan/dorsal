@@ -50,7 +50,8 @@ describe("createShortcut", () => {
   });
 
   it("switches to the new shortcut and the old one stops working", () => {
-    const { shortcut, settings, registered, onPress, onActiveChange } = setup("Alt+Shift+Command+D");
+    const { shortcut, settings, registered, onPress, onActiveChange } =
+      setup("Alt+Shift+Command+D");
     settings.set("Alt+Shift+Command+O");
     expect(shortcut.active()).toBe("Alt+Shift+Command+O");
     expect(registered.has("Alt+Shift+Command+D")).toBe(false);

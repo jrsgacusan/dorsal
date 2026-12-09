@@ -10,9 +10,9 @@ describe("pollPlan", () => {
     expect(pollPlan("hidden", readyView, true)).toEqual({ ms: null, reason: "hidden" });
   });
 
-  it("orca down polls status every 30 s in any visible mode", () => {
+  it("Orca down polls status every 30 s in any visible mode", () => {
     for (const mode of ["collapsed", "expanded"] as const) {
-      expect(pollPlan(mode, downView, false)).toEqual({ ms: 30000, reason: "orca not running" });
+      expect(pollPlan(mode, downView, false)).toEqual({ ms: 30000, reason: "Orca not running" });
     }
   });
 
