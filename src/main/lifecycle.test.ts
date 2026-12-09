@@ -124,9 +124,12 @@ describe("start lifecycle", () => {
 });
 
 describe("trayMenuTemplate", () => {
-  const input = (overrides: Partial<Parameters<typeof trayMenuTemplate>[0]> = {}) => ({
+  const input = (
+    overrides: Partial<Parameters<typeof trayMenuTemplate>[0]> = {},
+  ): Parameters<typeof trayMenuTemplate>[0] => ({
     visible: true,
-    activeShortcut: "Alt+Shift+Command+D" as string | null,
+    activeShortcut: "Alt+Shift+Command+D",
+    failedShortcut: null,
     toggle: () => undefined,
     chooseShortcut: () => undefined,
     quit: () => undefined,
@@ -147,6 +150,13 @@ describe("trayMenuTemplate", () => {
   it("offers Show while the pill is hidden", () => {
     const template = trayMenuTemplate(input({ visible: false }));
     expect(template[0]?.label).toBe("Show Dorsal");
+  });
+
+  it("lists a failed shortcut in the shortcut submenu", () => {
+    const template = trayMenuTemplate(input({ failedShortcut: "Alt+Shift+Command+K" }));
+    const submenu = template[1]?.submenu as { label?: string; enabled?: boolean }[];
+    expect(submenu[0]?.label).toBe("Alt+Shift+Command+K is used by another app");
+    expect(submenu[0]?.enabled).toBe(false);
   });
 
   it("wires the toggle and quit handlers", () => {

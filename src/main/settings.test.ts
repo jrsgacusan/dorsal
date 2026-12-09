@@ -1,7 +1,20 @@
-import { describe, expect, it, vi } from "vitest";
-import { createShortcutSettings, DEFAULT_SHORTCUT, type StoreLike } from "./settings";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import {
+  createShortcutSettings,
+  DEFAULT_SHORTCUT,
+  openSettingsStore,
+  type StoreLike,
+} from "./settings";
 
-vi.mock("electron-store", () => ({ default: class {} }));
+const storeState = vi.hoisted(() => ({ failToOpen: false }));
+
+vi.mock("electron-store", () => ({
+  default: class {
+    constructor() {
+      if (storeState.failToOpen) throw new Error("corrupt store");
+    }
+  },
+}));
 
 function fakeStore(initial: string) {
   let value = initial;
@@ -42,5 +55,32 @@ describe("createShortcutSettings", () => {
     createShortcutSettings(store).onChange((value) => seen.push(value));
     emit(undefined);
     expect(seen).toEqual([DEFAULT_SHORTCUT]);
+  });
+});
+
+describe("openSettingsStore", () => {
+  afterEach(() => {
+    storeState.failToOpen = false;
+    vi.restoreAllMocks();
+  });
+
+  it("falls back to an in-memory store when the store cannot open", () => {
+    storeState.failToOpen = true;
+    const errorSpy = vi.spyOn(console, "error").mockImplementation(() => undefined);
+    const store = openSettingsStore();
+    expect(errorSpy).toHaveBeenCalledWith(
+      "settings could not be opened, using defaults for this session",
+      expect.any(Error),
+    );
+    const settings = createShortcutSettings(store);
+    expect(settings.get()).toBe(DEFAULT_SHORTCUT);
+    const seen: string[] = [];
+    const unsubscribe = settings.onChange((value) => seen.push(value));
+    settings.set("Alt+Shift+Command+J");
+    expect(settings.get()).toBe("Alt+Shift+Command+J");
+    expect(seen).toEqual(["Alt+Shift+Command+J"]);
+    unsubscribe();
+    settings.set("Alt+Shift+Command+O");
+    expect(seen).toEqual(["Alt+Shift+Command+J"]);
   });
 });

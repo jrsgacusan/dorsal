@@ -28,7 +28,9 @@ vi.mock("electron", () => {
 
 import { createTray } from "./tray";
 
-function setup(options: { visible?: boolean; active?: string | null } = {}) {
+function setup(
+  options: { visible?: boolean; active?: string | null; failed?: string | null } = {},
+) {
   const events = new EventEmitter();
   const visibility = {
     visible: options.visible ?? true,
@@ -39,11 +41,12 @@ function setup(options: { visible?: boolean; active?: string | null } = {}) {
   const shortcut = {
     current: options.active === undefined ? "Alt+Shift+Command+D" : options.active,
   };
+  const failed = { current: options.failed ?? null };
   const chooseShortcut = vi.fn();
   const quit = vi.fn();
   const tray = createTray({
     visibility,
-    shortcut: { active: () => shortcut.current },
+    shortcut: { active: () => shortcut.current, failed: () => failed.current },
     chooseShortcut,
     quit,
   });
@@ -72,6 +75,10 @@ function presets() {
   const submenu = latest()[1]?.submenu;
   if (!Array.isArray(submenu)) throw new Error("no shortcut submenu");
   return submenu as MenuItemConstructorOptions[];
+}
+
+function radios() {
+  return presets().filter((item) => item.type === "radio");
 }
 
 describe("createTray", () => {
@@ -104,18 +111,36 @@ describe("createTray", () => {
 
   it("checks the active shortcut preset", () => {
     setup({ active: "Alt+Shift+Command+O" });
-    expect(presets().map((item) => item.checked)).toEqual([false, true, false]);
-    expect(presets().map((item) => item.label)).toEqual(["⌥⇧⌘D", "⌥⇧⌘O", "⌥⇧⌘J"]);
+    expect(radios().map((item) => item.checked)).toEqual([false, true, false]);
+    expect(radios().map((item) => item.label)).toEqual(["⌥⇧⌘D", "⌥⇧⌘O", "⌥⇧⌘J"]);
   });
 
   it("checks no preset when no shortcut is active", () => {
     setup({ active: null });
-    expect(presets().map((item) => item.checked)).toEqual([false, false, false]);
+    expect(radios().map((item) => item.checked)).toEqual([false, false, false]);
+  });
+
+  it("says no shortcut is active when none registered", () => {
+    setup({ active: null });
+    expect(presets()[0]?.label).toBe("No shortcut: another app is using it");
+    expect(presets()[0]?.enabled).toBe(false);
+  });
+
+  it("names the shortcut another app is using", () => {
+    setup({ active: "Alt+Shift+Command+D", failed: "Alt+Shift+Command+O" });
+    expect(presets()[0]?.label).toBe("⌥⇧⌘O is used by another app");
+    expect(presets()[0]?.enabled).toBe(false);
+    expect(radios()).toHaveLength(3);
+  });
+
+  it("shows no notice when every shortcut works", () => {
+    setup({ active: "Alt+Shift+Command+D" });
+    expect(presets()).toHaveLength(3);
   });
 
   it("choosing a preset stores it", () => {
     const { chooseShortcut } = setup();
-    const click = presets()[2]?.click as () => void;
+    const click = radios()[2]?.click as () => void;
     click();
     expect(chooseShortcut).toHaveBeenCalledWith("Alt+Shift+Command+J");
   });
@@ -130,7 +155,7 @@ describe("createTray", () => {
     const { tray, shortcut } = setup({ active: "Alt+Shift+Command+D" });
     shortcut.current = "Alt+Shift+Command+O";
     tray.refresh();
-    expect(presets().map((item) => item.checked)).toEqual([false, true, false]);
+    expect(radios().map((item) => item.checked)).toEqual([false, true, false]);
   });
 
   it("calls quit when Quit Dorsal is clicked", () => {

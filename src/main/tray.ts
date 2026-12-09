@@ -7,6 +7,7 @@ import { SHORTCUT_CHOICES } from "./shortcut";
 export type TrayMenuInput = {
   visible: boolean;
   activeShortcut: string | null;
+  failedShortcut: string | null;
   toggle: () => void;
   chooseShortcut: (accelerator: string) => void;
   quit: () => void;
@@ -14,10 +15,23 @@ export type TrayMenuInput = {
 
 export type TrayDeps = {
   visibility: { state(): { visible: boolean }; toggle(): void; events: EventEmitter };
-  shortcut: { active(): string | null };
+  shortcut: { active(): string | null; failed(): string | null };
   chooseShortcut: (accelerator: string) => void;
   quit: () => void;
 };
+
+function shortcutNotices(input: TrayMenuInput): MenuItemConstructorOptions[] {
+  const notices: MenuItemConstructorOptions[] = [];
+  if (input.activeShortcut === null) {
+    notices.push({ label: "No shortcut: another app is using it", enabled: false });
+  }
+  if (input.failedShortcut !== null && input.failedShortcut !== input.activeShortcut) {
+    const failed = input.failedShortcut;
+    const label = SHORTCUT_CHOICES.find((choice) => choice.accelerator === failed)?.label ?? failed;
+    notices.push({ label: `${label} is used by another app`, enabled: false });
+  }
+  return notices;
+}
 
 export function trayMenuTemplate(input: TrayMenuInput): MenuItemConstructorOptions[] {
   return [
@@ -29,12 +43,15 @@ export function trayMenuTemplate(input: TrayMenuInput): MenuItemConstructorOptio
     },
     {
       label: "Shortcut",
-      submenu: SHORTCUT_CHOICES.map((choice) => ({
-        type: "radio" as const,
-        label: choice.label,
-        checked: choice.accelerator === input.activeShortcut,
-        click: () => input.chooseShortcut(choice.accelerator),
-      })),
+      submenu: [
+        ...shortcutNotices(input),
+        ...SHORTCUT_CHOICES.map((choice) => ({
+          type: "radio" as const,
+          label: choice.label,
+          checked: choice.accelerator === input.activeShortcut,
+          click: () => input.chooseShortcut(choice.accelerator),
+        })),
+      ],
     },
     { type: "separator" },
     { label: "Quit Dorsal", click: input.quit },
@@ -58,6 +75,7 @@ export function createTray(deps: TrayDeps): Tray & { refresh(): void } {
         trayMenuTemplate({
           visible: deps.visibility.state().visible,
           activeShortcut: deps.shortcut.active(),
+          failedShortcut: deps.shortcut.failed(),
           toggle: () => deps.visibility.toggle(),
           chooseShortcut: deps.chooseShortcut,
           quit: deps.quit,
