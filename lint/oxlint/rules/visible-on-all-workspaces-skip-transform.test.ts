@@ -11,6 +11,7 @@ ruleTester.run("visible-on-all-workspaces-skip-transform", visibleOnAllWorkspace
   valid: [
     "win.setVisibleOnAllWorkspaces(true, { visibleOnFullScreen: true, skipTransformProcessType: true })",
     "win.setVisibleOnAllWorkspaces(false, { skipTransformProcessType: true })",
+    'win.setVisibleOnAllWorkspaces(true, { "skipTransformProcessType": true })',
   ],
   invalid: [
     {
@@ -27,6 +28,18 @@ ruleTester.run("visible-on-all-workspaces-skip-transform", visibleOnAllWorkspace
     },
     {
       code: "win.setVisibleOnAllWorkspaces(true, opts)",
+      errors: [{ messageId: "missingSkipTransform" }],
+    },
+    {
+      code: 'win["setVisibleOnAllWorkspaces"](true)',
+      errors: [{ messageId: "missingSkipTransform" }],
+    },
+    {
+      code: "win[`setVisibleOnAllWorkspaces`](true, { visibleOnFullScreen: true })",
+      errors: [{ messageId: "missingSkipTransform" }],
+    },
+    {
+      code: "win.setVisibleOnAllWorkspaces(true, { skipTransformProcessType })",
       errors: [{ messageId: "missingSkipTransform" }],
     },
   ],
