@@ -26,6 +26,17 @@ function fakeExec(reply: {
   return { execFile, calls, flush: () => pending.splice(0).forEach((fire) => fire()) };
 }
 
+function queueExec(replies: Array<{ error?: Error; stdout?: string }>) {
+  const calls: Call[] = [];
+  const execFile: ExecFileLike = (file, args, options, callback) => {
+    calls.push({ file, args, options });
+    const reply = replies[calls.length - 1] ?? {};
+    queueMicrotask(() => callback(reply.error ?? null, reply.stdout ?? "", ""));
+    return undefined;
+  };
+  return { execFile, calls };
+}
+
 function runnerFor(exec: ReturnType<typeof fakeExec>) {
   return createOrcaRunner({ execFile: exec.execFile, findBinary: () => "/bin/orca" });
 }
@@ -181,5 +192,62 @@ describe("createOrcaRunner", () => {
     expect(call?.args).toEqual(ORCA_COMMANDS.status);
     expect(call?.options).toMatchObject({ timeout: 10000 });
     expect(call?.options).not.toHaveProperty("shell");
+  });
+
+  describe("openTerminal", () => {
+    const switchOk = { stdout: '{"id":"x","ok":true,"result":{}}' };
+
+    it("switches then raises", async () => {
+      const exec = queueExec([switchOk, { stdout: "" }]);
+      const runner = createOrcaRunner({ execFile: exec.execFile, findBinary: () => "/bin/orca" });
+      expect(await runner.openTerminal("term_a")).toEqual({ ok: true });
+      expect(exec.calls[0]).toMatchObject({
+        file: "/bin/orca",
+        args: ["terminal", "switch", "--terminal", "term_a", "--json"],
+      });
+      expect(exec.calls[1]).toMatchObject({
+        file: "/usr/bin/open",
+        args: ["-b", "com.stablyai.orca"],
+      });
+    });
+
+    it("does not raise when the handle is stale", async () => {
+      const exec = queueExec([
+        {
+          error: Object.assign(new Error("exit 1"), { code: 1 }),
+          stdout:
+            '{"id":"x","ok":false,"error":{"code":"terminal_handle_stale","message":"terminal_handle_stale"}}',
+        },
+      ]);
+      const runner = createOrcaRunner({ execFile: exec.execFile, findBinary: () => "/bin/orca" });
+      expect(await runner.openTerminal("term_a")).toEqual({
+        ok: false,
+        kind: "orca",
+        message: "terminal_handle_stale",
+      });
+      expect(exec.calls).toHaveLength(1);
+    });
+
+    it("reports a failed raise", async () => {
+      vi.spyOn(console, "error").mockImplementation(() => undefined);
+      const exec = queueExec([switchOk, { error: new Error("open failed") }]);
+      const runner = createOrcaRunner({ execFile: exec.execFile, findBinary: () => "/bin/orca" });
+      expect(await runner.openTerminal("term_a")).toEqual({
+        ok: false,
+        kind: "spawn",
+        message: "Couldn't bring Orca forward",
+      });
+    });
+
+    it("reports a missing CLI", async () => {
+      const exec = queueExec([]);
+      const runner = createOrcaRunner({ execFile: exec.execFile, findBinary: () => undefined });
+      expect(await runner.openTerminal("term_a")).toEqual({
+        ok: false,
+        kind: "not-installed",
+        message: "Orca CLI not found",
+      });
+      expect(exec.calls).toHaveLength(0);
+    });
   });
 });

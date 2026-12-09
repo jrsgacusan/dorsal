@@ -1,7 +1,7 @@
 import { execFile as nodeExecFile } from "node:child_process";
 import { z } from "zod";
 import { findOrcaBinary } from "./binary";
-import { ORCA_COMMANDS, type OrcaCommand } from "./commands";
+import { ORCA_COMMANDS, RAISE_ORCA, switchTerminalArgs, type OrcaCommand } from "./commands";
 import { EnvelopeSchema, RESULT_SCHEMAS, type OrcaResultFor } from "./schema";
 
 export type OrcaFailure = {
@@ -33,7 +33,7 @@ function failure(kind: OrcaFailure["kind"], message: string): OrcaFailure {
   return { ok: false, kind, message };
 }
 
-function parseReply(key: OrcaCommand, stdout: string): OrcaResult<unknown> {
+function parseReply(key: string, stdout: string, resultSchema?: z.ZodType): OrcaResult<unknown> {
   let json: unknown;
   try {
     json = JSON.parse(stdout);
@@ -49,7 +49,8 @@ function parseReply(key: OrcaCommand, stdout: string): OrcaResult<unknown> {
   if (!envelope.data.ok) {
     return failure("orca", envelope.data.error?.message ?? "Orca returned an error");
   }
-  const parsed = RESULT_SCHEMAS[key].safeParse(envelope.data.result);
+  if (!resultSchema) return { ok: true, result: envelope.data.result };
+  const parsed = resultSchema.safeParse(envelope.data.result);
   if (!parsed.success) {
     console.error("orca", key, "schema", z.prettifyError(parsed.error));
     return failure("schema", "Orca returned an unexpected reply");
@@ -69,28 +70,55 @@ export function createOrcaRunner(
   const timeout = deps.timeoutMs ?? TIMEOUT_MS;
   const inFlight = new Map<OrcaCommand, Promise<OrcaResult<unknown>>>();
 
+  function invoke(
+    label: string,
+    binary: string,
+    args: readonly string[],
+    resultSchema: z.ZodType | undefined,
+  ): Promise<OrcaResult<unknown>> {
+    return new Promise((resolve) => {
+      exec(binary, args, { timeout, maxBuffer: MAX_BUFFER }, (error, stdout, stderr) => {
+        if (error?.code === "ERR_CHILD_PROCESS_STDIO_MAXBUFFER") {
+          console.error("orca", label, "spawn", error.message, stderr);
+          return resolve(failure("spawn", "Orca returned too much output"));
+        }
+        if (error?.killed) return resolve(failure("timeout", "Orca timed out"));
+        if (!error) return resolve(parseReply(label, stdout, resultSchema));
+        const reply = parseReply(label, stdout, resultSchema);
+        if (!reply.ok && reply.kind === "orca") return resolve(reply);
+        console.error("orca", label, "spawn", error.message, stderr);
+        resolve(failure("spawn", "Orca CLI failed"));
+      });
+    });
+  }
+
   function execute(key: OrcaCommand): Promise<OrcaResult<unknown>> {
     const binary = findBinary();
     if (!binary) return Promise.resolve(failure("not-installed", "Orca CLI not found"));
+    return invoke(key, binary, ORCA_COMMANDS[key], RESULT_SCHEMAS[key]);
+  }
+
+  function raiseOrca(): Promise<{ ok: true } | OrcaFailure> {
     return new Promise((resolve) => {
       exec(
-        binary,
-        ORCA_COMMANDS[key],
+        RAISE_ORCA.file,
+        RAISE_ORCA.args,
         { timeout, maxBuffer: MAX_BUFFER },
-        (error, stdout, stderr) => {
-          if (error?.code === "ERR_CHILD_PROCESS_STDIO_MAXBUFFER") {
-            console.error("orca", key, "spawn", error.message, stderr);
-            return resolve(failure("spawn", "Orca returned too much output"));
-          }
-          if (error?.killed) return resolve(failure("timeout", "Orca timed out"));
-          if (!error) return resolve(parseReply(key, stdout));
-          const reply = parseReply(key, stdout);
-          if (!reply.ok && reply.kind === "orca") return resolve(reply);
-          console.error("orca", key, "spawn", error.message, stderr);
-          resolve(failure("spawn", "Orca CLI failed"));
+        (error, _stdout, stderr) => {
+          if (!error) return resolve({ ok: true });
+          console.error("orca", "raise", error.message, stderr);
+          resolve(failure("spawn", "Couldn't bring Orca forward"));
         },
       );
     });
+  }
+
+  async function openTerminal(handle: string): Promise<{ ok: true } | OrcaFailure> {
+    const binary = findBinary();
+    if (!binary) return failure("not-installed", "Orca CLI not found");
+    const switched = await invoke("terminal switch", binary, switchTerminalArgs(handle), undefined);
+    if (!switched.ok) return switched;
+    return raiseOrca();
   }
 
   function run<K extends OrcaCommand>(key: K): Promise<OrcaResult<OrcaResultFor<K>>> {
@@ -101,5 +129,5 @@ export function createOrcaRunner(
     return call as Promise<OrcaResult<OrcaResultFor<K>>>;
   }
 
-  return { run };
+  return { run, openTerminal };
 }
