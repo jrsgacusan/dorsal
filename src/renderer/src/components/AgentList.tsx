@@ -1,4 +1,4 @@
-import { ChevronUp } from "lucide-react";
+import { ChevronUp, Settings2 } from "lucide-react";
 import { useEffect, useId, useRef } from "react";
 import {
   GROUP_ORDER,
@@ -137,10 +137,12 @@ function Body({ view }: { view: AgentsView }) {
 export function AgentList({
   view,
   onCollapse,
+  onOpenSettings,
   layout,
 }: {
   view: AgentsView;
   onCollapse: () => void;
+  onOpenSettings: () => void;
   layout: Layout;
 }) {
   const corner = layout.anchor === "corner";
@@ -191,9 +193,18 @@ export function AgentList({
         <Button
           variant="ghost"
           size="icon-sm"
+          aria-label="Placement settings"
+          onClick={onOpenSettings}
+          className={`text-text-2 ${view.status === "ready" ? "" : "ml-auto"}`}
+        >
+          <Settings2 aria-hidden="true" />
+        </Button>
+        <Button
+          variant="ghost"
+          size="icon-sm"
           aria-label="Collapse to the tab"
           onClick={onCollapse}
-          className={`text-text-2 ${view.status === "ready" ? "" : "ml-auto"}`}
+          className="text-text-2"
         >
           <ChevronUp aria-hidden="true" />
         </Button>

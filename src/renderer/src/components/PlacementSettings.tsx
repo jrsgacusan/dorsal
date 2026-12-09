@@ -29,12 +29,14 @@ function Picker({
   label,
   items,
   value,
+  disabled,
   onValueChange,
   onOpenChange,
 }: {
   label: string;
   items: Item[];
-  value: string;
+  value: string | null;
+  disabled: boolean;
   onValueChange: (value: string) => void;
   onOpenChange: (open: boolean) => void;
 }) {
@@ -42,6 +44,7 @@ function Picker({
     <Select.Root
       items={items}
       value={value}
+      disabled={disabled}
       onValueChange={(next) => {
         if (next !== null) onValueChange(next);
       }}
@@ -96,7 +99,7 @@ export function PlacementSettings({
   corner = false,
 }: {
   displays: DisplayOption[];
-  placement: Placement;
+  placement: Placement | undefined;
   onChange: (next: Change) => void;
   onClose: () => void;
   corner?: boolean;
@@ -148,25 +151,31 @@ export function PlacementSettings({
         <Picker
           label="Display"
           items={displayItems(displays)}
-          value={placement.displayId === null ? MAIN : String(placement.displayId)}
-          onValueChange={(next) =>
+          value={
+            placement ? (placement.displayId === null ? MAIN : String(placement.displayId)) : null
+          }
+          disabled={!placement}
+          onValueChange={(next) => {
+            if (!placement) return;
             onChange({
               anchor: placement.anchor,
               displayId: next === MAIN ? null : Number(next),
-            })
-          }
+            });
+          }}
           onOpenChange={track}
         />
         <Picker
           label="Position"
           items={POSITIONS}
-          value={placement.anchor}
-          onValueChange={(next) =>
+          value={placement ? placement.anchor : null}
+          disabled={!placement}
+          onValueChange={(next) => {
+            if (!placement) return;
             onChange({
               anchor: next === "corner" ? "corner" : "menu-bar",
               displayId: placement.displayId,
-            })
-          }
+            });
+          }}
           onOpenChange={track}
         />
       </div>

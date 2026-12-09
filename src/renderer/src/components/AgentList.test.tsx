@@ -36,7 +36,14 @@ const mixed = ready(
 
 describe("AgentList", () => {
   it("renders groups in the order Needs you, Working, Done and hides empty groups", () => {
-    render(<AgentList layout={TAB} view={mixed} onCollapse={() => undefined} />);
+    render(
+      <AgentList
+        layout={TAB}
+        view={mixed}
+        onCollapse={() => undefined}
+        onOpenSettings={() => undefined}
+      />,
+    );
     const headings = screen.getAllByRole("heading", { level: 2 }).map((h) => h.textContent);
     expect(headings).toEqual(["Needs you 2", "Working 1", "Done 1"]);
     cleanup();
@@ -45,6 +52,7 @@ describe("AgentList", () => {
         layout={TAB}
         view={ready(row({ key: "w1", state: "working" }))}
         onCollapse={() => undefined}
+        onOpenSettings={() => undefined}
       />,
     );
     expect(screen.getAllByRole("heading", { level: 2 }).map((h) => h.textContent)).toEqual([
@@ -58,6 +66,7 @@ describe("AgentList", () => {
         layout={TAB}
         view={ready(row({ key: "a", state: "working" }))}
         onCollapse={() => undefined}
+        onOpenSettings={() => undefined}
       />,
     );
     const item = screen.getByRole("listitem");
@@ -76,6 +85,7 @@ describe("AgentList", () => {
         layout={TAB}
         view={ready(row({ key: "a", state: "working" }))}
         onCollapse={() => undefined}
+        onOpenSettings={() => undefined}
       />,
     );
     const item = screen.getByRole("listitem");
@@ -87,7 +97,14 @@ describe("AgentList", () => {
   });
 
   it("rows draw a solid focus ring", () => {
-    render(<AgentList layout={TAB} view={mixed} onCollapse={() => undefined} />);
+    render(
+      <AgentList
+        layout={TAB}
+        view={mixed}
+        onCollapse={() => undefined}
+        onOpenSettings={() => undefined}
+      />,
+    );
     const classes = screen.getAllByRole("listitem").map((item) => item.className.split(" "));
     for (const list of classes) {
       expect(list).toContain("focus-visible:outline-solid");
@@ -104,6 +121,7 @@ describe("AgentList", () => {
         layout={TAB}
         view={ready(row({ key: "a", state: "needs-you", updatedAt: null }))}
         onCollapse={() => undefined}
+        onOpenSettings={() => undefined}
       />,
     );
     expect(
@@ -112,7 +130,14 @@ describe("AgentList", () => {
   });
 
   it("every row is focusable", () => {
-    render(<AgentList layout={TAB} view={mixed} onCollapse={() => undefined} />);
+    render(
+      <AgentList
+        layout={TAB}
+        view={mixed}
+        onCollapse={() => undefined}
+        onOpenSettings={() => undefined}
+      />,
+    );
     for (const item of screen.getAllByRole("listitem")) expect(item.tabIndex).toBe(0);
   });
 
@@ -122,6 +147,7 @@ describe("AgentList", () => {
         layout={TAB}
         view={ready(row({ key: "f", state: "done", failed: true }))}
         onCollapse={() => undefined}
+        onOpenSettings={() => undefined}
       />,
     );
     const item = screen.getByRole("listitem");
@@ -131,12 +157,26 @@ describe("AgentList", () => {
   });
 
   it("shows No agents running in Orca when empty", () => {
-    render(<AgentList layout={TAB} view={ready()} onCollapse={() => undefined} />);
+    render(
+      <AgentList
+        layout={TAB}
+        view={ready()}
+        onCollapse={() => undefined}
+        onOpenSettings={() => undefined}
+      />,
+    );
     expect(screen.getByText("No agents running in Orca")).not.toBeNull();
   });
 
   it("shows Loading agents… while loading", () => {
-    render(<AgentList layout={TAB} view={{ status: "loading" }} onCollapse={() => undefined} />);
+    render(
+      <AgentList
+        layout={TAB}
+        view={{ status: "loading" }}
+        onCollapse={() => undefined}
+        onOpenSettings={() => undefined}
+      />,
+    );
     expect(screen.getByText("Loading agents…")).not.toBeNull();
   });
 
@@ -146,6 +186,7 @@ describe("AgentList", () => {
         layout={TAB}
         view={{ status: "orca-not-running", message: "Orca isn't running" }}
         onCollapse={() => undefined}
+        onOpenSettings={() => undefined}
       />,
     );
     expect(screen.getByText("Orca isn't running")).not.toBeNull();
@@ -158,6 +199,7 @@ describe("AgentList", () => {
         layout={TAB}
         view={{ status: "orca-not-running", message: "Orca CLI not found" }}
         onCollapse={() => undefined}
+        onOpenSettings={() => undefined}
       />,
     );
     expect(screen.getByText("Orca CLI not found")).not.toBeNull();
@@ -171,6 +213,7 @@ describe("AgentList", () => {
         layout={TAB}
         view={{ status: "error", message: "Orca timed out" }}
         onCollapse={() => undefined}
+        onOpenSettings={() => undefined}
       />,
     );
     expect(screen.getByText("Can't read Orca")).not.toBeNull();
@@ -179,23 +222,58 @@ describe("AgentList", () => {
 
   it("Escape and the Collapse to the tab button call onCollapse", () => {
     const onCollapse = vi.fn();
-    render(<AgentList layout={TAB} view={mixed} onCollapse={onCollapse} />);
+    render(
+      <AgentList
+        layout={TAB}
+        view={mixed}
+        onCollapse={onCollapse}
+        onOpenSettings={() => undefined}
+      />,
+    );
     fireEvent.keyDown(screen.getAllByRole("listitem")[0] as HTMLElement, { key: "Escape" });
     expect(onCollapse).toHaveBeenCalledTimes(1);
     fireEvent.click(screen.getByRole("button", { name: "Collapse to the tab" }));
     expect(onCollapse).toHaveBeenCalledTimes(2);
   });
 
+  it("the header has a Placement settings button", () => {
+    const onOpenSettings = vi.fn();
+    render(
+      <AgentList
+        layout={TAB}
+        view={mixed}
+        onCollapse={() => undefined}
+        onOpenSettings={onOpenSettings}
+      />,
+    );
+    fireEvent.click(screen.getByRole("button", { name: "Placement settings" }));
+    expect(onOpenSettings).toHaveBeenCalledTimes(1);
+  });
+
   it("ignores other keys", () => {
     const onCollapse = vi.fn();
-    render(<AgentList layout={TAB} view={mixed} onCollapse={onCollapse} />);
+    render(
+      <AgentList
+        layout={TAB}
+        view={mixed}
+        onCollapse={onCollapse}
+        onOpenSettings={() => undefined}
+      />,
+    );
     fireEvent.keyDown(screen.getAllByRole("listitem")[0] as HTMLElement, { key: "a" });
     expect(onCollapse).not.toHaveBeenCalled();
   });
 
   it("Escape collapses when focus is on the body", () => {
     const onCollapse = vi.fn();
-    render(<AgentList layout={TAB} view={mixed} onCollapse={onCollapse} />);
+    render(
+      <AgentList
+        layout={TAB}
+        view={mixed}
+        onCollapse={onCollapse}
+        onOpenSettings={() => undefined}
+      />,
+    );
     (document.activeElement as HTMLElement | null)?.blur();
     fireEvent.keyDown(document.body, { key: "Escape" });
     expect(onCollapse).toHaveBeenCalledTimes(1);
@@ -203,13 +281,21 @@ describe("AgentList", () => {
 
   it("Escape collapses after the focused row is removed", () => {
     const onCollapse = vi.fn();
-    const { rerender } = render(<AgentList layout={TAB} view={mixed} onCollapse={onCollapse} />);
+    const { rerender } = render(
+      <AgentList
+        layout={TAB}
+        view={mixed}
+        onCollapse={onCollapse}
+        onOpenSettings={() => undefined}
+      />,
+    );
     (screen.getAllByRole("listitem")[0] as HTMLElement).focus();
     rerender(
       <AgentList
         layout={TAB}
         view={{ status: "orca-not-running", message: "Orca isn't running" }}
         onCollapse={onCollapse}
+        onOpenSettings={() => undefined}
       />,
     );
     fireEvent.keyDown(document.body, { key: "Escape" });
@@ -218,25 +304,50 @@ describe("AgentList", () => {
 
   it("other keys do nothing", () => {
     const onCollapse = vi.fn();
-    render(<AgentList layout={TAB} view={mixed} onCollapse={onCollapse} />);
+    render(
+      <AgentList
+        layout={TAB}
+        view={mixed}
+        onCollapse={onCollapse}
+        onOpenSettings={() => undefined}
+      />,
+    );
     fireEvent.keyDown(document.body, { key: "a" });
     expect(onCollapse).not.toHaveBeenCalled();
   });
 
   it("the listener is removed on unmount", () => {
     const onCollapse = vi.fn();
-    const { unmount } = render(<AgentList layout={TAB} view={mixed} onCollapse={onCollapse} />);
+    const { unmount } = render(
+      <AgentList
+        layout={TAB}
+        view={mixed}
+        onCollapse={onCollapse}
+        onOpenSettings={() => undefined}
+      />,
+    );
     unmount();
     fireEvent.keyDown(document.body, { key: "Escape" });
     expect(onCollapse).not.toHaveBeenCalled();
   });
 
   it("Tab moves through every row in order", () => {
-    render(<AgentList layout={TAB} view={mixed} onCollapse={() => undefined} />);
+    render(
+      <AgentList
+        layout={TAB}
+        view={mixed}
+        onCollapse={() => undefined}
+        onOpenSettings={() => undefined}
+      />,
+    );
     const region = screen.getByRole("region", { name: "Dorsal agents" });
     const stops = Array.from(region.querySelectorAll<HTMLElement>("[tabindex='0'], button"));
     const items = within(region).getAllByRole("listitem");
-    expect(stops).toEqual([screen.getByRole("button", { name: "Collapse to the tab" }), ...items]);
+    expect(stops).toEqual([
+      screen.getByRole("button", { name: "Placement settings" }),
+      screen.getByRole("button", { name: "Collapse to the tab" }),
+      ...items,
+    ]);
     expect(items.map((item) => item.textContent?.includes("title"))).toEqual([
       true,
       true,
@@ -257,7 +368,12 @@ describe("AgentList", () => {
 
   it("the body is capped by the layout's maxHeight", () => {
     const { container } = render(
-      <AgentList layout={{ ...TAB, maxHeight: 500 }} view={mixed} onCollapse={() => undefined} />,
+      <AgentList
+        layout={{ ...TAB, maxHeight: 500 }}
+        view={mixed}
+        onCollapse={() => undefined}
+        onOpenSettings={() => undefined}
+      />,
     );
     const body = container.querySelector(".overflow-y-auto") as HTMLElement;
     expect(body.style.maxHeight).toBe("456px");
@@ -267,6 +383,7 @@ describe("AgentList", () => {
         layout={{ ...CAPSULE, maxHeight: 500 }}
         view={mixed}
         onCollapse={() => undefined}
+        onOpenSettings={() => undefined}
       />,
     );
     const capsuleBody = capsule.container.querySelector(".overflow-y-auto") as HTMLElement;
@@ -274,7 +391,14 @@ describe("AgentList", () => {
   });
 
   it("the corner list is round on all corners", () => {
-    render(<AgentList layout={CAPSULE} view={mixed} onCollapse={() => undefined} />);
+    render(
+      <AgentList
+        layout={CAPSULE}
+        view={mixed}
+        onCollapse={() => undefined}
+        onOpenSettings={() => undefined}
+      />,
+    );
     const classes = screen.getByRole("region", { name: "Dorsal agents" }).className.split(" ");
     expect(classes).toContain("rounded-[16px]");
     expect(classes.some((name) => name.startsWith("before:"))).toBe(false);

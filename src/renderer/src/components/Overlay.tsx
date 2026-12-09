@@ -12,6 +12,7 @@ export function Overlay({
   displays,
   placement,
   settingsRequest,
+  onSettingsOpened,
   onPlacementChange,
   setSize,
   setExpanded,
@@ -19,8 +20,9 @@ export function Overlay({
   view: AgentsView;
   layout: Layout;
   displays: DisplayOption[];
-  placement: Placement;
+  placement: Placement | undefined;
   settingsRequest: number;
+  onSettingsOpened: () => void;
   onPlacementChange: (next: { anchor: Layout["anchor"]; displayId: number | null }) => void;
   setSize: (size: { width: number; height: number }) => void;
   setExpanded: (expanded: boolean) => void;
@@ -50,6 +52,8 @@ export function Overlay({
 
   const setExpandedRef = useRef(setExpanded);
   setExpandedRef.current = setExpanded;
+  const settingsOpenedRef = useRef(onSettingsOpened);
+  settingsOpenedRef.current = onSettingsOpened;
   const handled = useRef(0);
 
   useEffect(() => {
@@ -57,11 +61,17 @@ export function Overlay({
     handled.current = settingsRequest;
     setMode("settings");
     setExpandedRef.current(true);
+    settingsOpenedRef.current();
   }, [settingsRequest]);
 
   function change(next: "pill" | "list" | "settings") {
     setMode(next);
     setExpanded(next !== "pill");
+  }
+
+  function openSettings() {
+    change("settings");
+    onSettingsOpened();
   }
 
   return (
@@ -77,7 +87,12 @@ export function Overlay({
           />
         )}
         {mode === "list" && (
-          <AgentList view={view} layout={layout} onCollapse={() => change("pill")} />
+          <AgentList
+            view={view}
+            layout={layout}
+            onCollapse={() => change("pill")}
+            onOpenSettings={openSettings}
+          />
         )}
         {mode === "pill" && (
           <Pill view={view} layout={layout} expanded={false} onToggle={() => change("list")} />

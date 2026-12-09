@@ -1,13 +1,10 @@
 import { QueryClientProvider, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useSubscription } from "@trpc/tanstack-react-query";
 import { useCallback, useEffect, useState } from "react";
-import type { Placement } from "../../shared/layout";
 import { Overlay } from "@/components/Overlay";
 import { useAgentsView } from "@/hooks/useAgentsView";
 import { useLayout } from "@/hooks/useLayout";
 import { createClient, createQueryClient, TRPCProvider, useTRPC } from "@/lib/trpc";
-
-const NO_PLACEMENT: Placement = { anchor: "menu-bar", displayId: null, displayLabel: null };
 
 function Connected() {
   const trpc = useTRPC();
@@ -20,6 +17,7 @@ function Connected() {
   const placement = useQuery(trpc.settings.placement.queryOptions());
   const setPlacement = useMutation(
     trpc.settings.setPlacement.mutationOptions({
+      onError: (error) => console.error("placement change failed", error),
       onSuccess: () =>
         Promise.all([
           queryClient.invalidateQueries({ queryKey: trpc.displays.list.queryKey() }),
@@ -38,10 +36,13 @@ function Connected() {
       },
     }),
   );
-  useEffect(() => {
+  const refreshPlacement = useCallback(() => {
     void queryClient.invalidateQueries({ queryKey: trpc.displays.list.queryKey() });
     void queryClient.invalidateQueries({ queryKey: trpc.settings.placement.queryKey() });
-  }, [layout, queryClient, trpc]);
+  }, [queryClient, trpc]);
+  useEffect(() => {
+    refreshPlacement();
+  }, [layout, refreshPlacement]);
   const { mutate: mutateSize } = size;
   const { mutate: mutateExpanded } = expanded;
   const setSize = useCallback(
@@ -57,8 +58,9 @@ function Connected() {
       view={view}
       layout={layout}
       displays={displays.data ?? []}
-      placement={placement.data ?? NO_PLACEMENT}
+      placement={placement.data}
       settingsRequest={settingsRequest}
+      onSettingsOpened={refreshPlacement}
       onPlacementChange={(next) => setPlacement.mutate(next)}
       setSize={setSize}
       setExpanded={setExpanded}

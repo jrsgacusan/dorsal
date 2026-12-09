@@ -12,13 +12,13 @@ const DISPLAYS: DisplayOption[] = [
 
 const PLACEMENT: Placement = { anchor: "menu-bar", displayId: null, displayLabel: null };
 
-function mount(overrides: { placement?: Placement; displays?: DisplayOption[] } = {}) {
+function mount(overrides: { placement?: Placement | undefined; displays?: DisplayOption[] } = {}) {
   const onChange = vi.fn();
   const onClose = vi.fn();
   const view = render(
     <PlacementSettings
       displays={overrides.displays ?? DISPLAYS}
-      placement={overrides.placement ?? PLACEMENT}
+      placement={"placement" in overrides ? overrides.placement : PLACEMENT}
       onChange={onChange}
       onClose={onClose}
     />,
@@ -93,5 +93,39 @@ describe("PlacementSettings", () => {
       fireEvent.keyDown(document.activeElement as Element, { key: "Escape" });
     });
     expect(onClose).not.toHaveBeenCalled();
+  });
+
+  it("pickers are disabled until the placement has loaded", () => {
+    mount({ placement: undefined });
+    for (const name of ["Display", "Position"]) {
+      const trigger = screen.getByRole("combobox", { name });
+      expect(
+        trigger.hasAttribute("data-disabled") || trigger.getAttribute("aria-disabled") === "true",
+      ).toBe(true);
+    }
+  });
+
+  it("after choosing with Enter, Escape closes the view", async () => {
+    const { onChange, onClose } = mount();
+    const trigger = screen.getByRole("combobox", { name: "Position" });
+    await act(async () => {
+      trigger.focus();
+    });
+    await act(async () => {
+      fireEvent.keyDown(trigger, { key: "ArrowDown" });
+    });
+    await screen.findByRole("listbox");
+    await act(async () => {
+      fireEvent.keyDown(document.activeElement as Element, { key: "ArrowDown" });
+    });
+    await act(async () => {
+      fireEvent.keyDown(document.activeElement as Element, { key: "Enter" });
+    });
+    expect(onChange).toHaveBeenCalledTimes(1);
+    expect(onClose).not.toHaveBeenCalled();
+    await act(async () => {
+      fireEvent.keyDown(document, { key: "Escape" });
+    });
+    expect(onClose).toHaveBeenCalledTimes(1);
   });
 });

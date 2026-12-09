@@ -8,6 +8,7 @@ const BASE = {
   displays: [{ id: 1, label: "LG", main: true, connected: true }],
   placement: { anchor: "menu-bar", displayId: null, displayLabel: null } as const,
   settingsRequest: 0,
+  onSettingsOpened: () => undefined,
   onPlacementChange: () => undefined,
 };
 const TAB: Layout = { anchor: "menu-bar", shape: "tab", maxHeight: 600, notch: null };
@@ -234,5 +235,44 @@ describe("Overlay", () => {
     fireEvent.click(screen.getByRole("button", { name: "Close placement settings" }));
     rerender(<Overlay {...props} />);
     expect(screen.queryByRole("region", { name: "Placement settings" })).toBeNull();
+  });
+
+  it("the list header opens settings and takes the keyboard", () => {
+    const setExpanded = vi.fn();
+    const onSettingsOpened = vi.fn();
+    render(
+      <Overlay
+        {...BASE}
+        onSettingsOpened={onSettingsOpened}
+        layout={TAB}
+        view={view}
+        setSize={() => undefined}
+        setExpanded={setExpanded}
+      />,
+    );
+    fireEvent.click(screen.getByRole("button", { name: /Show agents/ }));
+    fireEvent.click(screen.getByRole("button", { name: "Placement settings" }));
+    expect(screen.getByRole("region", { name: "Placement settings" })).not.toBeNull();
+    expect(screen.queryByRole("region", { name: "Dorsal agents" })).toBeNull();
+    expect(setExpanded).toHaveBeenLastCalledWith(true);
+    expect(onSettingsOpened).toHaveBeenCalledTimes(1);
+  });
+
+  it("open-settings while the list is open switches to settings", () => {
+    const onSettingsOpened = vi.fn();
+    const props = {
+      ...BASE,
+      onSettingsOpened,
+      layout: TAB,
+      view,
+      setSize: () => undefined,
+      setExpanded: () => undefined,
+    };
+    const { rerender } = render(<Overlay {...props} />);
+    fireEvent.click(screen.getByRole("button", { name: /Show agents/ }));
+    rerender(<Overlay {...props} settingsRequest={1} />);
+    expect(screen.getByRole("region", { name: "Placement settings" })).not.toBeNull();
+    expect(screen.queryByRole("region", { name: "Dorsal agents" })).toBeNull();
+    expect(onSettingsOpened).toHaveBeenCalledTimes(1);
   });
 });
