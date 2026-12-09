@@ -6,6 +6,7 @@ import type { OpenResult } from "../../shared/agents";
 import { Overlay } from "@/components/Overlay";
 import { useAgentsView } from "@/hooks/useAgentsView";
 import { useLayout } from "@/hooks/useLayout";
+import { usePrefersReducedMotion } from "@/hooks/usePrefersReducedMotion";
 import { useVisibility } from "@/hooks/useVisibility";
 import { createClient, createQueryClient, TRPCProvider, useTRPC } from "@/lib/trpc";
 
@@ -131,10 +132,11 @@ function Connected() {
 export function App() {
   const [queryClient] = useState(createQueryClient);
   const [trpcClient] = useState(createClient);
+  const reduce = usePrefersReducedMotion();
   return (
     <QueryClientProvider client={queryClient}>
       <TRPCProvider trpcClient={trpcClient} queryClient={queryClient}>
-        <MotionConfig reducedMotion="user">
+        <MotionConfig reducedMotion={reduce ? "always" : "never"}>
           <Connected />
         </MotionConfig>
       </TRPCProvider>
