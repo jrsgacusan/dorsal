@@ -1,6 +1,6 @@
 import { createRequire } from "node:module";
 
-type PanelAddon = { makeNonActivating(handle: Buffer): boolean };
+type PanelAddon = Pick<typeof import("@dorsal/panel"), "makeNonActivating">;
 
 export type PanelResult = { ok: true } | { ok: false; reason: string };
 

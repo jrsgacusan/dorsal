@@ -41,8 +41,11 @@ export function createPillWindow(): BrowserWindow {
   });
 
   const rendererUrl = process.env["ELECTRON_RENDERER_URL"];
-  if (rendererUrl) void win.loadURL(rendererUrl);
-  else void win.loadFile(join(import.meta.dirname, "../renderer/index.html"));
+  const target = rendererUrl ?? join(import.meta.dirname, "../renderer/index.html");
+  const loaded = rendererUrl ? win.loadURL(rendererUrl) : win.loadFile(target);
+  loaded.catch((error: unknown) => {
+    console.error("pill renderer failed to load", target, error);
+  });
 
   return win;
 }

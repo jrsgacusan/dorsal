@@ -1,23 +1,29 @@
-type Deps = {
+export type Deps<P extends { showInactive(): void }, T> = {
   requestLock(): boolean;
   quit(): void;
   hideDock(): void;
   onSecondInstance(handler: () => void): void;
   whenReady(): Promise<void>;
-  createPill(): { showInactive(): void };
-  createTray(pill: unknown): void;
+  createPill(): P;
+  createTray(pill: P): T;
 };
 
-export async function start(deps: Deps): Promise<void> {
+export type Running<P, T> = { pill: P; tray: T };
+
+export async function start<P extends { showInactive(): void }, T>(
+  deps: Deps<P, T>,
+): Promise<Running<P, T> | undefined> {
   if (!deps.requestLock()) {
     deps.quit();
-    return;
+    return undefined;
   }
+  let pill: P | undefined;
+  deps.onSecondInstance(() => {
+    pill?.showInactive();
+  });
   deps.hideDock();
   await deps.whenReady();
-  const pill = deps.createPill();
-  deps.createTray(pill);
-  deps.onSecondInstance(() => {
-    pill.showInactive();
-  });
+  pill = deps.createPill();
+  const tray = deps.createTray(pill);
+  return { pill, tray };
 }

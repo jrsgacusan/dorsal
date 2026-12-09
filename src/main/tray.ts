@@ -17,12 +17,15 @@ export function trayMenuTemplate(
 }
 
 export function createTray(pill: Pill, quit: () => void): Tray {
-  const image = nativeImage.createFromPath(
-    join(import.meta.dirname, "../../resources/trayTemplate.png"),
-  );
+  const iconPath = join(import.meta.dirname, "../../resources/trayTemplate.png");
+  const image = nativeImage.createFromPath(iconPath);
   image.setTemplateImage(true);
   const tray = new Tray(image);
   tray.setToolTip("Dorsal");
+  if (image.isEmpty()) {
+    console.error("tray icon missing at", iconPath);
+    tray.setTitle("Dorsal");
+  }
 
   const rebuild = () => {
     tray.setContextMenu(Menu.buildFromTemplate(trayMenuTemplate(pill.isVisible(), toggle, quit)));

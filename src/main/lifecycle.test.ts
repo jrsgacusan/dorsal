@@ -13,6 +13,7 @@ function makeDeps(lock: boolean) {
   const calls: string[] = [];
   let secondInstance: () => void = () => undefined;
   const pill = { showInactive: vi.fn() };
+  const tray = { id: "tray" };
   const deps = {
     requestLock: vi.fn(() => lock),
     quit: vi.fn(() => {
@@ -29,15 +30,16 @@ function makeDeps(lock: boolean) {
       return Promise.resolve();
     }),
     createPill: vi.fn(() => pill),
-    createTray: vi.fn(),
+    createTray: vi.fn((): { id: string } => tray),
   };
-  return { deps, calls, pill, fireSecondInstance: () => secondInstance() };
+  return { deps, calls, pill, tray, fireSecondInstance: () => secondInstance() };
 }
 
 describe("start", () => {
   it("quits without creating anything when the lock is taken", async () => {
     const { deps } = makeDeps(false);
-    await start(deps);
+    expect(await start(deps)).toBeUndefined();
+    expect(deps.onSecondInstance).not.toHaveBeenCalled();
     expect(deps.quit).toHaveBeenCalledTimes(1);
     expect(deps.whenReady).not.toHaveBeenCalled();
     expect(deps.hideDock).not.toHaveBeenCalled();
@@ -60,6 +62,43 @@ describe("start", () => {
     fireSecondInstance();
     expect(pill.showInactive).toHaveBeenCalledTimes(1);
     expect(deps.createPill).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe("start lifecycle", () => {
+  it("resolves to the pill and the tray the deps created", async () => {
+    const { deps, pill, tray } = makeDeps(true);
+    const running = await start(deps);
+    expect(running?.pill).toBe(pill);
+    expect(running?.tray).toBe(tray);
+    expect(deps.createTray).toHaveBeenCalledWith(pill);
+  });
+
+  it("registers the second-instance handler before ready and ignores it until the pill exists", async () => {
+    const { deps, pill, fireSecondInstance } = makeDeps(true);
+    let release: () => void = () => undefined;
+    deps.whenReady.mockImplementation(
+      () =>
+        new Promise<void>((resolve) => {
+          release = resolve;
+        }),
+    );
+    const started = start(deps);
+    expect(deps.onSecondInstance).toHaveBeenCalledTimes(1);
+    expect(() => fireSecondInstance()).not.toThrow();
+    expect(pill.showInactive).not.toHaveBeenCalled();
+    release();
+    await started;
+    fireSecondInstance();
+    expect(pill.showInactive).toHaveBeenCalledTimes(1);
+  });
+
+  it("rejects when creating the pill throws", async () => {
+    const { deps } = makeDeps(true);
+    deps.createPill.mockImplementation(() => {
+      throw new Error("boom");
+    });
+    await expect(start(deps)).rejects.toThrow("boom");
   });
 });
 
