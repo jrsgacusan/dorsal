@@ -1,0 +1,6 @@
+id: no-comments-css
+language: css
+severity: error
+message: "no-comments: comments and suppression directives are not allowed in this repo"
+rule:
+  kind: comment

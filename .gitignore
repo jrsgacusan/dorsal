@@ -7,9 +7,11 @@ test-results/
 playwright-report/
 .worktrees/
 docs/
+/.superpowers/
 *.log
 .DS_Store
 .env
 .env.*
 .claude/workflow.local.json
 .claude/settings.local.json
+native/*/build/

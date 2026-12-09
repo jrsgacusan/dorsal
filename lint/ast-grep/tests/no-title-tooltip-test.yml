@@ -1,0 +1,8 @@
+id: no-title-tooltip
+valid:
+  - <span aria-label="x" />
+  - <Card title="x" />
+  - <Dialog.Title>x</Dialog.Title>
+invalid:
+  - <span title="x" />
+  - <button title="x">y</button>

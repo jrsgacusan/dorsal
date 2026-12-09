@@ -1,0 +1,10 @@
+packages:
+  - "native/*"
+allowBuilds:
+  electron: true
+  esbuild: true
+  "@ast-grep/cli": true
+  electron-winstaller: false
+minimumReleaseAgeExclude:
+  - electron@45.6.2
+  - node-gyp@13.2.0

@@ -10,6 +10,8 @@ Always-on-top macOS overlay (Electron) that shows what Orca's coding agents are 
 - Use established, modern libraries before writing our own UI, state or Electron plumbing.
 - Orca CLI calls live in one module and never use launch, create, rm, hooks or plugin install.
 - Never add a `Co-Authored-By` trailer to commits.
+- Run `pnpm check` before every commit. It runs oxfmt, oxlint, ast-grep scan and test, `tsc -b` and Vitest, and CI runs the same command.
+- Lint rules live in `lint/`: ast-grep YAML rules with tests in `lint/ast-grep`, logic rules in the oxlint plugin in `lint/oxlint`.
 
 ## Work Source
 

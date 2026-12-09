@@ -1,0 +1,6 @@
+id: no-comments-objc
+valid:
+  - static int f(void) { return 0; }
+invalid:
+  - "static int f(void) { return 0; } // objc"
+  - "- (void)y { /* z */ }"

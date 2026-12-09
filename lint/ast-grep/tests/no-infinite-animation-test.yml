@@ -1,0 +1,12 @@
+id: no-infinite-animation
+valid:
+  - ".a { animation: pulse 1s ease 3; }"
+  - ".a { animation: infinite-spin 1s; }"
+  - ".a { animation-name: infiniteness; }"
+invalid:
+  - ".a { animation: spin 1s linear infinite; }"
+  - ".a { animation-iteration-count: infinite; }"
+  - ".a { animation-iteration-count: INFINITE; }"
+  - ".a { -webkit-animation: spin 1s infinite; }"
+  - ".a { animation: a 1s, b 1s infinite; }"
+  - "@theme { --animate-wiggle: wiggle 1s ease-in-out infinite; }"

@@ -1,0 +1,30 @@
+id: no-electron-notification
+language: tsx
+severity: error
+message: Electron Notification is not allowed; show attention in the pill instead.
+files: ["src/**"]
+rule:
+  any:
+    - kind: import_specifier
+      has:
+        field: name
+        regex: ^Notification$
+      inside:
+        kind: import_statement
+        stopBy: end
+        has:
+          field: source
+          regex: ^["']electron["']$
+    - kind: shorthand_property_identifier_pattern
+      regex: ^Notification$
+      inside:
+        kind: variable_declarator
+        stopBy: end
+        has:
+          field: value
+          regex: ^require\(["']electron["']\)$
+    - kind: member_expression
+      has:
+        field: property
+        regex: ^Notification$
+    - pattern: new Notification($$$A)

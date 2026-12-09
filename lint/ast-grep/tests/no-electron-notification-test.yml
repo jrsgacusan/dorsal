@@ -1,0 +1,13 @@
+id: no-electron-notification
+valid:
+  - import { app } from 'electron'
+  - const n = notifications.length
+invalid:
+  - import { Notification } from 'electron'
+  - import { app, Notification } from "electron"
+  - new electron.Notification({})
+  - const { Notification } = require("electron")
+  - |-
+    import * as el from "electron"
+    new el.Notification({})
+  - new Notification("done")

@@ -1,0 +1,5 @@
+id: no-comments-html
+valid:
+  - <div>text</div>
+invalid:
+  - <div><!-- h --></div>

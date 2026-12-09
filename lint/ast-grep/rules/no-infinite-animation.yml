@@ -1,0 +1,12 @@
+id: no-infinite-animation
+language: css
+severity: error
+message: Infinite animations keep the overlay repainting; use a finite iteration count.
+files: ["src/renderer/**"]
+rule:
+  kind: declaration
+  all:
+    - has:
+        kind: property_name
+        regex: (?i)^((-webkit-)?animation(-iteration-count)?|--animate-.*)$
+    - regex: (?i)(^|[^-\w])infinite($|[^-\w])

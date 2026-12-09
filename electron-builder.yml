@@ -1,0 +1,14 @@
+appId: dev.dorsal.app
+productName: Dorsal
+npmRebuild: false
+asarUnpack:
+  - "**/*.node"
+files:
+  - out/**
+  - resources/**
+  - package.json
+mac:
+  identity: "-"
+  target: dir
+  extendInfo:
+    LSUIElement: true

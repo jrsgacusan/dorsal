@@ -1,0 +1,15 @@
+id: no-infinite-animation-class
+valid:
+  - <div className="animate-in" />
+  - <div className="animate-in fade-in" />
+  - const label = "Spinner"
+  - "const t = { repeat: 3 }"
+invalid:
+  - <div className="animate-spin" />
+  - <div className="h-2 animate-pulse" />
+  - "const t = { repeat: Infinity }"
+  - const b = cva("animate-spin")
+  - const c = cn("x", "animate-ping")
+  - <div className="[animation:spin_1s_infinite]" />
+  - '<div style={{ animationIterationCount: "infinite" }} />'
+  - '<div style={{ animation: "spin 1s infinite" }} />'

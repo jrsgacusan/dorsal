@@ -1,0 +1,58 @@
+{
+  "name": "dorsal",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "main": "./out/main/index.js",
+  "scripts": {
+    "dev": "pnpm build:native && pnpm electron:install && electron-vite dev",
+    "build": "pnpm build:native && pnpm electron:install && electron-vite build",
+    "electron:install": "install-electron",
+    "format": "oxfmt",
+    "format:check": "oxfmt --check",
+    "lint": "oxlint --type-aware --deny-warnings",
+    "sg:scan": "ast-grep scan",
+    "sg:test": "ast-grep test --skip-snapshot-tests",
+    "typecheck": "tsc -b",
+    "test": "vitest run",
+    "check": "pnpm format:check && pnpm lint && pnpm sg:scan && pnpm sg:test && pnpm typecheck && pnpm test",
+    "build:native": "pnpm --filter @dorsal/panel build",
+    "package": "pnpm build && electron-builder --mac dir"
+  },
+  "dependencies": {
+    "@base-ui/react": "^1.9.0",
+    "@dorsal/panel": "workspace:*",
+    "class-variance-authority": "^0.7.1",
+    "clsx": "^2.1.1",
+    "lucide-react": "^1.89.0",
+    "react": "19.3.1",
+    "react-dom": "19.3.1",
+    "tailwind-merge": "^3.7.3"
+  },
+  "devDependencies": {
+    "@ast-grep/cli": "0.51.3",
+    "@oxlint/plugins": "1.97.0",
+    "@tailwindcss/vite": "4.3.5",
+    "@testing-library/dom": "^10.4.2",
+    "@testing-library/react": "^16.3.3",
+    "@types/node": "^24.0.0",
+    "@types/react": "^19.3.3",
+    "@types/react-dom": "^19.3.0",
+    "@vitejs/plugin-react": "^6.3.1",
+    "electron": "45.6.2",
+    "electron-builder": "26.18.0",
+    "electron-vite": "6.0.0",
+    "happy-dom": "^21.0.4",
+    "oxfmt": "0.82.0",
+    "oxlint": "1.97.0",
+    "oxlint-tsgolint": "7.0.2009",
+    "tailwindcss": "4.3.5",
+    "typescript": "7.0.2",
+    "vite": "8.4.2",
+    "vitest": "5.1.2"
+  },
+  "engines": {
+    "node": ">=24"
+  },
+  "packageManager": "pnpm@12.23.0"
+}

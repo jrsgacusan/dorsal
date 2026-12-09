@@ -1,0 +1,5 @@
+id: no-select
+valid:
+  - const a = <Select />
+invalid:
+  - const a = <select><option /></select>
