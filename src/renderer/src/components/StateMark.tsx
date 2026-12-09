@@ -4,6 +4,7 @@ export type MarkKind = AgentState | "failed";
 
 const COLOR: Record<MarkKind, string> = {
   "needs-you": "#F5B544",
+  "your-turn": "#B4B6BE",
   working: "#6B97F2",
   done: "#71747D",
   failed: "#EE7C73",
@@ -42,7 +43,7 @@ export function StateMark({ kind, className }: { kind: MarkKind; className?: str
           strokeLinecap="round"
         />
       )}
-      {kind === "done" && (
+      {(kind === "done" || kind === "your-turn") && (
         <path
           d="M5.2 8.2l2 2 3.6-4"
           stroke={color}

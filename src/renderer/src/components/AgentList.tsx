@@ -1,6 +1,7 @@
 import { ArrowUpRight, ChevronUp, Settings2 } from "lucide-react";
 import { LayoutGroup, motion } from "motion/react";
 import { memo, useEffect, useId, useRef, useState } from "react";
+import type { KeyboardEvent as ReactKeyboardEvent, MouseEvent as ReactMouseEvent } from "react";
 import {
   GROUP_ORDER,
   type AgentRow,
@@ -27,12 +28,14 @@ const SHADOW_ROOM = 24;
 
 const GROUP_LABEL: Record<AgentState, string> = {
   "needs-you": "Needs you",
+  "your-turn": "Your turn",
   working: "Working",
   done: "Done",
 };
 
 const STATE_WORDS: Record<AgentState, string> = {
   "needs-you": "needs you",
+  "your-turn": "your turn",
   working: "working",
   done: "done",
 };
@@ -47,7 +50,9 @@ type RowProps = {
   time: string;
   delay: number;
   enter: boolean;
+  focused: boolean;
   onOpen: (terminal: string) => Promise<OpenResult>;
+  onSeen: (agent: AgentRow) => void;
 };
 
 const ROW_FIELDS: Record<keyof AgentRow, true> = {
@@ -68,11 +73,13 @@ function sameRow(previous: RowProps, next: RowProps): boolean {
   return (
     ROW_FIELD_NAMES.every((field) => previous.agent[field] === next.agent[field]) &&
     previous.time === next.time &&
-    previous.onOpen === next.onOpen
+    previous.onOpen === next.onOpen &&
+    previous.onSeen === next.onSeen &&
+    previous.focused === next.focused
   );
 }
 
-const Row = memo(function Row({ agent, time, delay, enter, onOpen }: RowProps) {
+const Row = memo(function Row({ agent, time, delay, enter, focused, onOpen, onSeen }: RowProps) {
   const id = useId();
   const reduceMotion = usePrefersReducedMotion();
   const [opening, setOpening] = useState<{ pending: boolean; error: string | null }>({
@@ -80,6 +87,24 @@ const Row = memo(function Row({ agent, time, delay, enter, onOpen }: RowProps) {
     error: null,
   });
   const inFlight = useRef(false);
+  const itemRef = useRef<HTMLLIElement>(null);
+
+  useEffect(() => {
+    if (!focused) return;
+    itemRef.current?.focus();
+    itemRef.current?.scrollIntoView?.({ block: "nearest" });
+  }, [focused]);
+
+  function onClick(event: ReactMouseEvent<HTMLLIElement>) {
+    if ((event.target as HTMLElement).closest("button")) return;
+    onSeen(agent);
+  }
+
+  function onKeyDown(event: ReactKeyboardEvent<HTMLLIElement>) {
+    if (event.target !== event.currentTarget) return;
+    if (event.key !== "Enter" && event.key !== " ") return;
+    onSeen(agent);
+  }
   const terminal = agent.terminal;
 
   async function open() {
@@ -100,11 +125,15 @@ const Row = memo(function Row({ agent, time, delay, enter, onOpen }: RowProps) {
   const entrance = reduceMotion ? { opacity: 0 } : { opacity: 0, y: 4 };
   const place = [agent.repo, agent.worktree].filter(Boolean).join(" · ");
   const done = agent.state === "done";
+  const bright = agent.state !== "done";
   const labelIds = [`${id}-title`, `${id}-state`];
   if (place) labelIds.push(`${id}-place`);
   if (time) labelIds.push(`${id}-time`);
   return (
     <motion.li
+      ref={itemRef}
+      onClick={onClick}
+      onKeyDown={onKeyDown}
       layoutId={agent.key}
       layout="position"
       transition={reduceMotion ? INSTANT : OPEN_SPRING}
@@ -120,7 +149,7 @@ const Row = memo(function Row({ agent, time, delay, enter, onOpen }: RowProps) {
         <div className="flex items-baseline gap-2">
           <span
             id={`${id}-title`}
-            className={`truncate text-[13px] ${done ? "font-medium text-text-2" : "font-semibold text-text-1"}`}
+            className={`truncate text-[13px] ${bright ? "font-semibold text-text-1" : "font-medium text-text-2"}`}
           >
             {agent.title}
           </span>
@@ -194,14 +223,18 @@ function Group({
   now,
   firstIndex,
   stagger,
+  focusKey,
   onOpen,
+  onSeen,
 }: {
   state: AgentState;
   agents: AgentRow[];
   now: number;
   firstIndex: number;
   stagger: boolean;
+  focusKey: string | null;
   onOpen: (terminal: string) => Promise<OpenResult>;
+  onSeen: (agent: AgentRow) => void;
 }) {
   if (agents.length === 0) return null;
   return (
@@ -219,7 +252,9 @@ function Group({
             time={relativeTime(agent.updatedAt, now)}
             delay={stagger ? rowDelay(firstIndex + index) : 0}
             enter={stagger}
+            focused={agent.key === focusKey}
             onOpen={onOpen}
+            onSeen={onSeen}
           />
         ))}
       </ul>
@@ -239,11 +274,15 @@ function Message({ heading, detail }: { heading: string; detail?: string }) {
 function Body({
   view,
   stagger,
+  focusKey,
   onOpen,
+  onSeen,
 }: {
   view: AgentsView;
   stagger: boolean;
+  focusKey: string | null;
   onOpen: (terminal: string) => Promise<OpenResult>;
+  onSeen: (agent: AgentRow) => void;
 }) {
   switch (view.status) {
     case "loading":
@@ -273,7 +312,9 @@ function Body({
                 0,
               )}
               stagger={stagger}
+              focusKey={focusKey}
               onOpen={onOpen}
+              onSeen={onSeen}
             />
           ))}
         </LayoutGroup>
@@ -286,12 +327,16 @@ export function AgentList({
   onCollapse,
   onOpenSettings,
   onOpen,
+  onSeen,
+  focusKey = null,
   layout,
 }: {
   view: AgentsView;
   onCollapse: () => void;
   onOpenSettings: () => void;
   onOpen: (terminal: string) => Promise<OpenResult>;
+  onSeen: (agent: AgentRow) => void;
+  focusKey?: string | null;
   layout: Layout;
 }) {
   const ref = useRef<HTMLElement>(null);
@@ -304,8 +349,8 @@ export function AgentList({
   }, [view.status]);
 
   useEffect(() => {
-    ref.current?.focus();
-  }, []);
+    if (focusKey === null) ref.current?.focus();
+  }, [focusKey]);
 
   const collapseRef = useRef(onCollapse);
   collapseRef.current = onCollapse;
@@ -362,7 +407,13 @@ export function AgentList({
         </Button>
       </header>
       <ScrollArea className="p-1.5" style={{ maxHeight: bodyMaxHeight(layout) }}>
-        <Body view={view} stagger={firstRender.current} onOpen={onOpen} />
+        <Body
+          view={view}
+          stagger={firstRender.current}
+          focusKey={focusKey}
+          onOpen={onOpen}
+          onSeen={onSeen}
+        />
       </ScrollArea>
     </section>
   );
