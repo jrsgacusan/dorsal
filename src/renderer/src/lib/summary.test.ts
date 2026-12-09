@@ -13,6 +13,7 @@ function agent(state: AgentState, index: number): AgentRow {
     lastMessage: "",
     updatedAt: null,
     terminal: null,
+    sessionId: null,
   };
 }
 

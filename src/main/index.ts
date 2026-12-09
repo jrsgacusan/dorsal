@@ -1,7 +1,8 @@
 import { EventEmitter } from "node:events";
-import { app, globalShortcut, screen } from "electron";
+import { app, globalShortcut, screen, shell } from "electron";
 import type { Tray } from "electron";
 import { createIPCHandler } from "electron-trpc/main";
+import { watchConversation } from "./agents/conversation";
 import { createPoller } from "./agents/poller";
 import { createAppRouter } from "./ipc/router";
 import { start } from "./lifecycle";
@@ -106,6 +107,15 @@ start({
         visibility,
         commands,
         orca,
+        conversation: {
+          watch: (id, signal) =>
+            watchConversation(
+              { readAgent: orca.readAgent, status: () => orca.run("status") },
+              id,
+              signal,
+            ),
+        },
+        links: { open: (url) => shell.openExternal(url) },
         displays: () =>
           listDisplays(screen.getAllDisplays(), screen.getPrimaryDisplay().id, settings.get()),
         settings,

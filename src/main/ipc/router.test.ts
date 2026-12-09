@@ -1,7 +1,7 @@
 import { EventEmitter } from "node:events";
 import { initTRPC } from "@trpc/server";
 import { describe, expect, it, vi } from "vitest";
-import type { AgentRow, AgentsView } from "../../shared/agents";
+import type { AgentRow, AgentsView, ChatView } from "../../shared/agents";
 import type { DisplayOption, Layout, Placement } from "../../shared/layout";
 import { createAppRouter } from "./router";
 
@@ -15,7 +15,7 @@ const connected: DisplayOption[] = [
   { id: 2, label: "Built-in", main: true, connected: true },
 ];
 
-function agent(terminal: string | null): AgentRow {
+function agent(terminal: string | null, sessionId: string | null = null): AgentRow {
   return {
     key: terminal ?? "k",
     state: "working",
@@ -26,6 +26,7 @@ function agent(terminal: string | null): AgentRow {
     lastMessage: "",
     updatedAt: null,
     terminal,
+    sessionId,
   };
 }
 
@@ -59,6 +60,22 @@ function setup(
       }),
     ),
   };
+  const watched: { sessionId: string; signal: AbortSignal }[] = [];
+  const conversation = {
+    watch: vi.fn(async function* (
+      sessionId: string,
+      signal: AbortSignal,
+    ): AsyncGenerator<ChatView> {
+      watched.push({ sessionId, signal });
+      yield { status: "loading" };
+      yield { status: "ready", turns: [{ role: "user", text: "hi" }], limited: false, at: 1 };
+      await new Promise<void>((resolve) => {
+        if (signal.aborted) return resolve();
+        signal.addEventListener("abort", () => resolve(), { once: true });
+      });
+    }),
+  };
+  const links = { open: vi.fn(async (): Promise<void> => undefined) };
   const visibilityEvents = new EventEmitter();
   const visibility = {
     state: () => ({ visible: true, seq: 0 }),
@@ -71,6 +88,8 @@ function setup(
     visibility,
     commands,
     orca,
+    conversation,
+    links,
     displays: () => options.displays ?? connected,
     settings,
   });
@@ -82,6 +101,9 @@ function setup(
     overlay,
     settings,
     orca,
+    conversation,
+    links,
+    watched,
     visibility,
     visibilityEvents,
     createCaller,
@@ -161,6 +183,73 @@ describe("app router", () => {
       ok: false,
       message: "terminal_handle_stale",
     });
+  });
+
+  it("conversation streams the watcher's views", async () => {
+    const view: AgentsView = { status: "ready", agents: [agent("term_a", "s-1")], at: 1 };
+    const { createCaller, conversation } = setup(view);
+    const controller = new AbortController();
+    const stream = await createCaller({}, { signal: controller.signal }).agents.conversation({
+      sessionId: "s-1",
+    });
+    const iterator = stream[Symbol.asyncIterator]();
+    expect(await iterator.next()).toEqual({ done: false, value: { status: "loading" } });
+    expect(await iterator.next()).toEqual({
+      done: false,
+      value: { status: "ready", turns: [{ role: "user", text: "hi" }], limited: false, at: 1 },
+    });
+    expect(conversation.watch).toHaveBeenCalledWith("s-1", expect.any(AbortSignal));
+    controller.abort();
+  });
+
+  it("conversation ends with an error when the session is unknown", async () => {
+    const view: AgentsView = { status: "ready", agents: [agent("term_a", "s-1")], at: 1 };
+    const { createCaller, conversation } = setup(view);
+    const stream = await createCaller({}).agents.conversation({ sessionId: "gone" });
+    const iterator = stream[Symbol.asyncIterator]();
+    expect(await iterator.next()).toEqual({
+      done: false,
+      value: { status: "error", message: "That agent is no longer in Orca" },
+    });
+    expect((await iterator.next()).done).toBe(true);
+    expect(conversation.watch).not.toHaveBeenCalled();
+  });
+
+  it("conversation stops the watcher when unsubscribed", async () => {
+    const view: AgentsView = { status: "ready", agents: [agent("term_a", "s-1")], at: 1 };
+    const { createCaller, watched } = setup(view);
+    const controller = new AbortController();
+    const stream = await createCaller({}, { signal: controller.signal }).agents.conversation({
+      sessionId: "s-1",
+    });
+    const iterator = stream[Symbol.asyncIterator]();
+    await iterator.next();
+    await iterator.next();
+    const pending = iterator.next();
+    expect(watched[0]?.signal.aborted).toBe(false);
+    controller.abort();
+    expect((await pending).done).toBe(true);
+    expect(watched[0]?.signal.aborted).toBe(true);
+  });
+
+  it("links.open opens http and https and mailto", async () => {
+    const { createCaller, links } = setup();
+    for (const url of ["http://example.com/", "https://example.com/a?b=1", "mailto:a@b.co"]) {
+      expect(await createCaller({}).links.open({ url })).toEqual({ ok: true });
+      expect(links.open).toHaveBeenLastCalledWith(url);
+    }
+    expect(links.open).toHaveBeenCalledTimes(3);
+  });
+
+  it("links.open refuses other protocols", async () => {
+    const { createCaller, links } = setup();
+    for (const url of ["javascript:alert(1)", "file:///etc/passwd", "not a url"]) {
+      expect(await createCaller({}).links.open({ url })).toEqual({
+        ok: false,
+        message: "That link can't be opened",
+      });
+    }
+    expect(links.open).not.toHaveBeenCalled();
   });
 
   it("setInteractive forwards the boolean and rejects a non-boolean", async () => {

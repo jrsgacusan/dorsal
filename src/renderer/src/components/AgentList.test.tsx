@@ -60,6 +60,7 @@ function row(overrides: Partial<AgentRow> & Pick<AgentRow, "key" | "state">): Ag
     lastMessage: `message ${overrides.key}`,
     updatedAt: AT - 4 * 60_000,
     terminal: `term_${overrides.key}`,
+    sessionId: `session_${overrides.key}`,
     ...overrides,
   };
 }
@@ -75,6 +76,8 @@ function scrollViewport(container: HTMLElement): HTMLElement {
 
 const noOpen = async () => ({ ok: true as const });
 
+const noChat = () => undefined;
+
 const mixed = ready(
   row({ key: "d1", state: "done" }),
   row({ key: "w1", state: "working" }),
@@ -87,6 +90,7 @@ describe("AgentList", () => {
     render(
       <AgentList
         onOpen={noOpen}
+        onChat={noChat}
         layout={TAB}
         view={mixed}
         onCollapse={() => undefined}
@@ -99,6 +103,7 @@ describe("AgentList", () => {
     render(
       <AgentList
         onOpen={noOpen}
+        onChat={noChat}
         layout={TAB}
         view={ready(row({ key: "w1", state: "working" }))}
         onCollapse={() => undefined}
@@ -114,6 +119,7 @@ describe("AgentList", () => {
     render(
       <AgentList
         onOpen={noOpen}
+        onChat={noChat}
         layout={TAB}
         view={ready(row({ key: "a", state: "working" }))}
         onCollapse={() => undefined}
@@ -134,6 +140,7 @@ describe("AgentList", () => {
     render(
       <AgentList
         onOpen={noOpen}
+        onChat={noChat}
         layout={TAB}
         view={ready(row({ key: "a", state: "working" }))}
         onCollapse={() => undefined}
@@ -152,6 +159,7 @@ describe("AgentList", () => {
     render(
       <AgentList
         onOpen={noOpen}
+        onChat={noChat}
         layout={TAB}
         view={mixed}
         onCollapse={() => undefined}
@@ -172,6 +180,7 @@ describe("AgentList", () => {
     render(
       <AgentList
         onOpen={noOpen}
+        onChat={noChat}
         layout={TAB}
         view={ready(row({ key: "a", state: "needs-you", updatedAt: null }))}
         onCollapse={() => undefined}
@@ -187,6 +196,7 @@ describe("AgentList", () => {
     render(
       <AgentList
         onOpen={noOpen}
+        onChat={noChat}
         layout={TAB}
         view={mixed}
         onCollapse={() => undefined}
@@ -200,6 +210,7 @@ describe("AgentList", () => {
     render(
       <AgentList
         onOpen={noOpen}
+        onChat={noChat}
         layout={TAB}
         view={ready(row({ key: "f", state: "done", failed: true }))}
         onCollapse={() => undefined}
@@ -216,6 +227,7 @@ describe("AgentList", () => {
     render(
       <AgentList
         onOpen={noOpen}
+        onChat={noChat}
         layout={TAB}
         view={ready()}
         onCollapse={() => undefined}
@@ -229,6 +241,7 @@ describe("AgentList", () => {
     render(
       <AgentList
         onOpen={noOpen}
+        onChat={noChat}
         layout={TAB}
         view={{ status: "loading" }}
         onCollapse={() => undefined}
@@ -242,6 +255,7 @@ describe("AgentList", () => {
     render(
       <AgentList
         onOpen={noOpen}
+        onChat={noChat}
         layout={TAB}
         view={{ status: "orca-not-running", message: "Orca isn't running" }}
         onCollapse={() => undefined}
@@ -256,6 +270,7 @@ describe("AgentList", () => {
     render(
       <AgentList
         onOpen={noOpen}
+        onChat={noChat}
         layout={TAB}
         view={{ status: "orca-not-running", message: "Orca CLI not found" }}
         onCollapse={() => undefined}
@@ -271,6 +286,7 @@ describe("AgentList", () => {
     render(
       <AgentList
         onOpen={noOpen}
+        onChat={noChat}
         layout={TAB}
         view={{ status: "error", message: "Orca timed out" }}
         onCollapse={() => undefined}
@@ -286,6 +302,7 @@ describe("AgentList", () => {
     render(
       <AgentList
         onOpen={noOpen}
+        onChat={noChat}
         layout={TAB}
         view={mixed}
         onCollapse={onCollapse}
@@ -303,6 +320,7 @@ describe("AgentList", () => {
     render(
       <AgentList
         onOpen={noOpen}
+        onChat={noChat}
         layout={TAB}
         view={mixed}
         onCollapse={() => undefined}
@@ -318,6 +336,7 @@ describe("AgentList", () => {
     render(
       <AgentList
         onOpen={noOpen}
+        onChat={noChat}
         layout={TAB}
         view={mixed}
         onCollapse={onCollapse}
@@ -333,6 +352,7 @@ describe("AgentList", () => {
     render(
       <AgentList
         onOpen={noOpen}
+        onChat={noChat}
         layout={TAB}
         view={mixed}
         onCollapse={onCollapse}
@@ -349,6 +369,7 @@ describe("AgentList", () => {
     const { rerender } = render(
       <AgentList
         onOpen={noOpen}
+        onChat={noChat}
         layout={TAB}
         view={mixed}
         onCollapse={onCollapse}
@@ -359,6 +380,7 @@ describe("AgentList", () => {
     rerender(
       <AgentList
         onOpen={noOpen}
+        onChat={noChat}
         layout={TAB}
         view={{ status: "orca-not-running", message: "Orca isn't running" }}
         onCollapse={onCollapse}
@@ -374,6 +396,7 @@ describe("AgentList", () => {
     render(
       <AgentList
         onOpen={noOpen}
+        onChat={noChat}
         layout={TAB}
         view={mixed}
         onCollapse={onCollapse}
@@ -389,6 +412,7 @@ describe("AgentList", () => {
     const { unmount } = render(
       <AgentList
         onOpen={noOpen}
+        onChat={noChat}
         layout={TAB}
         view={mixed}
         onCollapse={onCollapse}
@@ -404,6 +428,7 @@ describe("AgentList", () => {
     render(
       <AgentList
         onOpen={noOpen}
+        onChat={noChat}
         layout={TAB}
         view={mixed}
         onCollapse={() => undefined}
@@ -443,6 +468,7 @@ describe("AgentList", () => {
     const { container } = render(
       <AgentList
         onOpen={noOpen}
+        onChat={noChat}
         layout={{ ...TAB, maxHeight: 500 }}
         view={mixed}
         onCollapse={() => undefined}
@@ -455,6 +481,7 @@ describe("AgentList", () => {
     const capsule = render(
       <AgentList
         onOpen={noOpen}
+        onChat={noChat}
         layout={{ ...CAPSULE, maxHeight: 500 }}
         view={mixed}
         onCollapse={() => undefined}
@@ -478,6 +505,7 @@ describe("AgentList", () => {
       const { container } = render(
         <AgentList
           onOpen={noOpen}
+          onChat={noChat}
           layout={layout}
           view={mixed}
           onCollapse={() => undefined}
@@ -494,6 +522,7 @@ describe("AgentList", () => {
     render(
       <AgentList
         onOpen={noOpen}
+        onChat={noChat}
         layout={CAPSULE}
         view={mixed}
         onCollapse={() => undefined}
@@ -512,6 +541,7 @@ describe("AgentList", () => {
     render(
       <AgentList
         onOpen={noOpen}
+        onChat={noChat}
         layout={TAB}
         view={mixed}
         onCollapse={() => undefined}
@@ -526,6 +556,7 @@ describe("AgentList", () => {
     render(
       <AgentList
         onOpen={noOpen}
+        onChat={noChat}
         layout={TAB}
         view={ready(row({ key: "a", state: "working" }))}
         onCollapse={() => undefined}
@@ -540,6 +571,7 @@ describe("AgentList", () => {
       return (
         <AgentList
           onOpen={noOpen}
+          onChat={noChat}
           layout={TAB}
           view={view}
           onCollapse={() => undefined}
@@ -673,6 +705,7 @@ describe("AgentList", () => {
           onCollapse={() => undefined}
           onOpenSettings={() => undefined}
           onOpen={onOpen}
+          onChat={noChat}
         />,
       );
     }
@@ -784,6 +817,7 @@ describe("AgentList", () => {
           onCollapse={() => undefined}
           onOpenSettings={() => undefined}
           onOpen={onOpen}
+          onChat={noChat}
         />
       );
       const { rerender } = render(view("term_a"));
@@ -823,6 +857,100 @@ describe("AgentList", () => {
       renderRow(one, onOpen);
       fireEvent.click(screen.getByRole("button", { name: "Open in Orca: title a" }));
       expect(await screen.findByText("Couldn't open in Orca: boom")).not.toBeNull();
+    });
+  });
+
+  describe("Open chat", () => {
+    function renderChatRow(
+      agent: AgentRow,
+      props: {
+        onChat?: (key: string) => void;
+        onOpen?: (terminal: string) => Promise<{ ok: true } | { ok: false; message: string }>;
+        initialScrollTop?: number;
+        onScrollTopChange?: (top: number) => void;
+      } = {},
+    ) {
+      return render(
+        <AgentList
+          layout={TAB}
+          view={ready(agent)}
+          onCollapse={() => undefined}
+          onOpenSettings={() => undefined}
+          onOpen={props.onOpen ?? noOpen}
+          onChat={props.onChat ?? noChat}
+          initialScrollTop={props.initialScrollTop}
+          onScrollTopChange={props.onScrollTopChange}
+        />,
+      );
+    }
+
+    const one = row({ key: "a", state: "working" });
+
+    it("clicking a row opens its chat", () => {
+      const onChat = vi.fn();
+      renderChatRow(one, { onChat });
+      fireEvent.click(screen.getByRole("listitem"));
+      expect(onChat).toHaveBeenCalledTimes(1);
+      expect(onChat).toHaveBeenCalledWith("a");
+    });
+
+    it("Enter on a focused row opens its chat", () => {
+      const onChat = vi.fn();
+      renderChatRow(one, { onChat });
+      const item = screen.getByRole("listitem");
+      item.focus();
+      fireEvent.keyDown(item, { key: "Enter" });
+      expect(onChat).toHaveBeenCalledWith("a");
+      fireEvent.keyDown(item, { key: " " });
+      expect(onChat).toHaveBeenCalledTimes(2);
+    });
+
+    it("other keys on a row do not open its chat", () => {
+      const onChat = vi.fn();
+      renderChatRow(one, { onChat });
+      fireEvent.keyDown(screen.getByRole("listitem"), { key: "a" });
+      expect(onChat).not.toHaveBeenCalled();
+    });
+
+    it("Enter on the Open in Orca button does not open the chat", () => {
+      const onChat = vi.fn();
+      renderChatRow(one, { onChat });
+      fireEvent.keyDown(screen.getByRole("button", { name: "Open in Orca: title a" }), {
+        key: "Enter",
+      });
+      expect(onChat).not.toHaveBeenCalled();
+    });
+
+    it("clicking Open in Orca does not open the chat", () => {
+      const onChat = vi.fn();
+      const onOpen = vi.fn(noOpen);
+      renderChatRow(one, { onChat, onOpen });
+      fireEvent.click(screen.getByRole("button", { name: "Open in Orca: title a" }));
+      expect(onOpen).toHaveBeenCalledWith("term_a");
+      expect(onChat).not.toHaveBeenCalled();
+    });
+
+    it("a row without a session does not open chat", () => {
+      const onChat = vi.fn();
+      renderChatRow(row({ key: "a", state: "working", sessionId: null }), { onChat });
+      const item = screen.getByRole("listitem");
+      fireEvent.click(item);
+      fireEvent.keyDown(item, { key: "Enter" });
+      expect(onChat).not.toHaveBeenCalled();
+    });
+
+    it("restores the saved scroll position", () => {
+      const { container } = renderChatRow(one, { initialScrollTop: 120 });
+      expect(scrollViewport(container).scrollTop).toBe(120);
+    });
+
+    it("reports the scroll position as it changes", () => {
+      const onScrollTopChange = vi.fn();
+      const { container } = renderChatRow(one, { onScrollTopChange });
+      const viewport = scrollViewport(container);
+      viewport.scrollTop = 64;
+      fireEvent.scroll(viewport);
+      expect(onScrollTopChange).toHaveBeenLastCalledWith(64);
     });
   });
 });

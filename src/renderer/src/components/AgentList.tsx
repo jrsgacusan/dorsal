@@ -1,6 +1,7 @@
 import { ArrowUpRight, ChevronUp, Settings2 } from "lucide-react";
 import { LayoutGroup, motion } from "motion/react";
-import { memo, useEffect, useId, useRef, useState } from "react";
+import { memo, useEffect, useId, useLayoutEffect, useRef, useState } from "react";
+import type { KeyboardEvent as ReactKeyboardEvent, MouseEvent } from "react";
 import {
   GROUP_ORDER,
   type AgentRow,
@@ -25,7 +26,7 @@ const CAPSULE_INSET = 16;
 const SCROLL_PADDING = 12;
 const SHADOW_ROOM = 24;
 
-const GROUP_LABEL: Record<AgentState, string> = {
+export const GROUP_LABEL: Record<AgentState, string> = {
   "needs-you": "Needs you",
   working: "Working",
   done: "Done",
@@ -37,7 +38,7 @@ const STATE_WORDS: Record<AgentState, string> = {
   done: "done",
 };
 
-function bodyMaxHeight(layout: Layout): number {
+export function bodyMaxHeight(layout: Layout): number {
   const inset = layout.anchor === "corner" ? CAPSULE_INSET : 0;
   return Math.max(0, layout.maxHeight - HEADER_HEIGHT - SCROLL_PADDING - SHADOW_ROOM - inset);
 }
@@ -48,6 +49,7 @@ type RowProps = {
   delay: number;
   enter: boolean;
   onOpen: (terminal: string) => Promise<OpenResult>;
+  onChat: (key: string) => void;
 };
 
 const ROW_FIELDS: Record<keyof AgentRow, true> = {
@@ -60,6 +62,7 @@ const ROW_FIELDS: Record<keyof AgentRow, true> = {
   lastMessage: true,
   updatedAt: true,
   terminal: true,
+  sessionId: true,
 };
 
 const ROW_FIELD_NAMES = Object.keys(ROW_FIELDS) as (keyof AgentRow)[];
@@ -68,11 +71,12 @@ function sameRow(previous: RowProps, next: RowProps): boolean {
   return (
     ROW_FIELD_NAMES.every((field) => previous.agent[field] === next.agent[field]) &&
     previous.time === next.time &&
-    previous.onOpen === next.onOpen
+    previous.onOpen === next.onOpen &&
+    previous.onChat === next.onChat
   );
 }
 
-const Row = memo(function Row({ agent, time, delay, enter, onOpen }: RowProps) {
+const Row = memo(function Row({ agent, time, delay, enter, onOpen, onChat }: RowProps) {
   const id = useId();
   const reduceMotion = usePrefersReducedMotion();
   const [opening, setOpening] = useState<{ pending: boolean; error: string | null }>({
@@ -97,6 +101,23 @@ const Row = memo(function Row({ agent, time, delay, enter, onOpen }: RowProps) {
     setOpening({ pending: false, error });
   }
 
+  function openChat() {
+    if (agent.sessionId) onChat(agent.key);
+  }
+
+  function onClick(event: MouseEvent<HTMLLIElement>) {
+    if (event.target instanceof Element && event.target.closest("button")) return;
+    if (window.getSelection()?.toString()) return;
+    openChat();
+  }
+
+  function onKeyDown(event: ReactKeyboardEvent<HTMLLIElement>) {
+    if (event.target !== event.currentTarget) return;
+    if (event.key !== "Enter" && event.key !== " ") return;
+    event.preventDefault();
+    openChat();
+  }
+
   const entrance = reduceMotion ? { opacity: 0 } : { opacity: 0, y: 4 };
   const place = [agent.repo, agent.worktree].filter(Boolean).join(" · ");
   const done = agent.state === "done";
@@ -111,6 +132,8 @@ const Row = memo(function Row({ agent, time, delay, enter, onOpen }: RowProps) {
       initial={enter ? entrance : false}
       animate={{ opacity: 1, y: 0, transition: { ...FADE_IN, delay } }}
       tabIndex={0}
+      onClick={onClick}
+      onKeyDown={onKeyDown}
       aria-labelledby={labelIds.join(" ")}
       aria-describedby={agent.lastMessage ? `${id}-message` : undefined}
       className="group relative flex gap-2.5 rounded-[10px] px-3 py-2 outline-hidden hover:bg-row-hover focus-visible:bg-row-hover focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-offset-2 focus-visible:outline-focus"
@@ -195,6 +218,7 @@ function Group({
   firstIndex,
   stagger,
   onOpen,
+  onChat,
 }: {
   state: AgentState;
   agents: AgentRow[];
@@ -202,6 +226,7 @@ function Group({
   firstIndex: number;
   stagger: boolean;
   onOpen: (terminal: string) => Promise<OpenResult>;
+  onChat: (key: string) => void;
 }) {
   if (agents.length === 0) return null;
   return (
@@ -220,6 +245,7 @@ function Group({
             delay={stagger ? rowDelay(firstIndex + index) : 0}
             enter={stagger}
             onOpen={onOpen}
+            onChat={onChat}
           />
         ))}
       </ul>
@@ -240,10 +266,12 @@ function Body({
   view,
   stagger,
   onOpen,
+  onChat,
 }: {
   view: AgentsView;
   stagger: boolean;
   onOpen: (terminal: string) => Promise<OpenResult>;
+  onChat: (key: string) => void;
 }) {
   switch (view.status) {
     case "loading":
@@ -274,6 +302,7 @@ function Body({
               )}
               stagger={stagger}
               onOpen={onOpen}
+              onChat={onChat}
             />
           ))}
         </LayoutGroup>
@@ -286,15 +315,27 @@ export function AgentList({
   onCollapse,
   onOpenSettings,
   onOpen,
+  onChat,
+  initialScrollTop = 0,
+  onScrollTopChange,
   layout,
 }: {
   view: AgentsView;
   onCollapse: () => void;
   onOpenSettings: () => void;
   onOpen: (terminal: string) => Promise<OpenResult>;
+  onChat: (key: string) => void;
+  initialScrollTop?: number;
+  onScrollTopChange?: (top: number) => void;
   layout: Layout;
 }) {
   const ref = useRef<HTMLElement>(null);
+  const viewport = useRef<HTMLDivElement>(null);
+  const restoreTop = useRef(initialScrollTop);
+
+  useLayoutEffect(() => {
+    if (restoreTop.current > 0 && viewport.current) viewport.current.scrollTop = restoreTop.current;
+  }, []);
   const { needs } = countStates(view);
 
   const firstRender = useRef(true);
@@ -361,8 +402,13 @@ export function AgentList({
           <ChevronUp aria-hidden="true" />
         </Button>
       </header>
-      <ScrollArea className="p-1.5" style={{ maxHeight: bodyMaxHeight(layout) }}>
-        <Body view={view} stagger={firstRender.current} onOpen={onOpen} />
+      <ScrollArea
+        className="p-1.5"
+        viewportRef={viewport}
+        onViewportScroll={(event) => onScrollTopChange?.(event.currentTarget.scrollTop)}
+        style={{ maxHeight: bodyMaxHeight(layout) }}
+      >
+        <Body view={view} stagger={firstRender.current} onOpen={onOpen} onChat={onChat} />
       </ScrollArea>
     </section>
   );

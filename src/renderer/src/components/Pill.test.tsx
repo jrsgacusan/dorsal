@@ -26,6 +26,7 @@ function ready(...states: AgentState[]): AgentsView {
     lastMessage: "",
     updatedAt: null,
     terminal: null,
+    sessionId: null,
   }));
   return { status: "ready", agents, at: 0 };
 }

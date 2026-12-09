@@ -32,6 +32,7 @@ describe("toAgentRows", () => {
       lastMessage: "Running the checkout tests.",
       updatedAt: 1796823000000,
       terminal: "term_a1",
+      sessionId: "session-a1",
     });
   });
 
@@ -54,6 +55,7 @@ describe("toAgentRows", () => {
       lastMessage: "",
       updatedAt: null,
       terminal: "term_a1",
+      sessionId: null,
     });
     expect(rows[2]).toMatchObject({ repo: "", worktree: "" });
   });
@@ -80,8 +82,26 @@ describe("toAgentRows", () => {
         lastMessage: "",
         updatedAt: 42,
         terminal: null,
+        sessionId: null,
       },
     ]);
+  });
+
+  it("carries the orca session id", () => {
+    const rows = toAgentRows(
+      PsResultSchema.parse({
+        worktrees: [
+          {
+            agents: [
+              { address: "t1", orcaSessionId: " sess-1 " },
+              { address: "t2", orcaSessionId: "  " },
+              { address: "t3" },
+            ],
+          },
+        ],
+      }),
+    );
+    expect(rows.map((row) => row.sessionId)).toEqual(["sess-1", null, null]);
   });
 
   it("orders the title sources and skips blank ones", () => {

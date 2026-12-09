@@ -9,7 +9,7 @@ import {
 } from "@testing-library/react";
 import { MotionGlobalConfig } from "motion/react";
 import type { ComponentProps, ElementType } from "react";
-import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import type { AgentsView } from "../../../shared/agents";
 import type { Layout } from "../../../shared/layout";
 import {
@@ -45,6 +45,9 @@ const BASE = {
   onSettingsOpened: () => undefined,
   onPlacementChange: () => undefined,
   onOpen: async () => ({ ok: true as const }),
+  conversation: { status: "loading" } as const,
+  onChatOpen: () => undefined,
+  onLink: () => undefined,
   visibility: { visible: true, seq: 0 },
   onSettled: () => undefined,
   relocate: 0,
@@ -82,6 +85,7 @@ const view: AgentsView = {
       lastMessage: "",
       updatedAt: null,
       terminal: null,
+      sessionId: null,
     },
   ],
   at: 0,
@@ -633,5 +637,127 @@ describe("Overlay", () => {
     cleanup();
     renderOverlay({ layout: TAB });
     expect(drawn().style.transformOrigin).not.toContain("right");
+  });
+
+  describe("chat", () => {
+    let counter = 0;
+    let chatView: AgentsView;
+
+    beforeEach(() => {
+      counter += 1;
+      chatView = {
+        status: "ready",
+        agents: [
+          {
+            key: `chat-${counter}`,
+            state: "working",
+            failed: false,
+            title: "checkout fix",
+            repo: "api",
+            worktree: "main",
+            lastMessage: "",
+            updatedAt: null,
+            terminal: "term_k",
+            sessionId: "session-k",
+          },
+        ],
+        at: 0,
+      };
+    });
+
+    async function openChat(props: Props = {}) {
+      const utils = renderOverlay({ view: chatView, ...props });
+      fireEvent.click(screen.getByRole("button", { name: /Show agents/ }));
+      await act(async () => {
+        await new Promise((resolve) => setTimeout(resolve, OPENED_MS));
+      });
+      fireEvent.click(screen.getByRole("listitem"));
+      return utils;
+    }
+
+    it("opening a row shows the chat and reports the session", async () => {
+      const onChatOpen = vi.fn();
+      const setExpanded = vi.fn();
+      await openChat({ onChatOpen, setExpanded });
+      expect(screen.getByRole("region", { name: "Chat with checkout fix" })).not.toBeNull();
+      expect(onChatOpen).toHaveBeenCalledTimes(1);
+      expect(onChatOpen).toHaveBeenLastCalledWith("session-k");
+      expect(setExpanded).not.toHaveBeenCalledWith(false);
+    });
+
+    it("shows the conversation it is given", async () => {
+      await openChat({
+        conversation: {
+          status: "ready",
+          turns: [{ role: "agent", text: "all done" }],
+          limited: false,
+          at: 1,
+        },
+      });
+      expect(screen.getByText("all done")).not.toBeNull();
+    });
+
+    it("Back returns to the list and closes the conversation", async () => {
+      const onChatOpen = vi.fn();
+      await openChat({ onChatOpen });
+      fireEvent.click(screen.getByRole("button", { name: "Back to all agents" }));
+      expect(onChatOpen).toHaveBeenLastCalledWith(null);
+      await waitFor(() =>
+        expect(screen.queryByRole("region", { name: "Chat with checkout fix" })).toBeNull(),
+      );
+      expect(screen.getByRole("region", { name: "Dorsal agents" })).not.toBeNull();
+    });
+
+    it("Escape in the chat returns to the list, not the pill", async () => {
+      const setExpanded = vi.fn();
+      await openChat({ setExpanded });
+      fireEvent.keyDown(screen.getByRole("region", { name: "Chat with checkout fix" }), {
+        key: "Escape",
+      });
+      await waitFor(() =>
+        expect(screen.queryByRole("region", { name: "Chat with checkout fix" })).toBeNull(),
+      );
+      expect(screen.getByRole("region", { name: "Dorsal agents" })).not.toBeNull();
+      expect(setExpanded).not.toHaveBeenCalledWith(false);
+    });
+
+    it("closes the conversation when the overlay hides", async () => {
+      const onChatOpen = vi.fn();
+      const { rerender } = await openChat({ onChatOpen });
+      rerender(
+        <Overlay
+          {...BASE}
+          layout={TAB}
+          view={chatView}
+          setExpanded={() => undefined}
+          onChatOpen={onChatOpen}
+          visibility={{ visible: false, seq: 1 }}
+        />,
+      );
+      endTransition(shape(), "opacity");
+      expect(onChatOpen).toHaveBeenLastCalledWith(null);
+    });
+
+    it("keeps showing the agent after it leaves the list", async () => {
+      const { rerender } = await openChat();
+      rerender(
+        <Overlay
+          {...BASE}
+          layout={TAB}
+          view={{ status: "ready", agents: [], at: 1 }}
+          setExpanded={() => undefined}
+        />,
+      );
+      expect(screen.getByRole("region", { name: "Chat with checkout fix" })).not.toBeNull();
+    });
+
+    it("a row without a session does not open chat", () => {
+      const onChatOpen = vi.fn();
+      renderOverlay({ onChatOpen });
+      openListAndSettle();
+      fireEvent.click(screen.getByRole("listitem"));
+      expect(screen.queryByRole("region", { name: /Chat with/ })).toBeNull();
+      expect(onChatOpen).not.toHaveBeenCalled();
+    });
   });
 });

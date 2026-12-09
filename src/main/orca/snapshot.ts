@@ -48,6 +48,7 @@ export function toAgentRows(ps: PsResult): AgentRow[] {
         lastMessage: agent.lastAssistantMessage ?? "",
         updatedAt: agent.updatedAt ?? agent.stateStartedAt ?? null,
         terminal: agent.address?.startsWith("term_") ? agent.address : null,
+        sessionId: firstText(agent.orcaSessionId) ?? null,
       });
     }
   }

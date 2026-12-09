@@ -2,7 +2,7 @@ import { on } from "node:events";
 import { initTRPC } from "@trpc/server";
 import { z } from "zod";
 import type { EventEmitter } from "node:events";
-import type { AgentsView, OpenResult } from "../../shared/agents";
+import type { AgentsView, ChatView, OpenResult } from "../../shared/agents";
 import { ANCHORS } from "../../shared/layout";
 import type { DisplayOption, Layout, Placement } from "../../shared/layout";
 import type { Poller } from "../agents/poller";
@@ -25,6 +25,8 @@ export type RouterDeps = {
   };
   commands: EventEmitter;
   orca: Pick<OrcaRunner, "openTerminal">;
+  conversation: { watch(sessionId: string, signal: AbortSignal): AsyncGenerator<ChatView> };
+  links: { open(url: string): Promise<void> };
   displays(): DisplayOption[];
   settings: { get(): Placement; set(next: Placement): void };
 };
@@ -41,6 +43,20 @@ function isAgentsView(value: unknown): value is AgentsView {
     typeof value.status === "string" &&
     VIEW_STATUSES.includes(value.status)
   );
+}
+
+const conversationInput = z.object({ sessionId: z.string().min(1) });
+
+const linkInput = z.object({ url: z.string() });
+
+const OPENABLE_PROTOCOLS: readonly string[] = ["http:", "https:", "mailto:"];
+
+function isOpenableLink(url: string): boolean {
+  try {
+    return OPENABLE_PROTOCOLS.includes(new URL(url).protocol);
+  } catch {
+    return false;
+  }
 }
 
 const openInput = z.object({ terminal: z.string().min(1) });
@@ -88,6 +104,24 @@ export function createAppRouter(deps: RouterDeps) {
         if (!known) return { ok: false, message: "That agent is no longer in Orca" };
         const opened = await deps.orca.openTerminal(input.terminal);
         return opened.ok ? { ok: true } : { ok: false, message: opened.message };
+      }),
+      conversation: t.procedure.input(conversationInput).subscription(async function* ({
+        input,
+        signal,
+      }): AsyncGenerator<ChatView> {
+        const view = deps.poller.current();
+        if (
+          view.status === "ready" &&
+          !view.agents.some((agent) => agent.sessionId === input.sessionId)
+        ) {
+          yield { status: "error", message: "That agent is no longer in Orca" };
+          return;
+        }
+        try {
+          yield* deps.conversation.watch(input.sessionId, signal ?? new AbortController().signal);
+        } catch (error) {
+          if (!signal?.aborted) throw error;
+        }
       }),
       onChange: t.procedure.subscription(async function* ({ signal }) {
         const changes = on(deps.poller.events, "change", { signal });
@@ -156,6 +190,16 @@ export function createAppRouter(deps: RouterDeps) {
           if (!signal?.aborted) throw error;
         }
       }),
+    }),
+    links: t.router({
+      open: t.procedure
+        .input(linkInput)
+        .mutation(async ({ input }): Promise<{ ok: true } | { ok: false; message: string }> => {
+          if (!isOpenableLink(input.url))
+            return { ok: false, message: "That link can't be opened" };
+          await deps.links.open(input.url);
+          return { ok: true };
+        }),
     }),
     displays: t.router({
       list: t.procedure.query((): DisplayOption[] => deps.displays()),
