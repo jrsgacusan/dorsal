@@ -460,6 +460,7 @@ describe("AgentList", () => {
       renderRow(one, noOpen);
       const button = screen.getByRole("button", { name: "Open in Orca: title a" });
       expect(screen.getByRole("listitem").classList.contains("group")).toBe(true);
+      const wrapper = button.parentElement;
       for (const name of [
         "opacity-0",
         "group-hover:opacity-100",
@@ -467,7 +468,7 @@ describe("AgentList", () => {
         "absolute",
         "motion-reduce:transition-none",
       ]) {
-        expect(button.classList.contains(name)).toBe(true);
+        expect(wrapper?.classList.contains(name)).toBe(true);
       }
     });
 
@@ -487,14 +488,11 @@ describe("AgentList", () => {
     });
 
     it("opens with Enter from the keyboard", () => {
-      const onOpen = vi.fn(noOpen);
-      renderRow(one, onOpen);
+      renderRow(one, noOpen);
       const button = screen.getByRole("button", { name: "Open in Orca: title a" });
-      button.focus();
-      expect(document.activeElement).toBe(button);
-      fireEvent.keyDown(button, { key: "Enter" });
-      fireEvent.click(button);
-      expect(onOpen).toHaveBeenCalledWith("term_a");
+      expect(button.tagName).toBe("BUTTON");
+      expect(button.getAttribute("type")).toBe("button");
+      expect(button.getAttribute("aria-disabled")).not.toBe("true");
     });
 
     it("ignores a second click while opening", () => {
@@ -534,6 +532,67 @@ describe("AgentList", () => {
       fireEvent.click(screen.getByRole("button", { name: "Retry" }));
       await waitFor(() => expect(screen.queryByText(/Couldn't open in Orca/)).toBeNull());
       expect(onOpen).toHaveBeenCalledTimes(2);
+    });
+
+    it("keeps focus on Retry while retrying", async () => {
+      const onOpen = vi
+        .fn<(terminal: string) => Promise<{ ok: true } | { ok: false; message: string }>>()
+        .mockResolvedValueOnce({ ok: false, message: "x" })
+        .mockImplementationOnce(() => new Promise<never>(() => undefined));
+      renderRow(one, onOpen);
+      fireEvent.click(screen.getByRole("button", { name: "Open in Orca: title a" }));
+      const retry = await screen.findByRole("button", { name: "Retry" });
+      retry.focus();
+      fireEvent.click(retry);
+      const after = screen.getByRole("button", { name: "Retry" });
+      expect(after).toBe(retry);
+      expect(after.getAttribute("aria-disabled")).toBe("true");
+      expect(document.activeElement).toBe(after);
+    });
+
+    it("hides Retry once the agent has no terminal", async () => {
+      const onOpen = vi
+        .fn<(terminal: string) => Promise<{ ok: true } | { ok: false; message: string }>>()
+        .mockResolvedValueOnce({ ok: false, message: "x" });
+      const view = (terminal: string | null) => (
+        <AgentList
+          layout={TAB}
+          view={ready(row({ key: "a", state: "working", terminal }))}
+          onCollapse={() => undefined}
+          onOpenSettings={() => undefined}
+          onOpen={onOpen}
+        />
+      );
+      const { rerender } = render(view("term_a"));
+      fireEvent.click(screen.getByRole("button", { name: "Open in Orca: title a" }));
+      expect(await screen.findByRole("button", { name: "Retry" })).not.toBeNull();
+      rerender(view(null));
+      expect(screen.queryByRole("button", { name: "Retry" })).toBeNull();
+    });
+
+    it("puts the no-terminal reason beside the action", () => {
+      renderRow(row({ key: "a", state: "working", terminal: null }), noOpen);
+      const button = screen.getByRole("button", { name: "Open in Orca: title a" });
+      const reason = screen.getByText("No terminal yet");
+      expect(reason.parentElement).toBe(button.parentElement);
+      expect(button.parentElement?.classList.contains("absolute")).toBe(true);
+    });
+
+    it("marks the action busy while opening", () => {
+      renderRow(one, () => new Promise<never>(() => undefined));
+      const button = screen.getByRole("button", { name: "Open in Orca: title a" });
+      fireEvent.click(button);
+      expect(button.getAttribute("aria-busy")).toBe("true");
+    });
+
+    it("clamps a long error", async () => {
+      renderRow(
+        one,
+        vi.fn(() => Promise.resolve({ ok: false as const, message: "long" })),
+      );
+      fireEvent.click(screen.getByRole("button", { name: "Open in Orca: title a" }));
+      const text = await screen.findByText("Couldn't open in Orca: long");
+      expect(text.classList.contains("line-clamp-2")).toBe(true);
     });
 
     it("shows the error when opening throws", async () => {

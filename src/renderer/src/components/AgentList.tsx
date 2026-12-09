@@ -5,14 +5,13 @@ import {
   type AgentRow,
   type AgentState,
   type AgentsView,
+  type OpenResult,
 } from "../../../shared/agents";
 import type { Layout } from "../../../shared/layout";
 import { markKind, StateMark } from "@/components/StateMark";
 import { Button } from "@/components/ui/button";
 import { relativeTime } from "@/lib/relativeTime";
 import { countStates } from "@/lib/summary";
-
-export type OpenResult = { ok: true } | { ok: false; message: string };
 
 const FADE =
   "opacity-0 group-hover:opacity-100 group-focus-within:opacity-100 transition-opacity duration-150 ease-out motion-reduce:transition-none";
@@ -57,7 +56,7 @@ function Row({
   async function open() {
     if (!terminal || inFlight.current) return;
     inFlight.current = true;
-    setOpening({ pending: true, error: null });
+    setOpening((current) => ({ ...current, pending: true }));
     let error: string | null = null;
     try {
       const result = await onOpen(terminal);
@@ -114,17 +113,13 @@ function Row({
             {agent.lastMessage}
           </p>
         )}
-        {!terminal && (
-          <span id={`${id}-no-terminal`} className={`block text-[11px] text-text-3 ${FADE}`}>
-            No terminal yet
-          </span>
-        )}
-        {opening.error && (
+        {opening.error && terminal && (
           <p role="alert" className="m-0 flex items-center gap-2 text-[12px] text-amber">
-            <span>Couldn't open in Orca: {opening.error}</span>
+            <span className="line-clamp-2">Couldn't open in Orca: {opening.error}</span>
             <Button
               variant="ghost"
               size="xs"
+              focusableWhenDisabled
               disabled={opening.pending}
               onClick={() => void open()}
               className="text-text-1"
@@ -134,19 +129,27 @@ function Row({
           </p>
         )}
       </div>
-      <Button
-        variant="ghost"
-        size="xs"
-        focusableWhenDisabled
-        disabled={opening.pending || !terminal}
-        aria-label={`Open in Orca: ${agent.title}`}
-        aria-describedby={terminal ? undefined : `${id}-no-terminal`}
-        onClick={() => void open()}
-        className={`absolute top-2 right-2.5 bg-[#24262C] text-[11.5px] text-text-1 aria-disabled:text-text-3 ${FADE}`}
-      >
-        <ArrowUpRight aria-hidden="true" />
-        Open in Orca
-      </Button>
+      <div className={`absolute top-2 right-2.5 flex items-center gap-2 ${FADE}`}>
+        {!terminal && (
+          <span id={`${id}-no-terminal`} className="text-[11px] text-text-3">
+            No terminal yet
+          </span>
+        )}
+        <Button
+          variant="ghost"
+          size="xs"
+          focusableWhenDisabled
+          disabled={opening.pending || !terminal}
+          aria-busy={opening.pending || undefined}
+          aria-label={`Open in Orca: ${agent.title}`}
+          aria-describedby={terminal ? undefined : `${id}-no-terminal`}
+          onClick={() => void open()}
+          className="bg-quiet text-[11.5px] text-text-1 hover:bg-quiet-hover aria-disabled:text-text-3"
+        >
+          <ArrowUpRight aria-hidden="true" />
+          Open in Orca
+        </Button>
+      </div>
     </li>
   );
 }

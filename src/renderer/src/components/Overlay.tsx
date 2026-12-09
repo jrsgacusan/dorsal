@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
-import type { AgentsView } from "../../../shared/agents";
+import type { AgentsView, OpenResult } from "../../../shared/agents";
 import type { DisplayOption, Layout, Placement } from "../../../shared/layout";
-import { AgentList, type OpenResult } from "@/components/AgentList";
+import { AgentList } from "@/components/AgentList";
 import { Announcer } from "@/components/Announcer";
 import { Pill } from "@/components/Pill";
 import { PlacementSettings } from "@/components/PlacementSettings";
