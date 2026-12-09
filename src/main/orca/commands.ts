@@ -6,6 +6,12 @@ export const ORCA_COMMANDS = {
 
 export type OrcaCommand = keyof typeof ORCA_COMMANDS;
 
+export const CHAT_LIMIT = 20;
+
+export function agentReadArgs(sessionId: string): readonly string[] {
+  return ["agent", "read", sessionId, "--limit", String(CHAT_LIMIT), "--json"];
+}
+
 export function switchTerminalArgs(handle: string): readonly string[] {
   return ["terminal", "switch", "--terminal", handle, "--json"];
 }

@@ -1,8 +1,20 @@
 import { execFile as nodeExecFile } from "node:child_process";
 import { z } from "zod";
 import { findOrcaBinary } from "./binary";
-import { ORCA_COMMANDS, RAISE_ORCA, switchTerminalArgs, type OrcaCommand } from "./commands";
-import { EnvelopeSchema, RESULT_SCHEMAS, type OrcaResultFor } from "./schema";
+import {
+  agentReadArgs,
+  ORCA_COMMANDS,
+  RAISE_ORCA,
+  switchTerminalArgs,
+  type OrcaCommand,
+} from "./commands";
+import {
+  AgentReadResultSchema,
+  EnvelopeSchema,
+  RESULT_SCHEMAS,
+  type AgentReadResult,
+  type OrcaResultFor,
+} from "./schema";
 
 export type OrcaFailure = {
   ok: false;
@@ -136,7 +148,23 @@ export function createOrcaRunner(
     return call as Promise<OrcaResult<OrcaResultFor<K>>>;
   }
 
-  return { run, openTerminal };
+  const reading = new Map<string, Promise<OrcaResult<AgentReadResult>>>();
+
+  function readAgent(sessionId: string): Promise<OrcaResult<AgentReadResult>> {
+    const running = reading.get(sessionId);
+    if (running) return running;
+    const binary = findBinary();
+    if (!binary) return Promise.resolve(failure("not-installed", "Orca CLI not found"));
+    const call = (
+      invoke("agent read", binary, agentReadArgs(sessionId), AgentReadResultSchema) as Promise<
+        OrcaResult<AgentReadResult>
+      >
+    ).finally(() => reading.delete(sessionId));
+    reading.set(sessionId, call);
+    return call;
+  }
+
+  return { run, openTerminal, readAgent };
 }
 
 export type OrcaRunner = ReturnType<typeof createOrcaRunner>;

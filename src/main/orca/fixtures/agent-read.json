@@ -1,0 +1,16 @@
+{
+  "ok": true,
+  "result": {
+    "orcaSessionId": "s-1",
+    "kind": "terminal",
+    "agent": "claude",
+    "source": "transcript",
+    "limited": true,
+    "state": "done",
+    "entries": [
+      { "kind": "message", "role": "user", "text": "Fix the tax" },
+      { "kind": "message", "role": "assistant", "text": "", "tools": [{ "name": "Bash" }] },
+      { "kind": "message", "role": "assistant", "text": "Use `round()`:\n\n- one\n- two" }
+    ]
+  }
+}

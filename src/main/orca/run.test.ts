@@ -279,3 +279,54 @@ describe("createOrcaRunner", () => {
     });
   });
 });
+
+describe("readAgent", () => {
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  it("readAgent runs agent read with the turn limit", async () => {
+    const exec = fakeExec({ stdout: fixture("agent-read.json") });
+    const pending = runnerFor(exec).readAgent("s-1");
+    exec.flush();
+    const result = await pending;
+    expect(exec.calls[0]?.args).toEqual(["agent", "read", "s-1", "--limit", "20", "--json"]);
+    expect(result).toMatchObject({ ok: true, result: { orcaSessionId: "s-1", limited: true } });
+  });
+
+  it("readAgent shares one call per session while in flight", async () => {
+    const exec = fakeExec({ stdout: fixture("agent-read.json") });
+    const runner = runnerFor(exec);
+    const first = runner.readAgent("s-1");
+    const second = runner.readAgent("s-1");
+    expect(exec.calls).toHaveLength(1);
+    const other = runner.readAgent("s-2");
+    expect(exec.calls).toHaveLength(2);
+    exec.flush();
+    await Promise.all([first, second, other]);
+    const again = runner.readAgent("s-1");
+    expect(exec.calls).toHaveLength(3);
+    exec.flush();
+    await again;
+  });
+
+  it("readAgent reports orca errors", async () => {
+    const exec = fakeExec({
+      stdout: '{"ok":false,"error":{"code":"agent_unknown","message":"No agent"}}',
+    });
+    const pending = runnerFor(exec).readAgent("s-1");
+    exec.flush();
+    expect(await pending).toEqual({ ok: false, kind: "orca", message: "No agent" });
+  });
+
+  it("readAgent reports not-installed", async () => {
+    const exec = fakeExec({});
+    const runner = createOrcaRunner({ execFile: exec.execFile, findBinary: () => undefined });
+    expect(await runner.readAgent("s-1")).toEqual({
+      ok: false,
+      kind: "not-installed",
+      message: "Orca CLI not found",
+    });
+    expect(exec.calls).toHaveLength(0);
+  });
+});

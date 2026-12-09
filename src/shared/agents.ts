@@ -10,11 +10,20 @@ export type AgentRow = {
   lastMessage: string;
   updatedAt: number | null;
   terminal: string | null;
+  sessionId: string | null;
 };
 
 export type AgentsView =
   | { status: "loading" }
   | { status: "ready"; agents: AgentRow[]; at: number }
+  | { status: "orca-not-running"; message: string }
+  | { status: "error"; message: string };
+
+export type ChatTurn = { role: "user" | "agent"; text: string };
+
+export type ChatView =
+  | { status: "loading" }
+  | { status: "ready"; turns: ChatTurn[]; limited: boolean; at: number }
   | { status: "orca-not-running"; message: string }
   | { status: "error"; message: string };
 
