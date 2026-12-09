@@ -15,6 +15,14 @@ describe("ChatMarkdown", () => {
     expect(container.textContent).not.toContain("- ");
   });
 
+  it("sets the mockup text size on every block and greys the bullets", () => {
+    const { container } = render(<ChatMarkdown text={"- one\n- two"} onLink={vi.fn()} />);
+    const wrapper = container.querySelector("li")?.closest("div");
+    expect(wrapper?.className).toContain("text-[13px]");
+    expect(wrapper?.className).toContain("leading-[19px]");
+    expect(container.querySelector("ul")?.className).toContain("marker:text-[#9396A0]");
+  });
+
   it("clicking a link calls onLink and does not navigate", () => {
     const onLink = vi.fn();
     render(<ChatMarkdown text="[site](https://example.com/)" onLink={onLink} />);

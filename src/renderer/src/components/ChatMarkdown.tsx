@@ -29,10 +29,14 @@ function componentsFor(onLink: (url: string) => void): Components {
       </pre>
     ),
     ul: ({ children }) => (
-      <ul className="m-0 flex list-disc flex-col gap-1 pl-[18px]">{children}</ul>
+      <ul className="m-0 flex list-disc flex-col gap-1 pl-[18px] marker:text-[#9396A0]">
+        {children}
+      </ul>
     ),
     ol: ({ children }) => (
-      <ol className="m-0 flex list-decimal flex-col gap-1 pl-[18px]">{children}</ol>
+      <ol className="m-0 flex list-decimal flex-col gap-1 pl-[18px] marker:text-[#9396A0]">
+        {children}
+      </ol>
     ),
     p: ({ children }) => <p className="m-0 text-[13px] leading-[19px]">{children}</p>,
   };
@@ -40,7 +44,7 @@ function componentsFor(onLink: (url: string) => void): Components {
 
 export function ChatMarkdown({ text, onLink }: ChatMarkdownProps) {
   return (
-    <div className="flex flex-col gap-1.5 select-text">
+    <div className="flex flex-col gap-1.5 text-[13px] leading-[19px] select-text">
       <Markdown remarkPlugins={[remarkGfm]} components={componentsFor(onLink)}>
         {text}
       </Markdown>
