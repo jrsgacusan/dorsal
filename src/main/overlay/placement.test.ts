@@ -24,7 +24,7 @@ const builtIn: DisplayGeometry = {
   label: "Built-in",
   bounds: { x: 0, y: 0, width: 1512, height: 982 },
   workArea: { x: 0, y: 38, width: 1512, height: 944 },
-  notch: { left: 663, right: 849, height: 38 },
+  notch: { left: 663, right: 848, height: 32 },
 };
 
 const leftAbove: DisplayGeometry = {
@@ -41,7 +41,7 @@ const notchLayout: Layout = {
   anchor: "menu-bar",
   shape: "notch",
   maxHeight: 589,
-  notch: { width: 186, height: 38, leftEar: 40, rightEar: 66 },
+  notch: { width: 185, height: 32, chin: 26 },
 };
 
 describe("resolveDisplay", () => {
@@ -62,51 +62,15 @@ describe("resolveDisplay", () => {
 
 describe("collapsedLayout", () => {
   it("menu bar on a display without a notch is a tab", () => {
-    expect(collapsedLayout(ultrawide, "menu-bar", [])).toEqual(tabLayout);
+    expect(collapsedLayout(ultrawide, "menu-bar")).toEqual(tabLayout);
   });
 
-  it("menu bar on the notch wraps it with ears", () => {
-    expect(collapsedLayout(builtIn, "menu-bar", [])).toEqual(notchLayout);
-  });
-
-  it("the right ear shrinks to the free space before the first status item", () => {
-    const near = { x: 909, y: 0, width: 30, height: 38 };
-    const nearer = { x: 880, y: 0, width: 30, height: 38 };
-    const elsewhere = { x: 880, y: -982, width: 30, height: 38 };
-    expect(collapsedLayout(builtIn, "menu-bar", [near]).notch?.rightEar).toBe(52);
-    expect(collapsedLayout(builtIn, "menu-bar", [nearer]).notch?.rightEar).toBe(44);
-    expect(collapsedLayout(builtIn, "menu-bar", [elsewhere]).notch?.rightEar).toBe(66);
-  });
-
-  it("status items on another display to the right are ignored", () => {
-    const other = { x: 1600, y: 0, width: 30, height: 38 };
-    expect(collapsedLayout(builtIn, "menu-bar", [other]).notch?.rightEar).toBe(66);
-  });
-
-  it("a status item touching the notch floors the right ear", () => {
-    const touching = { x: 849, y: 0, width: 30, height: 38 };
-    expect(collapsedLayout(builtIn, "menu-bar", [touching]).notch?.rightEar).toBe(44);
-  });
-
-  it("a status item left of the notch is ignored", () => {
-    const left = { x: 400, y: 0, width: 30, height: 38 };
-    expect(collapsedLayout(builtIn, "menu-bar", [left]).notch?.rightEar).toBe(66);
-  });
-
-  it("right ear measures on a display with a non-zero origin", () => {
-    const shifted: DisplayGeometry = {
-      id: 4,
-      label: "Right",
-      bounds: { x: 1512, y: 0, width: 1512, height: 982 },
-      workArea: { x: 1512, y: 38, width: 1512, height: 944 },
-      notch: { left: 2175, right: 2361, height: 38 },
-    };
-    const item = { x: 2421, y: 0, width: 30, height: 38 };
-    expect(collapsedLayout(shifted, "menu-bar", [item]).notch?.rightEar).toBe(52);
+  it("the notch layout is the notch's width with a chin below the housing", () => {
+    expect(collapsedLayout(builtIn, "menu-bar")).toEqual(notchLayout);
   });
 
   it("corner is a capsule as tall as the work area", () => {
-    expect(collapsedLayout(builtIn, "corner", [])).toEqual({
+    expect(collapsedLayout(builtIn, "corner")).toEqual({
       anchor: "corner",
       shape: "capsule",
       maxHeight: 944,
@@ -125,12 +89,21 @@ describe("anchoredBounds", () => {
     });
   });
 
-  it("notch bounds put the left ear against the notch", () => {
-    expect(anchoredBounds(builtIn, notchLayout, { width: 312, height: 38 })).toEqual({
-      x: 613,
+  it("collapsed notch bounds cover only the camera housing in the menu bar", () => {
+    expect(anchoredBounds(builtIn, notchLayout, { width: 185, height: 58 })).toEqual({
+      x: 663,
       y: 0,
-      width: 312,
-      height: 38,
+      width: 185,
+      height: 58,
+    });
+  });
+
+  it("an expanded list centres on the notch", () => {
+    expect(anchoredBounds(builtIn, notchLayout, { width: 420, height: 589 })).toEqual({
+      x: 546,
+      y: 0,
+      width: 420,
+      height: 589,
     });
   });
 
@@ -140,7 +113,7 @@ describe("anchoredBounds", () => {
       label: "Narrow",
       bounds: { x: 100, y: 0, width: 450, height: 900 },
       workArea: { x: 100, y: 38, width: 450, height: 862 },
-      notch: { left: 100, right: 286, height: 38 },
+      notch: { left: 100, right: 285, height: 32 },
     };
     const bounds = anchoredBounds(narrow, notchLayout, { width: 440, height: 300 });
     expect(bounds.x).toBe(100);
@@ -148,7 +121,7 @@ describe("anchoredBounds", () => {
   });
 
   it("a notch layout clamps height to maxHeight", () => {
-    expect(anchoredBounds(builtIn, notchLayout, { width: 312, height: 5000 }).height).toBe(589);
+    expect(anchoredBounds(builtIn, notchLayout, { width: 420, height: 5000 }).height).toBe(589);
   });
 
   it("corner bounds pin the top-right of the work area and grow down-left", () => {
@@ -207,9 +180,9 @@ describe("buildGeometries", () => {
 
   it("joins native notch data by id", () => {
     const geometries = buildGeometries(displays, [
-      { id: 2, safeAreaTop: 38, notch: { left: 663, right: 849 } },
+      { id: 2, safeAreaTop: 32, notch: { left: 663, right: 848 } },
     ]);
-    expect(geometries[1]?.notch).toEqual({ left: 663, right: 849, height: 38 });
+    expect(geometries[1]?.notch).toEqual({ left: 663, right: 848, height: 32 });
     expect(geometries[0]?.notch).toBeNull();
   });
 

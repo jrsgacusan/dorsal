@@ -18,7 +18,4 @@ export type NativeScreen = {
   notch: { left: number; right: number } | null;
 };
 
-export type NativeRect = { x: number; y: number; width: number; height: number };
-
 export function screens(): NativeScreen[];
-export function statusItems(): NativeRect[];

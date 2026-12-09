@@ -43,7 +43,7 @@ function setup(
   });
   const placement = vi.fn<PlacementSource>(() => {
     if (source.error) throw source.error;
-    return { geometry: source.geometry, anchor: source.anchor, statusItems: [] };
+    return { geometry: source.geometry, anchor: source.anchor };
   });
   const log = vi.fn((_message: string) => undefined);
   const controller = createOverlayController(win, { placement, makeKey, log });
@@ -76,12 +76,14 @@ describe("createOverlayController", () => {
     expect(controller.layout()).toEqual(before);
   });
 
-  it("the notch pill keeps its own height below 34", () => {
+  it("a collapsed notch window keeps the notch's width and the chin's height", () => {
     const { controller, win } = setup({
-      geometry: { ...builtIn, notch: { left: 663, right: 849, height: 32 } },
+      geometry: { ...builtIn, notch: { left: 663, right: 848, height: 32 } },
     });
-    controller.setSize({ width: 312, height: 32 });
-    expect(win.setBounds).toHaveBeenLastCalledWith(expect.objectContaining({ height: 32 }));
+    controller.setSize({ width: 185, height: 58 });
+    expect(win.setBounds).toHaveBeenLastCalledWith({ x: 663, y: 0, width: 185, height: 58 });
+    controller.setSize({ width: 100, height: 20 });
+    expect(win.setBounds).toHaveBeenLastCalledWith({ x: 663, y: 0, width: 185, height: 58 });
   });
 
   it("a tab still floors at 34", () => {

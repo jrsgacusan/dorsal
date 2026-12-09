@@ -4,7 +4,7 @@ export type Anchor = (typeof ANCHORS)[number];
 
 export type PillShape = "tab" | "notch" | "capsule";
 
-export type NotchLayout = { width: number; height: number; leftEar: number; rightEar: number };
+export type NotchLayout = { width: number; height: number; chin: number };
 
 export type Layout = {
   anchor: Anchor;

@@ -1,12 +1,8 @@
 import type { Anchor, DisplayOption, Layout, Placement } from "../../shared/layout";
 
 export const PILL_WINDOW = { width: 196, height: 34 } as const;
-export const FILLET = 10;
-export const LEFT_EAR = 40;
+export const CHIN = 26;
 
-const MAX_RIGHT_EAR = 66;
-const MIN_RIGHT_EAR = 44;
-const EAR_GAP = 8;
 const MENU_BAR_HEIGHT_RATIO = 0.6;
 
 export type Rect = { x: number; y: number; width: number; height: number };
@@ -63,33 +59,7 @@ export function resolveDisplay<D extends { id: number }>(
   return first;
 }
 
-function rightEarFor(
-  geometry: DisplayGeometry,
-  notch: { right: number; height: number },
-  statusItems: Rect[],
-): number {
-  const { bounds } = geometry;
-  const top = bounds.y;
-  const bottom = bounds.y + notch.height;
-  const starts = statusItems
-    .filter(
-      (item) =>
-        item.x >= notch.right &&
-        item.x < bounds.x + bounds.width &&
-        item.y < bottom &&
-        item.y + item.height > top,
-    )
-    .map((item) => item.x);
-  const free =
-    starts.length > 0 ? Math.min(...starts) - notch.right : bounds.x + bounds.width - notch.right;
-  return clamp(free - EAR_GAP, MIN_RIGHT_EAR, MAX_RIGHT_EAR);
-}
-
-export function collapsedLayout(
-  geometry: DisplayGeometry,
-  anchor: Anchor,
-  statusItems: Rect[],
-): Layout {
+export function collapsedLayout(geometry: DisplayGeometry, anchor: Anchor): Layout {
   if (anchor === "corner") {
     return { anchor, shape: "capsule", maxHeight: geometry.workArea.height, notch: null };
   }
@@ -102,8 +72,7 @@ export function collapsedLayout(
     notch: {
       width: geometry.notch.right - geometry.notch.left,
       height: geometry.notch.height,
-      leftEar: LEFT_EAR,
-      rightEar: rightEarFor(geometry, geometry.notch, statusItems),
+      chin: CHIN,
     },
   };
 }
@@ -122,12 +91,7 @@ export function anchoredBounds(
   const centreX = geometry.notch
     ? (geometry.notch.left + geometry.notch.right) / 2
     : bounds.x + bounds.width / 2;
-  const shift = layout.notch ? (layout.notch.rightEar - layout.notch.leftEar) / 2 : 0;
-  const x = clamp(
-    Math.round(centreX - width / 2 + shift),
-    bounds.x,
-    bounds.x + bounds.width - width,
-  );
+  const x = clamp(Math.round(centreX - width / 2), bounds.x, bounds.x + bounds.width - width);
   return { x, y: bounds.y, width, height };
 }
 

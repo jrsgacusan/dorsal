@@ -3,7 +3,7 @@ import type { BrowserWindow } from "electron";
 import type { Anchor, Layout } from "../../shared/layout";
 import type { PanelResult } from "../panel";
 import { PILL_WINDOW, anchoredBounds, collapsedLayout } from "./placement";
-import type { DisplayGeometry, Rect } from "./placement";
+import type { DisplayGeometry } from "./placement";
 
 export type OverlayWindow = Pick<
   BrowserWindow,
@@ -13,7 +13,6 @@ export type OverlayWindow = Pick<
 export type PlacementSource = () => {
   geometry: DisplayGeometry;
   anchor: Anchor;
-  statusItems: Rect[];
 };
 
 export type OverlayControllerDeps = {
@@ -44,14 +43,20 @@ export function createOverlayController(win: OverlayWindow, deps: OverlayControl
   let lastSize: { width: number; height: number } = { ...PILL_WINDOW };
 
   function resolve() {
-    const { geometry, anchor, statusItems } = deps.placement();
-    return { geometry, layout: collapsedLayout(geometry, anchor, statusItems) };
+    const { geometry, anchor } = deps.placement();
+    return { geometry, layout: collapsedLayout(geometry, anchor) };
   }
 
   let current = resolve();
 
+  function minWidth(layout: Layout): number {
+    return layout.shape === "notch" && layout.notch ? layout.notch.width : MIN_WIDTH;
+  }
+
   function minHeight(layout: Layout): number {
-    return layout.shape === "notch" ? (layout.notch?.height ?? MIN_HEIGHT) : MIN_HEIGHT;
+    return layout.shape === "notch" && layout.notch
+      ? layout.notch.height + layout.notch.chin
+      : MIN_HEIGHT;
   }
 
   return {
@@ -62,7 +67,7 @@ export function createOverlayController(win: OverlayWindow, deps: OverlayControl
     setSize(size: { width: number; height: number }) {
       if (win.isDestroyed()) return;
       lastSize = {
-        width: clamp(size.width, MIN_WIDTH, MAX_WIDTH),
+        width: clamp(size.width, minWidth(current.layout), MAX_WIDTH),
         height: Math.max(minHeight(current.layout), size.height),
       };
       win.setBounds(anchoredBounds(current.geometry, current.layout, lastSize));

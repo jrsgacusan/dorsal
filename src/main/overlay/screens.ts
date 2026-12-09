@@ -1,9 +1,9 @@
 import { createRequire } from "node:module";
-import type { NativeRect, NativeScreen } from "@dorsal/panel";
+import type { NativeScreen } from "@dorsal/panel";
 
 type Addon = typeof import("@dorsal/panel");
 
-export type ScreenProbe = { screens(): NativeScreen[]; statusItems(): NativeRect[] };
+export type ScreenProbe = { screens(): NativeScreen[] };
 
 function loadAddon(): Addon {
   return createRequire(import.meta.url)("@dorsal/panel") as Addon;
@@ -14,12 +14,12 @@ function reasonOf(error: unknown): string {
 }
 
 export function createScreenProbe(
-  load: () => Pick<Addon, "screens" | "statusItems"> = loadAddon,
+  load: () => Pick<Addon, "screens"> = loadAddon,
   log: (message: string) => void = (message) => console.error(message),
 ): ScreenProbe {
   let logged = false;
 
-  function read<T>(pick: (addon: Pick<Addon, "screens" | "statusItems">) => T[]): T[] {
+  function read<T>(pick: (addon: Pick<Addon, "screens">) => T[]): T[] {
     try {
       return pick(load());
     } catch (error) {
@@ -33,6 +33,5 @@ export function createScreenProbe(
 
   return {
     screens: () => read((addon) => addon.screens()),
-    statusItems: () => read((addon) => addon.statusItems()),
   };
 }

@@ -50,7 +50,6 @@ start({
       return {
         geometry: resolveDisplay(geometries, screen.getPrimaryDisplay().id, placed.displayId),
         anchor: placed.anchor,
-        statusItems: probe.statusItems(),
       };
     };
     const overlay = createOverlayController(pill, {
