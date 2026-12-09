@@ -5,6 +5,7 @@ import { useCallback, useEffect, useState } from "react";
 import type { OpenResult } from "../../shared/agents";
 import { Overlay } from "@/components/Overlay";
 import { useAgentsView } from "@/hooks/useAgentsView";
+import { useConversation } from "@/hooks/useConversation";
 import { useLayout } from "@/hooks/useLayout";
 import { usePrefersReducedMotion } from "@/hooks/usePrefersReducedMotion";
 import { useVisibility } from "@/hooks/useVisibility";
@@ -69,6 +70,20 @@ function Connected() {
     },
     [openTerminal],
   );
+  const [chatSession, setChatSession] = useState<string | null>(null);
+  const conversation = useConversation(chatSession);
+  const openLink = useMutation(
+    trpc.links.open.mutationOptions({
+      onSuccess: (result) => {
+        if (!result.ok) console.error("link not opened", result.message);
+      },
+      onError: (error) => {
+        console.error("link open failed", error);
+      },
+    }),
+  );
+  const { mutate: mutateOpenLink } = openLink;
+  const onLink = useCallback((url: string) => mutateOpenLink({ url }), [mutateOpenLink]);
   const [settingsRequest, setSettingsRequest] = useState(0);
   useSubscription(
     trpc.overlay.commands.subscriptionOptions(undefined, {
@@ -119,6 +134,9 @@ function Connected() {
       onSettingsOpened={refreshPlacement}
       onPlacementChange={(next) => setPlacement.mutate(next)}
       onOpen={onOpen}
+      conversation={conversation}
+      onChatOpen={setChatSession}
+      onLink={onLink}
       setExpanded={setExpanded}
       visibility={visibility}
       onSettled={onSettled}
