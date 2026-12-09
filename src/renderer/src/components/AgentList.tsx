@@ -9,7 +9,8 @@ import {
   type OpenResult,
 } from "../../../shared/agents";
 import type { Layout } from "../../../shared/layout";
-import { FADE_IN, OPEN_SPRING, rowDelay } from "../../../shared/motion";
+import { FADE_IN, INSTANT, OPEN_SPRING, rowDelay } from "../../../shared/motion";
+import { usePrefersReducedMotion } from "@/hooks/usePrefersReducedMotion";
 import { markKind, StateMark } from "@/components/StateMark";
 import { Button } from "@/components/ui/button";
 import { ScrollArea } from "@/components/ui/scroll-area";
@@ -73,6 +74,7 @@ function sameRow(previous: RowProps, next: RowProps): boolean {
 
 const Row = memo(function Row({ agent, time, delay, enter, onOpen }: RowProps) {
   const id = useId();
+  const reduceMotion = usePrefersReducedMotion();
   const [opening, setOpening] = useState<{ pending: boolean; error: string | null }>({
     pending: false,
     error: null,
@@ -95,6 +97,7 @@ const Row = memo(function Row({ agent, time, delay, enter, onOpen }: RowProps) {
     setOpening({ pending: false, error });
   }
 
+  const entrance = reduceMotion ? { opacity: 0 } : { opacity: 0, y: 4 };
   const place = [agent.repo, agent.worktree].filter(Boolean).join(" · ");
   const done = agent.state === "done";
   const labelIds = [`${id}-title`, `${id}-state`];
@@ -104,8 +107,8 @@ const Row = memo(function Row({ agent, time, delay, enter, onOpen }: RowProps) {
     <motion.li
       layoutId={agent.key}
       layout="position"
-      transition={OPEN_SPRING}
-      initial={enter ? { opacity: 0, y: 4 } : false}
+      transition={reduceMotion ? INSTANT : OPEN_SPRING}
+      initial={enter ? entrance : false}
       animate={{ opacity: 1, y: 0, transition: { ...FADE_IN, delay } }}
       tabIndex={0}
       aria-labelledby={labelIds.join(" ")}

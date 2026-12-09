@@ -12,7 +12,14 @@ import type { ComponentProps, ElementType } from "react";
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import type { AgentsView } from "../../../shared/agents";
 import type { Layout } from "../../../shared/layout";
-import { FADE_IN, FADE_OUT, OPEN_MS, RELOCATE_DEADLINE_MS } from "../../../shared/motion";
+import {
+  FADE_IN,
+  FADE_OUT,
+  INSTANT,
+  OPEN_MS,
+  OPEN_SPRING,
+  RELOCATE_DEADLINE_MS,
+} from "../../../shared/motion";
 import { Overlay } from "./Overlay";
 
 const shapeTransitions = vi.hoisted(() => [] as unknown[]);
@@ -584,6 +591,40 @@ describe("Overlay", () => {
       await Promise.resolve();
     });
     expect(onRelocated).not.toHaveBeenCalled();
+  });
+
+  it("switches the shape to instant size changes when Reduce Motion turns on while it runs", () => {
+    const listeners = new Set<(event: { matches: boolean }) => void>();
+    const query = {
+      matches: false,
+      addEventListener: (_type: string, listener: (event: { matches: boolean }) => void) => {
+        listeners.add(listener);
+      },
+      removeEventListener: (_type: string, listener: (event: { matches: boolean }) => void) => {
+        listeners.delete(listener);
+      },
+    };
+    vi.stubGlobal(
+      "matchMedia",
+      vi.fn(() => query),
+    );
+    try {
+      renderOverlay();
+      fireEvent.click(screen.getByRole("button", { name: /Show agents/ }));
+      expect(shapeTransitions.at(-1)).toEqual(OPEN_SPRING);
+      act(() => {
+        query.matches = true;
+        for (const listener of listeners) listener({ matches: true });
+      });
+      expect(shapeTransitions.at(-1)).toEqual(INSTANT);
+      act(() => {
+        query.matches = false;
+        for (const listener of listeners) listener({ matches: false });
+      });
+      expect(shapeTransitions.at(-1)).toEqual(OPEN_SPRING);
+    } finally {
+      vi.unstubAllGlobals();
+    }
   });
 
   it("grows from the top right in the corner", () => {

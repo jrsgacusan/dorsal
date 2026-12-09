@@ -1,11 +1,29 @@
-import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { MotionGlobalConfig } from "motion/react";
+import type { ElementType } from "react";
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import type { AgentRow, AgentsView } from "../../../shared/agents";
 import type { Layout } from "../../../shared/layout";
+import { INSTANT, OPEN_SPRING } from "../../../shared/motion";
 import { AgentList } from "./AgentList";
 
 const stateMarkSpy = vi.hoisted(() => vi.fn());
+
+const rowProps = vi.hoisted(() => [] as { transition: unknown; initial: unknown }[]);
+
+vi.mock("motion/react", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("motion/react")>();
+  const { createElement, forwardRef } = await import("react");
+  const Li = actual.motion.li as ElementType;
+  const Recording = forwardRef<HTMLLIElement, Record<string, unknown>>((props, ref) => {
+    rowProps.push({ transition: props.transition, initial: props.initial });
+    return createElement(Li, { ...props, ref });
+  });
+  const motion = new Proxy(actual.motion, {
+    get: (target, key) => (key === "li" ? Recording : Reflect.get(target, key)),
+  });
+  return { ...actual, motion };
+});
 
 vi.mock("@/components/StateMark", async () => {
   const actual =
@@ -594,6 +612,43 @@ describe("AgentList", () => {
         }
       } finally {
         MotionGlobalConfig.skipAnimations = true;
+      }
+    });
+
+    it("drops row slides and the entrance offset under Reduce Motion", () => {
+      const listeners = new Set<(event: { matches: boolean }) => void>();
+      const query = {
+        matches: false,
+        addEventListener: (_type: string, listener: (event: { matches: boolean }) => void) => {
+          listeners.add(listener);
+        },
+        removeEventListener: (_type: string, listener: (event: { matches: boolean }) => void) => {
+          listeners.delete(listener);
+        },
+      };
+      vi.stubGlobal(
+        "matchMedia",
+        vi.fn(() => query),
+      );
+      try {
+        rowProps.length = 0;
+        render(renderView(first));
+        expect(rowProps.at(-1)?.transition).toEqual(OPEN_SPRING);
+        expect(rowProps.at(-1)?.initial).toEqual({ opacity: 0, y: 4 });
+        rowProps.length = 0;
+        act(() => {
+          query.matches = true;
+          for (const listener of listeners) listener({ matches: true });
+        });
+        expect(rowProps.length).toBeGreaterThan(0);
+        expect(rowProps.at(-1)?.transition).toEqual(INSTANT);
+        cleanup();
+        rowProps.length = 0;
+        render(renderView(first));
+        expect(rowProps.at(-1)?.transition).toEqual(INSTANT);
+        expect(rowProps.at(-1)?.initial).toEqual({ opacity: 0 });
+      } finally {
+        vi.unstubAllGlobals();
       }
     });
 

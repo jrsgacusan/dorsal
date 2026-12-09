@@ -4,6 +4,7 @@ import {
   CLOSE_SPRING,
   FADE_IN,
   FADE_OUT,
+  INSTANT,
   OPENING_MS,
   OPEN_MS,
   OPEN_SPRING,
@@ -35,6 +36,10 @@ describe("motion settings", () => {
 
   it("fades content out faster than the shape closes", () => {
     expect(FADE_OUT.duration).toBeLessThan(CLOSE_SPRING.visualDuration);
+  });
+
+  it("has an instant transition", () => {
+    expect(INSTANT).toEqual({ duration: 0 });
   });
 
   it("fades content in after most of the open", () => {

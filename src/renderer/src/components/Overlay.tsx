@@ -1,4 +1,4 @@
-import { AnimatePresence, motion, useAnimate } from "motion/react";
+import { AnimatePresence, motion, useAnimate, type Transition } from "motion/react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { CSSProperties, TransitionEvent } from "react";
 import type { AgentsView, OpenResult } from "../../../shared/agents";
@@ -10,6 +10,7 @@ import {
   CLOSE_SPRING,
   FADE_IN,
   FADE_OUT,
+  INSTANT,
   OPEN_EASING,
   OPEN_MS,
   OPEN_SPRING,
@@ -22,6 +23,7 @@ import { Announcer } from "@/components/Announcer";
 import { Pill } from "@/components/Pill";
 import { PlacementSettings } from "@/components/PlacementSettings";
 import { useClickThrough } from "@/hooks/useClickThrough";
+import { usePrefersReducedMotion } from "@/hooks/usePrefersReducedMotion";
 
 type Mode = "pill" | "list" | "settings";
 
@@ -92,6 +94,7 @@ export function Overlay({
   setInteractive: (interactive: boolean) => void;
 }) {
   const [mode, setMode] = useState<Mode>("pill");
+  const reduceMotion = usePrefersReducedMotion();
   const [scope, animateScope] = useAnimate<HTMLDivElement>();
   const { recheck } = useClickThrough(setInteractive);
   const recheckRef = useRef(recheck);
@@ -238,6 +241,11 @@ export function Overlay({
     onSettled(visibility.seq);
   }
 
+  let shapeTransition: Transition = CLOSE_SPRING;
+  if (reduceMotion) shapeTransition = INSTANT;
+  else if (mode !== "pill") shapeTransition = OPEN_SPRING;
+  else if (closing) shapeTransition = { ...CLOSE_SPRING, delay: FADE_OUT.duration };
+
   const corner = layout.anchor === "corner";
   const fillets = layout.shape !== "capsule" && !(layout.shape === "notch" && mode === "pill");
 
@@ -258,13 +266,7 @@ export function Overlay({
             layout
             className={`relative w-fit bg-tab ${corner ? "ml-auto" : "mx-auto"}`}
             style={shapeStyle(layout, mode)}
-            transition={
-              mode !== "pill"
-                ? OPEN_SPRING
-                : closing
-                  ? { ...CLOSE_SPRING, delay: FADE_OUT.duration }
-                  : CLOSE_SPRING
-            }
+            transition={shapeTransition}
             onLayoutAnimationComplete={completeLayout}
             onClickCapture={(event) => {
               if (!opening.current) return;
@@ -276,12 +278,14 @@ export function Overlay({
               <>
                 <motion.span
                   layout
+                  transition={reduceMotion ? INSTANT : undefined}
                   aria-hidden="true"
                   className="absolute top-0 -left-2.5 size-2.5"
                   style={{ backgroundImage: FILLET_LEFT }}
                 />
                 <motion.span
                   layout
+                  transition={reduceMotion ? INSTANT : undefined}
                   aria-hidden="true"
                   className="absolute top-0 -right-2.5 size-2.5"
                   style={{ backgroundImage: FILLET_RIGHT }}
