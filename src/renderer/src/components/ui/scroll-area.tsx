@@ -1,18 +1,29 @@
 import { ScrollArea as ScrollAreaPrimitive } from "@base-ui/react/scroll-area";
-import type { CSSProperties, ReactNode } from "react";
+import type { CSSProperties, ReactNode, Ref, UIEvent } from "react";
 import { cn } from "@/lib/utils";
 
 type ScrollAreaProps = {
   className?: string;
   viewportClassName?: string;
   style?: CSSProperties;
+  viewportRef?: Ref<HTMLDivElement>;
+  onViewportScroll?: (event: UIEvent<HTMLDivElement>) => void;
   children: ReactNode;
 };
 
-export function ScrollArea({ className, viewportClassName, style, children }: ScrollAreaProps) {
+export function ScrollArea({
+  className,
+  viewportClassName,
+  style,
+  viewportRef,
+  onViewportScroll,
+  children,
+}: ScrollAreaProps) {
   return (
     <ScrollAreaPrimitive.Root data-slot="scroll-area" className={cn("relative", className)}>
       <ScrollAreaPrimitive.Viewport
+        ref={viewportRef}
+        onScroll={onViewportScroll}
         style={style}
         className={cn(
           "mask-linear-[to_bottom,transparent_0,black_min(24px,var(--scroll-area-overflow-y-start)),black_calc(100%_-_min(24px,var(--scroll-area-overflow-y-end,24px))),transparent_100%] mask-no-repeat overscroll-contain outline-none",

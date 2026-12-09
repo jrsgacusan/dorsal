@@ -1,5 +1,6 @@
-import { cleanup, render, screen } from "@testing-library/react";
-import { afterEach, describe, expect, it } from "vitest";
+import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { createRef } from "react";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { ScrollArea } from "./scroll-area";
 
 describe("ScrollArea", () => {
@@ -24,6 +25,20 @@ describe("ScrollArea", () => {
     );
     const viewport = screen.getByText("inside").parentElement?.parentElement;
     expect(viewport?.style.maxHeight).toBe("120px");
+  });
+
+  it("exposes the viewport element and its scroll events", () => {
+    const viewportRef = createRef<HTMLDivElement>();
+    const onViewportScroll = vi.fn();
+    render(
+      <ScrollArea viewportRef={viewportRef} onViewportScroll={onViewportScroll}>
+        <p>inside</p>
+      </ScrollArea>,
+    );
+    const viewport = screen.getByText("inside").parentElement?.parentElement;
+    expect(viewportRef.current).toBe(viewport);
+    fireEvent.scroll(viewportRef.current as HTMLDivElement);
+    expect(onViewportScroll).toHaveBeenCalledTimes(1);
   });
 
   it("hides the scrollbar until hovering or scrolling", () => {
