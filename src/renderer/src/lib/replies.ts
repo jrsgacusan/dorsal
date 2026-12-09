@@ -42,11 +42,12 @@ export function createReplyStore(send: SendReply, now: () => number = Date.now):
   }
 
   function settle(key: string, id: number, next: Partial<Outgoing>, clearDraft: boolean) {
-    const current = get(key).outgoing;
+    const reply = get(key);
+    const current = reply.outgoing;
     if (!current || current.id !== id) return;
     change(key, {
       outgoing: { ...current, ...next },
-      ...(clearDraft ? { draft: "" } : {}),
+      ...(clearDraft && reply.draft === current.text ? { draft: "" } : {}),
     });
   }
 
@@ -94,7 +95,7 @@ export function createReplyStore(send: SendReply, now: () => number = Date.now):
     },
     retry: async (key) => {
       const { outgoing } = get(key);
-      if (!outgoing || outgoing.status === "sending") return;
+      if (outgoing?.status !== "failed") return;
       await dispatch(key, outgoing.text);
     },
   };

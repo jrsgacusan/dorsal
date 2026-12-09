@@ -135,6 +135,49 @@ describe("createReplyStore", () => {
     expect(store.get("A").draft).toBe("");
   });
 
+  it("delivered keeps a draft the user edited", async () => {
+    const send = vi
+      .fn<SendReply>()
+      .mockResolvedValueOnce({ ok: false, reason: "failed", message: "nope" })
+      .mockResolvedValueOnce({ ok: true });
+    const store = storeWith(send);
+    store.setDraft("A", "one");
+    await store.send("A");
+    store.setDraft("A", "one edited");
+    await store.retry("A");
+    expect(send).toHaveBeenLastCalledWith({ key: "A", text: "one" });
+    expect(store.get("A").draft).toBe("one edited");
+  });
+
+  it("delivered clears the draft when it still holds the sent text", async () => {
+    const store = storeWith(async () => ({ ok: true }));
+    store.setDraft("A", "one");
+    await store.send("A");
+    expect(store.get("A").draft).toBe("");
+  });
+
+  it("retry does nothing after delivered", async () => {
+    const send = vi.fn<SendReply>(async () => ({ ok: true }));
+    const store = storeWith(send);
+    store.setDraft("A", "one");
+    await store.send("A");
+    await store.retry("A");
+    expect(send).toHaveBeenCalledTimes(1);
+  });
+
+  it("retry does nothing after not-sent", async () => {
+    const send = vi.fn<SendReply>(async () => ({
+      ok: false,
+      reason: "menu",
+      message: "Answer this one in Orca",
+    }));
+    const store = storeWith(send);
+    store.setDraft("A", "one");
+    await store.send("A");
+    await store.retry("A");
+    expect(send).toHaveBeenCalledTimes(1);
+  });
+
   it("retry with nothing outgoing does nothing", async () => {
     const send = vi.fn<SendReply>(async () => ({ ok: true }));
     const store = storeWith(send);
