@@ -9,6 +9,7 @@ Always-on-top macOS overlay (Electron) that shows what Orca's coding agents are 
 - When an agent makes a mistake, turn it into a lint rule with a test instead of writing guidance.
 - Use established, modern libraries before writing our own UI, state or Electron plumbing.
 - Orca CLI calls live in one module and never use launch, create, rm, hooks or plugin install.
+- Never add a `Co-Authored-By` trailer to commits.
 
 ## Work Source
 
