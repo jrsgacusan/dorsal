@@ -13,15 +13,17 @@ export function trayMenuTemplate(
   visible: boolean,
   toggle: () => void,
   quit: () => void,
+  openPlacement: () => void,
 ): MenuItemConstructorOptions[] {
   return [
     { label: visible ? "Hide Dorsal" : "Show Dorsal", click: toggle },
+    { label: "Placement…", click: openPlacement },
     { type: "separator" },
     { label: "Quit Dorsal", click: quit },
   ];
 }
 
-export function createTray(pill: Pill, quit: () => void): Tray {
+export function createTray(pill: Pill, quit: () => void, openPlacement: () => void): Tray {
   const iconPath = join(import.meta.dirname, "../../resources/trayTemplate.png");
   const image = nativeImage.createFromPath(iconPath);
   image.setTemplateImage(true);
@@ -33,7 +35,9 @@ export function createTray(pill: Pill, quit: () => void): Tray {
   }
 
   const rebuild = () => {
-    tray.setContextMenu(Menu.buildFromTemplate(trayMenuTemplate(pill.isVisible(), toggle, quit)));
+    tray.setContextMenu(
+      Menu.buildFromTemplate(trayMenuTemplate(pill.isVisible(), toggle, quit, openPlacement)),
+    );
   };
   const toggle = () => {
     if (pill.isVisible()) pill.hide();

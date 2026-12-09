@@ -2,16 +2,50 @@ import { EventEmitter } from "node:events";
 import { initTRPC } from "@trpc/server";
 import { describe, expect, it, vi } from "vitest";
 import type { AgentsView } from "../../shared/agents";
+import type { DisplayOption, Layout, Placement } from "../../shared/layout";
 import { createAppRouter } from "./router";
 
 const ready: AgentsView = { status: "ready", agents: [], at: 1 };
 
-function setup(view: AgentsView = ready) {
+const tab: Layout = { anchor: "menu-bar", shape: "tab", maxHeight: 600, notch: null };
+const capsule: Layout = { anchor: "corner", shape: "capsule", maxHeight: 900, notch: null };
+
+const connected: DisplayOption[] = [
+  { id: 1, label: "LG", main: false, connected: true },
+  { id: 2, label: "Built-in", main: true, connected: true },
+];
+
+function setup(
+  view: AgentsView = ready,
+  options: { placement?: Placement; displays?: DisplayOption[] } = {},
+) {
   const events = new EventEmitter();
-  const overlay = { setSize: vi.fn(), setExpanded: vi.fn() };
-  const router = createAppRouter({ poller: { current: () => view, events }, overlay });
+  const layoutEvents = new EventEmitter();
+  const commands = new EventEmitter();
+  const saved = {
+    value: options.placement ?? { anchor: "menu-bar", displayId: null, displayLabel: null },
+  };
+  const settings = {
+    get: vi.fn((): Placement => saved.value),
+    set: vi.fn((next: Placement) => {
+      saved.value = next;
+    }),
+  };
+  const overlay = {
+    setSize: vi.fn(),
+    setExpanded: vi.fn(),
+    layout: vi.fn((): Layout => tab),
+    events: layoutEvents,
+  };
+  const router = createAppRouter({
+    poller: { current: () => view, events },
+    overlay,
+    commands,
+    displays: () => options.displays ?? connected,
+    settings,
+  });
   const createCaller = initTRPC.create().createCallerFactory(router);
-  return { events, overlay, createCaller };
+  return { events, layoutEvents, commands, overlay, settings, createCaller };
 }
 
 describe("app router", () => {
@@ -68,5 +102,85 @@ describe("app router", () => {
     await createCaller({}).overlay.setExpanded({ expanded: true });
     await createCaller({}).overlay.setExpanded({ expanded: false });
     expect(overlay.setExpanded.mock.calls).toEqual([[true], [false]]);
+  });
+
+  it("layout yields the current layout then each change", async () => {
+    const { createCaller, layoutEvents } = setup();
+    const controller = new AbortController();
+    const stream = await createCaller({}, { signal: controller.signal }).overlay.layout();
+    const iterator = stream[Symbol.asyncIterator]();
+    expect(await iterator.next()).toEqual({ done: false, value: tab });
+    const next = iterator.next();
+    layoutEvents.emit("layout", capsule);
+    expect(await next).toEqual({ done: false, value: capsule });
+    const last = iterator.next();
+    controller.abort();
+    expect((await last).done).toBe(true);
+    expect(layoutEvents.listenerCount("layout")).toBe(0);
+  });
+
+  it("commands yields open-settings", async () => {
+    const { createCaller, commands } = setup();
+    const controller = new AbortController();
+    const stream = await createCaller({}, { signal: controller.signal }).overlay.commands();
+    const iterator = stream[Symbol.asyncIterator]();
+    const first = iterator.next();
+    commands.emit("command", "open-settings");
+    expect(await first).toEqual({ done: false, value: "open-settings" });
+    const last = iterator.next();
+    controller.abort();
+    expect((await last).done).toBe(true);
+    expect(commands.listenerCount("command")).toBe(0);
+  });
+
+  it("displays.list returns the display options", async () => {
+    const { createCaller } = setup();
+    expect(await createCaller({}).displays.list()).toEqual(connected);
+  });
+
+  it("settings.placement returns the saved placement", async () => {
+    const placement: Placement = { anchor: "corner", displayId: 2, displayLabel: "Built-in" };
+    const { createCaller } = setup(ready, { placement });
+    expect(await createCaller({}).settings.placement()).toEqual(placement);
+  });
+
+  it("setPlacement stores the anchor and the display's label", async () => {
+    const { createCaller, settings } = setup();
+    await createCaller({}).settings.setPlacement({ anchor: "corner", displayId: 1 });
+    expect(settings.set).toHaveBeenCalledWith({
+      anchor: "corner",
+      displayId: 1,
+      displayLabel: "LG",
+    });
+  });
+
+  it("setPlacement clears the label for the main display", async () => {
+    const placement: Placement = { anchor: "corner", displayId: 1, displayLabel: "LG" };
+    const { createCaller, settings } = setup(ready, { placement });
+    await createCaller({}).settings.setPlacement({ anchor: "menu-bar", displayId: null });
+    expect(settings.set).toHaveBeenCalledWith({
+      anchor: "menu-bar",
+      displayId: null,
+      displayLabel: null,
+    });
+  });
+
+  it("setPlacement keeps the saved label for a display that is not connected", async () => {
+    const placement: Placement = { anchor: "menu-bar", displayId: 9, displayLabel: "Office" };
+    const { createCaller, settings } = setup(ready, { placement, displays: connected });
+    await createCaller({}).settings.setPlacement({ anchor: "corner", displayId: 9 });
+    expect(settings.set).toHaveBeenCalledWith({
+      anchor: "corner",
+      displayId: 9,
+      displayLabel: "Office",
+    });
+  });
+
+  it("setPlacement rejects an unknown anchor", async () => {
+    const { createCaller, settings } = setup();
+    await expect(
+      createCaller({}).settings.setPlacement({ anchor: "left" as "corner", displayId: null }),
+    ).rejects.toThrow();
+    expect(settings.set).not.toHaveBeenCalled();
   });
 });

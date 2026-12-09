@@ -73,10 +73,37 @@ static Napi::Value Info(const Napi::CallbackInfo &info) {
   return result;
 }
 
+static Napi::Value Screens(const Napi::CallbackInfo &info) {
+  Napi::Env env = info.Env();
+  NSArray<NSScreen *> *screens = NSScreen.screens;
+  Napi::Array result = Napi::Array::New(env);
+  uint32_t index = 0;
+  for (NSScreen *screen in screens) {
+    NSNumber *number = screen.deviceDescription[@"NSScreenNumber"];
+    if (!number) continue;
+    Napi::Object entry = Napi::Object::New(env);
+    entry.Set("id", Napi::Number::New(env, number.unsignedIntValue));
+    entry.Set("safeAreaTop", Napi::Number::New(env, screen.safeAreaInsets.top));
+    NSRect left = screen.auxiliaryTopLeftArea;
+    NSRect right = screen.auxiliaryTopRightArea;
+    if (!NSIsEmptyRect(left) && !NSIsEmptyRect(right)) {
+      Napi::Object notch = Napi::Object::New(env);
+      notch.Set("left", Napi::Number::New(env, NSMaxX(left)));
+      notch.Set("right", Napi::Number::New(env, NSMinX(right)));
+      entry.Set("notch", notch);
+    } else {
+      entry.Set("notch", env.Null());
+    }
+    result.Set(index++, entry);
+  }
+  return result;
+}
+
 static Napi::Object Init(Napi::Env env, Napi::Object exports) {
   exports.Set("makeNonActivating", Napi::Function::New(env, MakeNonActivating));
   exports.Set("makeKey", Napi::Function::New(env, MakeKey));
   exports.Set("info", Napi::Function::New(env, Info));
+  exports.Set("screens", Napi::Function::New(env, Screens));
   return exports;
 }
 
