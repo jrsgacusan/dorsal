@@ -1,5 +1,6 @@
 import { ArrowUpRight, ChevronUp, Settings2 } from "lucide-react";
-import { useEffect, useId, useRef, useState } from "react";
+import { LayoutGroup, motion } from "motion/react";
+import { memo, useEffect, useId, useRef, useState } from "react";
 import {
   GROUP_ORDER,
   type AgentRow,
@@ -8,8 +9,10 @@ import {
   type OpenResult,
 } from "../../../shared/agents";
 import type { Layout } from "../../../shared/layout";
+import { FADE_IN, OPEN_SPRING, rowDelay } from "../../../shared/motion";
 import { markKind, StateMark } from "@/components/StateMark";
 import { Button } from "@/components/ui/button";
+import { ScrollArea } from "@/components/ui/scroll-area";
 import { relativeTime } from "@/lib/relativeTime";
 import { countStates } from "@/lib/summary";
 
@@ -36,15 +39,32 @@ function bodyMaxHeight(layout: Layout): number {
   return Math.max(0, layout.maxHeight - HEADER_HEIGHT - inset);
 }
 
-function Row({
-  agent,
-  now,
-  onOpen,
-}: {
+type RowProps = {
   agent: AgentRow;
-  now: number;
+  time: string;
+  delay: number;
   onOpen: (terminal: string) => Promise<OpenResult>;
-}) {
+};
+
+function sameRow(previous: RowProps, next: RowProps): boolean {
+  const a = previous.agent;
+  const b = next.agent;
+  return (
+    a.key === b.key &&
+    a.state === b.state &&
+    a.failed === b.failed &&
+    a.title === b.title &&
+    a.repo === b.repo &&
+    a.worktree === b.worktree &&
+    a.lastMessage === b.lastMessage &&
+    a.updatedAt === b.updatedAt &&
+    a.terminal === b.terminal &&
+    previous.time === next.time &&
+    previous.onOpen === next.onOpen
+  );
+}
+
+const Row = memo(function Row({ agent, time, delay, onOpen }: RowProps) {
   const id = useId();
   const [opening, setOpening] = useState<{ pending: boolean; error: string | null }>({
     pending: false,
@@ -68,14 +88,18 @@ function Row({
     setOpening({ pending: false, error });
   }
 
-  const time = relativeTime(agent.updatedAt, now);
   const place = [agent.repo, agent.worktree].filter(Boolean).join(" · ");
   const done = agent.state === "done";
   const labelIds = [`${id}-title`, `${id}-state`];
   if (place) labelIds.push(`${id}-place`);
   if (time) labelIds.push(`${id}-time`);
   return (
-    <li
+    <motion.li
+      layoutId={agent.key}
+      layout="position"
+      transition={OPEN_SPRING}
+      initial={{ opacity: 0, y: 4 }}
+      animate={{ opacity: 1, y: 0, transition: { ...FADE_IN, delay } }}
       tabIndex={0}
       aria-labelledby={labelIds.join(" ")}
       aria-describedby={agent.lastMessage ? `${id}-message` : undefined}
@@ -108,7 +132,7 @@ function Row({
         {agent.lastMessage && (
           <p
             id={`${id}-message`}
-            className={`line-clamp-2 text-[12.5px] leading-[17px] ${done ? "text-text-3" : "text-text-2"}`}
+            className={`line-clamp-2 text-[12.5px] select-text leading-[17px] ${done ? "text-text-3" : "text-text-2"}`}
           >
             {agent.lastMessage}
           </p>
@@ -150,19 +174,23 @@ function Row({
           Open in Orca
         </Button>
       </div>
-    </li>
+    </motion.li>
   );
-}
+}, sameRow);
 
 function Group({
   state,
   agents,
   now,
+  firstIndex,
+  stagger,
   onOpen,
 }: {
   state: AgentState;
   agents: AgentRow[];
   now: number;
+  firstIndex: number;
+  stagger: boolean;
   onOpen: (terminal: string) => Promise<OpenResult>;
 }) {
   if (agents.length === 0) return null;
@@ -174,8 +202,14 @@ function Group({
         {GROUP_LABEL[state]} <span className="tabular-nums">{agents.length}</span>
       </h2>
       <ul className="m-0 list-none p-0">
-        {agents.map((agent) => (
-          <Row key={agent.key} agent={agent} now={now} onOpen={onOpen} />
+        {agents.map((agent, index) => (
+          <Row
+            key={agent.key}
+            agent={agent}
+            time={relativeTime(agent.updatedAt, now)}
+            delay={stagger ? rowDelay(firstIndex + index) : 0}
+            onOpen={onOpen}
+          />
         ))}
       </ul>
     </div>
@@ -193,9 +227,11 @@ function Message({ heading, detail }: { heading: string; detail?: string }) {
 
 function Body({
   view,
+  stagger,
   onOpen,
 }: {
   view: AgentsView;
+  stagger: boolean;
   onOpen: (terminal: string) => Promise<OpenResult>;
 }) {
   switch (view.status) {
@@ -212,15 +248,25 @@ function Body({
       return <Message heading="Can't read Orca" detail={view.message} />;
     case "ready":
       if (view.agents.length === 0) return <Message heading="No agents running in Orca" />;
-      return GROUP_ORDER.map((state) => (
-        <Group
-          key={state}
-          state={state}
-          agents={view.agents.filter((agent) => agent.state === state)}
-          now={view.at}
-          onOpen={onOpen}
-        />
-      ));
+      return (
+        <LayoutGroup>
+          {GROUP_ORDER.map((state, position) => (
+            <Group
+              key={state}
+              state={state}
+              agents={view.agents.filter((agent) => agent.state === state)}
+              now={view.at}
+              firstIndex={GROUP_ORDER.slice(0, position).reduce(
+                (count, earlier) =>
+                  count + view.agents.filter((agent) => agent.state === earlier).length,
+                0,
+              )}
+              stagger={stagger}
+              onOpen={onOpen}
+            />
+          ))}
+        </LayoutGroup>
+      );
   }
 }
 
@@ -237,9 +283,14 @@ export function AgentList({
   onOpen: (terminal: string) => Promise<OpenResult>;
   layout: Layout;
 }) {
-  const corner = layout.anchor === "corner";
   const ref = useRef<HTMLElement>(null);
   const { needs } = countStates(view);
+
+  const firstRender = useRef(true);
+
+  useEffect(() => {
+    if (view.status === "ready") firstRender.current = false;
+  }, [view.status]);
 
   useEffect(() => {
     ref.current?.focus();
@@ -262,11 +313,9 @@ export function AgentList({
       ref={ref}
       tabIndex={-1}
       aria-label="Dorsal agents"
-      className={`relative mx-auto w-[400px] bg-panel text-text-1 outline-hidden backdrop-blur ${corner ? "rounded-[16px] shadow-[0_2px_6px_rgba(0,0,0,0.4),0_0_0_1px_rgba(255,255,255,0.08)]" : "rounded-b-[18px] before:absolute before:top-0 before:-left-2.5 before:size-2.5 before:bg-[radial-gradient(circle_at_0_100%,transparent_10px,#0a0a0b_10.5px)] after:absolute after:top-0 after:-right-2.5 after:size-2.5 after:bg-[radial-gradient(circle_at_100%_100%,transparent_10px,#0a0a0b_10.5px)]"}`}
+      className="relative mx-auto w-[400px] text-text-1 outline-hidden"
     >
-      <header
-        className={`flex h-11 items-center gap-2 bg-tab px-3 text-[12.5px] font-medium text-text-2 ${corner ? "rounded-t-[16px]" : ""}`}
-      >
+      <header className="flex h-11 items-center gap-2 px-3 text-[12.5px] font-medium text-text-2">
         {needs > 0 ? (
           <>
             <span className="min-w-[18px] rounded-full bg-amber-counter px-1.5 text-center text-[11px] leading-[18px] font-semibold text-amber-counter-bg tabular-nums">
@@ -301,12 +350,9 @@ export function AgentList({
           <ChevronUp aria-hidden="true" />
         </Button>
       </header>
-      <div
-        className={`overflow-y-auto overscroll-contain p-1.5 ${corner ? "rounded-b-[16px]" : "rounded-b-[18px]"}`}
-        style={{ maxHeight: bodyMaxHeight(layout) }}
-      >
-        <Body view={view} onOpen={onOpen} />
-      </div>
+      <ScrollArea className="p-1.5" style={{ maxHeight: bodyMaxHeight(layout) }}>
+        <Body view={view} stagger={firstRender.current} onOpen={onOpen} />
+      </ScrollArea>
     </section>
   );
 }

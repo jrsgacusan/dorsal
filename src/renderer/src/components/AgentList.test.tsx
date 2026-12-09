@@ -1,13 +1,35 @@
 import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { MotionGlobalConfig } from "motion/react";
+import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import type { AgentRow, AgentsView } from "../../../shared/agents";
 import type { Layout } from "../../../shared/layout";
 import { AgentList } from "./AgentList";
 
+const stateMarkSpy = vi.hoisted(() => vi.fn());
+
+vi.mock("@/components/StateMark", async () => {
+  const actual =
+    await vi.importActual<typeof import("@/components/StateMark")>("@/components/StateMark");
+  return {
+    ...actual,
+    StateMark: (props: Parameters<typeof actual.StateMark>[0]) => {
+      stateMarkSpy(props.kind);
+      return actual.StateMark(props);
+    },
+  };
+});
+
+beforeAll(() => {
+  MotionGlobalConfig.skipAnimations = true;
+});
+
 const TAB: Layout = { anchor: "menu-bar", shape: "tab", maxHeight: 600, notch: null };
 const CAPSULE: Layout = { anchor: "corner", shape: "capsule", maxHeight: 944, notch: null };
 
-afterEach(cleanup);
+afterEach(() => {
+  cleanup();
+  stateMarkSpy.mockClear();
+});
 
 const AT = 1_800_000_000_000;
 
@@ -24,8 +46,13 @@ function row(overrides: Partial<AgentRow> & Pick<AgentRow, "key" | "state">): Ag
   };
 }
 
-function ready(...agents: AgentRow[]): AgentsView {
+function ready(...agents: AgentRow[]): Extract<AgentsView, { status: "ready" }> {
   return { status: "ready", agents, at: AT };
+}
+
+function scrollViewport(container: HTMLElement): HTMLElement {
+  const root = container.querySelector('[data-slot="scroll-area"]');
+  return root?.firstElementChild as HTMLElement;
 }
 
 const noOpen = async () => ({ ok: true as const });
@@ -404,7 +431,7 @@ describe("AgentList", () => {
         onOpenSettings={() => undefined}
       />,
     );
-    const body = container.querySelector(".overflow-y-auto") as HTMLElement;
+    const body = scrollViewport(container);
     expect(body.style.maxHeight).toBe("456px");
     cleanup();
     const capsule = render(
@@ -416,11 +443,11 @@ describe("AgentList", () => {
         onOpenSettings={() => undefined}
       />,
     );
-    const capsuleBody = capsule.container.querySelector(".overflow-y-auto") as HTMLElement;
+    const capsuleBody = scrollViewport(capsule.container);
     expect(capsuleBody.style.maxHeight).toBe("440px");
   });
 
-  it("the corner list is round on all corners", () => {
+  it("draws no background, blur, radius, shadow or fillets of its own", () => {
     render(
       <AgentList
         onOpen={noOpen}
@@ -431,11 +458,84 @@ describe("AgentList", () => {
       />,
     );
     const classes = screen.getByRole("region", { name: "Dorsal agents" }).className.split(" ");
-    expect(classes).toContain("rounded-[16px]");
-    expect(classes).toContain(
-      "shadow-[0_2px_6px_rgba(0,0,0,0.4),0_0_0_1px_rgba(255,255,255,0.08)]",
+    expect(classes).toContain("w-[400px]");
+    expect(classes).toContain("text-text-1");
+    for (const name of classes) {
+      expect(name).not.toMatch(/^(bg-|backdrop-|rounded|shadow|before:|after:)/);
+    }
+  });
+
+  it("scrolls the body in the shared scroll area", () => {
+    render(
+      <AgentList
+        onOpen={noOpen}
+        layout={TAB}
+        view={mixed}
+        onCollapse={() => undefined}
+        onOpenSettings={() => undefined}
+      />,
     );
-    expect(classes.some((name) => name.startsWith("before:"))).toBe(false);
+    const region = screen.getByRole("region", { name: "Dorsal agents" });
+    expect(region.querySelector('[data-slot="scroll-area"]')).not.toBeNull();
+  });
+
+  it("lets message text be selected", () => {
+    render(
+      <AgentList
+        onOpen={noOpen}
+        layout={TAB}
+        view={ready(row({ key: "a", state: "working" }))}
+        onCollapse={() => undefined}
+        onOpenSettings={() => undefined}
+      />,
+    );
+    expect(screen.getByText("message a").classList.contains("select-text")).toBe(true);
+  });
+
+  describe("row updates", () => {
+    function renderView(view: AgentsView) {
+      return (
+        <AgentList
+          onOpen={noOpen}
+          layout={TAB}
+          view={view}
+          onCollapse={() => undefined}
+          onOpenSettings={() => undefined}
+        />
+      );
+    }
+
+    const first = ready(row({ key: "a", state: "working" }), row({ key: "b", state: "needs-you" }));
+
+    it("does not re-render rows when the same snapshot arrives again", () => {
+      const { rerender } = render(renderView({ ...first, at: 60_000 + AT }));
+      const before = stateMarkSpy.mock.calls.length;
+      expect(before).toBeGreaterThan(0);
+      const copy = ready(...first.agents.map((agent) => ({ ...agent })));
+      rerender(renderView({ ...copy, at: 61_000 + AT }));
+      expect(stateMarkSpy.mock.calls.length).toBe(before);
+    });
+
+    it("re-renders only the row whose message changed", () => {
+      const { rerender } = render(renderView(first));
+      const before = stateMarkSpy.mock.calls.length;
+      const changed = ready(
+        ...first.agents.map((agent, index) =>
+          index === 0 ? { ...agent, lastMessage: "new words" } : { ...agent },
+        ),
+      );
+      rerender(renderView(changed));
+      expect(stateMarkSpy.mock.calls.length).toBe(before + 1);
+      expect(screen.getByText("new words")).not.toBeNull();
+    });
+
+    it("keeps a row's key when it moves to another group", () => {
+      const { rerender } = render(renderView(ready(row({ key: "a", state: "working" }))));
+      expect(screen.queryByText(/^Working/)).not.toBeNull();
+      rerender(renderView(ready(row({ key: "a", state: "done" }))));
+      expect(screen.queryByText(/^Done/)).not.toBeNull();
+      expect(screen.queryByText(/^Working/)).toBeNull();
+    });
   });
 
   describe("Open in Orca", () => {
