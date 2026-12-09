@@ -12,7 +12,8 @@ import type { VisibilityState } from "../../shared/visibility";
 export type RouterDeps = {
   poller: Pick<Poller, "current" | "events">;
   overlay: {
-    setSize(size: { width: number; height: number }): void;
+    setInteractive(interactive: boolean): void;
+    relocated(seq: number): void;
     setExpanded(expanded: boolean): void;
     layout(): Layout;
     events: EventEmitter;
@@ -42,14 +43,11 @@ function isAgentsView(value: unknown): value is AgentsView {
   );
 }
 
-const sizeInput = z.object({
-  width: z.number().int().positive(),
-  height: z.number().int().positive(),
-});
-
 const openInput = z.object({ terminal: z.string().min(1) });
 
 const expandedInput = z.object({ expanded: z.boolean() });
+
+const interactiveInput = z.object({ interactive: z.boolean() });
 
 const settledInput = z.object({ seq: z.number().int().nonnegative() });
 
@@ -104,8 +102,21 @@ export function createAppRouter(deps: RouterDeps) {
       }),
     }),
     overlay: t.router({
-      setSize: t.procedure.input(sizeInput).mutation(({ input }) => {
-        deps.overlay.setSize(input);
+      setInteractive: t.procedure.input(interactiveInput).mutation(({ input }) => {
+        deps.overlay.setInteractive(input.interactive);
+      }),
+      relocated: t.procedure.input(settledInput).mutation(({ input }) => {
+        deps.overlay.relocated(input.seq);
+      }),
+      onRelocate: t.procedure.subscription(async function* ({ signal }) {
+        const moves = on(deps.overlay.events, "relocate", { signal });
+        try {
+          for await (const [seq] of moves) {
+            if (typeof seq === "number") yield seq;
+          }
+        } catch (error) {
+          if (!signal?.aborted) throw error;
+        }
       }),
       setExpanded: t.procedure.input(expandedInput).mutation(({ input }) => {
         deps.overlay.setExpanded(input.expanded);

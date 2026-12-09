@@ -7,6 +7,7 @@ const state = vi.hoisted(() => ({
   instances: [] as {
     options: Record<string, unknown>;
     handlers: Map<string, () => void>;
+    setIgnoreMouseEvents: Mock;
     setAlwaysOnTop: Mock;
     setVisibleOnAllWorkspaces: Mock;
     getNativeWindowHandle: Mock;
@@ -20,6 +21,7 @@ vi.mock("electron", () => {
   class FakeBrowserWindow {
     options: Options;
     handlers = new Map<string, () => void>();
+    setIgnoreMouseEvents = vi.fn();
     setAlwaysOnTop = vi.fn();
     setVisibleOnAllWorkspaces = vi.fn();
     getNativeWindowHandle = vi.fn(() => Buffer.alloc(8));
@@ -38,7 +40,12 @@ vi.mock("electron", () => {
   return {
     BrowserWindow: FakeBrowserWindow,
     screen: {
-      getPrimaryDisplay: () => ({ bounds: { x: 0, y: 0, width: 5120, height: 1440 } }),
+      getPrimaryDisplay: () => ({
+        id: 1,
+        label: "LG",
+        bounds: { x: 0, y: 0, width: 5120, height: 1440 },
+        workArea: { x: 0, y: 25, width: 5120, height: 1415 },
+      }),
     },
   };
 });
@@ -71,7 +78,13 @@ describe("createPillWindow", () => {
     expect(options["type"]).toBe("panel");
     expect(options["transparent"]).toBe(true);
     expect(options["focusable"]).toBe(false);
-    expect(options).toMatchObject({ x: 2462, y: 0, width: 196, height: 34 });
+    expect(options).toMatchObject({ x: 2320, y: 0, width: 480, height: 864 });
+  });
+
+  it("starts click-through with forwarded moves", () => {
+    createPillWindow();
+    expect(last().setIgnoreMouseEvents).toHaveBeenCalledWith(true, { forward: true });
+    expect(last().options["width"]).toBe(480);
   });
 
   it("floats above full screen apps on every workspace", () => {

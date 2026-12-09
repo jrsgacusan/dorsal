@@ -1,13 +1,20 @@
 import { EventEmitter } from "node:events";
 import type { BrowserWindow } from "electron";
 import type { Anchor, Layout } from "../../shared/layout";
+import { CLOSE_MS } from "../../shared/motion";
 import type { PanelResult } from "../panel";
-import { PILL_WINDOW, anchoredBounds, collapsedLayout } from "./placement";
-import type { DisplayGeometry } from "./placement";
+import { collapsedLayout, frameBounds } from "./placement";
+import type { DisplayGeometry, Rect } from "./placement";
 
 export type OverlayWindow = Pick<
   BrowserWindow,
-  "setBounds" | "setFocusable" | "blur" | "getNativeWindowHandle" | "isDestroyed"
+  | "setBounds"
+  | "setFocusable"
+  | "blur"
+  | "getNativeWindowHandle"
+  | "isDestroyed"
+  | "setIgnoreMouseEvents"
+  | "isVisible"
 >;
 
 export type PlacementSource = () => {
@@ -15,49 +22,65 @@ export type PlacementSource = () => {
   anchor: Anchor;
 };
 
+export type Scheduler = (fn: () => void, ms: number) => { cancel(): void };
+
 export type OverlayControllerDeps = {
   placement: PlacementSource;
   makeKey: (handle: Buffer) => PanelResult;
   onExpanded?: (expanded: boolean) => void;
   log?: (message: string) => void;
+  schedule?: Scheduler;
+  fallbackMs?: number;
 };
 
-const MIN_WIDTH = 196;
-const MAX_WIDTH = 440;
-const MIN_HEIGHT = 34;
+type Place = { bounds: Rect; layout: Layout };
 
-function clamp(value: number, min: number, max: number): number {
-  return Math.min(Math.max(value, min), max);
-}
+type Pending = { seq: number; next: Place; timer: { cancel(): void } };
 
 function reasonOf(error: unknown): string {
   return error instanceof Error ? error.message : String(error);
 }
 
-function sameLayout(a: Layout, b: Layout): boolean {
+function samePlace(a: Place, b: Place): boolean {
   return JSON.stringify(a) === JSON.stringify(b);
+}
+
+function defaultSchedule(fn: () => void, ms: number) {
+  const handle = setTimeout(fn, ms);
+  return { cancel: () => clearTimeout(handle) };
 }
 
 export function createOverlayController(win: OverlayWindow, deps: OverlayControllerDeps) {
   const events = new EventEmitter();
   const log = deps.log ?? ((message: string) => console.error(message));
-  let lastSize: { width: number; height: number } = { ...PILL_WINDOW };
+  const schedule = deps.schedule ?? defaultSchedule;
+  const fallbackMs = deps.fallbackMs ?? CLOSE_MS + 400;
 
-  function resolve() {
+  function resolve(): Place {
     const { geometry, anchor } = deps.placement();
-    return { geometry, layout: collapsedLayout(geometry, anchor) };
+    const layout = collapsedLayout(geometry, anchor);
+    return { bounds: frameBounds(geometry, layout), layout };
   }
 
-  let current = resolve();
+  let current: Place = resolve();
+  let placed: Place | null = null;
+  let interactive = false;
+  let pending: Pending | null = null;
+  let seq = 0;
 
-  function minWidth(layout: Layout): number {
-    return layout.shape === "notch" && layout.notch ? layout.notch.width : MIN_WIDTH;
+  function move(next: Place) {
+    if (win.isDestroyed()) return;
+    win.setBounds(next.bounds);
+    current = next;
+    placed = next;
+    events.emit("layout", next.layout);
   }
 
-  function minHeight(layout: Layout): number {
-    return layout.shape === "notch" && layout.notch
-      ? layout.notch.height + layout.notch.chin
-      : MIN_HEIGHT;
+  function settle(target: Pending) {
+    if (pending !== target) return;
+    pending = null;
+    target.timer.cancel();
+    move(target.next);
   }
 
   return {
@@ -65,27 +88,49 @@ export function createOverlayController(win: OverlayWindow, deps: OverlayControl
     layout(): Layout {
       return current.layout;
     },
-    setSize(size: { width: number; height: number }) {
-      if (win.isDestroyed()) return;
-      lastSize = {
-        width: clamp(size.width, minWidth(current.layout), MAX_WIDTH),
-        height: Math.max(minHeight(current.layout), size.height),
-      };
-      win.setBounds(anchoredBounds(current.geometry, current.layout, lastSize));
-    },
     relayout() {
       if (win.isDestroyed()) return;
-      let next: ReturnType<typeof resolve>;
+      let next: Place;
       try {
         next = resolve();
       } catch (error) {
         log(`overlay relayout failed: ${reasonOf(error)}`);
         return;
       }
-      win.setBounds(anchoredBounds(next.geometry, next.layout, lastSize));
-      const changed = !sameLayout(next.layout, current.layout);
-      current = next;
-      if (changed) events.emit("layout", next.layout);
+      if (!pending && placed && samePlace(placed, next)) return;
+      if (!win.isVisible()) {
+        if (pending) {
+          pending.timer.cancel();
+          pending = null;
+        }
+        move(next);
+        return;
+      }
+      if (pending) {
+        pending.next = next;
+        return;
+      }
+      seq += 1;
+      const target: Pending = {
+        seq,
+        next,
+        timer: schedule(() => {
+          log(`overlay relocate ${target.seq} was not answered, moving anyway`);
+          settle(target);
+        }, fallbackMs),
+      };
+      pending = target;
+      events.emit("relocate", target.seq);
+    },
+    relocated(answered: number) {
+      if (win.isDestroyed()) return;
+      if (pending && pending.seq === answered) settle(pending);
+    },
+    setInteractive(next: boolean) {
+      if (win.isDestroyed()) return;
+      if (next === interactive) return;
+      interactive = next;
+      win.setIgnoreMouseEvents(!next, { forward: true });
     },
     setExpanded(expanded: boolean) {
       if (win.isDestroyed()) return;
