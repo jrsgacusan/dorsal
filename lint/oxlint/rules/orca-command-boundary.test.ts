@@ -40,6 +40,24 @@ ruleTester.run("orca-command-boundary", orcaCommandBoundary, {
   ],
   invalid: [
     {
+      code: 'const c = ["worktree", "set", "--worktree", w, "--read"]',
+      filename: inModule,
+      options,
+      errors: [{ messageId: "markRead" }],
+    },
+    {
+      code: 'const c = ["worktree", "set", "--worktree", w, "--unread"]',
+      filename: inModule,
+      options,
+      errors: [{ messageId: "markRead" }],
+    },
+    {
+      code: 'const c = ["worktree", "set", "--worktree", w, "--read"]',
+      filename: outside,
+      options,
+      errors: [{ messageId: "markRead" }],
+    },
+    {
       code: 'const c = ["agent", sub, "--json"]',
       filename: inRunner,
       options,
