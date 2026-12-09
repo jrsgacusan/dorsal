@@ -11,6 +11,7 @@ export type AgentRow = {
   updatedAt: number | null;
   terminal: string | null;
   sessionId: string | null;
+  menu: boolean;
 };
 
 export type AgentsView =
@@ -28,6 +29,8 @@ export type ChatView =
   | { status: "error"; message: string };
 
 export type OpenResult = { ok: true } | { ok: false; message: string };
+
+export type ReplyResult = { ok: true } | { ok: false; reason: "menu" | "failed"; message: string };
 
 export const GROUP_ORDER: readonly AgentState[] = ["needs-you", "your-turn", "working", "done"];
 

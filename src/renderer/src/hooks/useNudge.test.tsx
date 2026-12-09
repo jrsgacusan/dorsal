@@ -44,6 +44,7 @@ function row(key: string, state: AgentRow["state"], updatedAt: number): AgentRow
     updatedAt,
     terminal: `term_${key}`,
     sessionId: null,
+    menu: false,
   };
 }
 

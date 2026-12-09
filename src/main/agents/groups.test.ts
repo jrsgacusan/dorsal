@@ -19,6 +19,7 @@ function row(
     updatedAt,
     terminal: null,
     sessionId: null,
+    menu: false,
   };
 }
 

@@ -31,6 +31,7 @@ describe("Announcer", () => {
               updatedAt: null,
               terminal: null,
               sessionId: null,
+              menu: false,
             },
           ],
           at: 0,
