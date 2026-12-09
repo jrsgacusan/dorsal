@@ -65,8 +65,11 @@ function setup(
     settled: vi.fn(),
     events: visibilityEvents,
   };
+  const refresh = vi.fn();
+  const seen = { mark: vi.fn() };
   const router = createAppRouter({
-    poller: { current: () => view, events },
+    poller: { current: () => view, events, refresh },
+    seen,
     overlay,
     visibility,
     commands,
@@ -76,6 +79,8 @@ function setup(
   });
   const createCaller = initTRPC.create().createCallerFactory(router);
   return {
+    refresh,
+    seen,
     events,
     layoutEvents,
     commands,
@@ -161,6 +166,64 @@ describe("app router", () => {
       ok: false,
       message: "terminal_handle_stale",
     });
+  });
+
+  it("markSeen marks the turn with the current agent keys and refreshes", async () => {
+    const view: AgentsView = {
+      status: "ready",
+      agents: [
+        { ...agent("t1"), key: "a" },
+        { ...agent("t2"), key: "b" },
+      ],
+      at: 1,
+    };
+    const { createCaller, seen, refresh } = setup(view);
+    await createCaller({}).agents.markSeen({ key: "a", updatedAt: 5 });
+    expect(seen.mark).toHaveBeenCalledWith("a", 5, ["a", "b"]);
+    expect(refresh).toHaveBeenCalledTimes(1);
+  });
+
+  it("markSeen does nothing before the agent list is ready", async () => {
+    const { createCaller, seen, refresh } = setup({ status: "loading" });
+    await createCaller({}).agents.markSeen({ key: "a", updatedAt: 5 });
+    expect(seen.mark).not.toHaveBeenCalled();
+    expect(refresh).not.toHaveBeenCalled();
+  });
+
+  it("open marks the agent seen when Orca opened it", async () => {
+    const view: AgentsView = {
+      status: "ready",
+      agents: [{ ...agent("term_a"), key: "a", updatedAt: 7 }],
+      at: 1,
+    };
+    const { createCaller, seen } = setup(view);
+    await createCaller({}).agents.open({ terminal: "term_a" });
+    expect(seen.mark).toHaveBeenCalledWith("a", 7, ["a"]);
+  });
+
+  it("open does not mark it when Orca failed", async () => {
+    const view: AgentsView = { status: "ready", agents: [agent("term_a")], at: 1 };
+    const { createCaller, orca, seen } = setup(view);
+    orca.openTerminal.mockResolvedValueOnce({ ok: false, kind: "orca", message: "stale" });
+    await createCaller({}).agents.open({ terminal: "term_a" });
+    expect(seen.mark).not.toHaveBeenCalled();
+  });
+
+  it("onGroupChange yields each batch the poller emits", async () => {
+    const { createCaller, events } = setup();
+    const controller = new AbortController();
+    const stream = await createCaller({}, { signal: controller.signal }).agents.onGroupChange();
+    const iterator = stream[Symbol.asyncIterator]();
+    const first = iterator.next();
+    const batch = [
+      { key: "a", title: "t", lastMessage: "?", updatedAt: 1, from: "working", to: "needs-you" },
+    ];
+    events.emit("groups", batch);
+    expect(await first).toEqual({ done: false, value: batch });
+    const last = iterator.next();
+    controller.abort();
+    expect((await last).done).toBe(true);
+    expect(events.listenerCount("groups")).toBe(0);
   });
 
   it("setInteractive forwards the boolean and rejects a non-boolean", async () => {

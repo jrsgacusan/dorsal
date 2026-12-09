@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import type { AgentsView } from "../../shared/agents";
+import type { AgentsView, GroupChange } from "../../shared/agents";
 import type { OrcaFailure, OrcaResult } from "../orca";
 import { createPoller, type PollerDeps } from "./poller";
 
@@ -16,6 +16,16 @@ const psWith = (...states: string[]) => ({
   ],
 });
 
+const psAsking = (state: string, lastAssistantMessage: string) => ({
+  worktrees: [
+    {
+      repo: "api",
+      displayName: "main",
+      agents: [{ address: "term_0", state, lastAssistantMessage }],
+    },
+  ],
+});
+
 const ok = (result: unknown): OrcaResult<unknown> => ({ ok: true, result });
 const fail = (kind: OrcaFailure["kind"], message: string): OrcaResult<unknown> => ({
   ok: false,
@@ -25,7 +35,10 @@ const fail = (kind: OrcaFailure["kind"], message: string): OrcaResult<unknown> =
 const statusUp = ok({ app: { running: true }, runtime: { reachable: true } });
 const statusDown = ok({ app: { running: false }, runtime: { reachable: false } });
 
-function setup(replies: Partial<Record<Key, Reply[]>>, options: { manualClock?: boolean } = {}) {
+function setup(
+  replies: Partial<Record<Key, Reply[]>>,
+  options: { manualClock?: boolean; seen?: PollerDeps["seen"] } = {},
+) {
   const queues: Record<Key, Reply[]> = {
     ps: [...(replies.ps ?? [])],
     status: [...(replies.status ?? [])],
@@ -43,6 +56,7 @@ function setup(replies: Partial<Record<Key, Reply[]>>, options: { manualClock?: 
   const poller = createPoller({
     runner: { run: run as PollerDeps["runner"]["run"] },
     log: (line) => logs.push(line),
+    seen: options.seen,
     now: () => (options.manualClock ? clock : ++clock),
     schedule: (fn, ms) => {
       const tick = { fn, ms, cancelled: false };
@@ -55,8 +69,11 @@ function setup(replies: Partial<Record<Key, Reply[]>>, options: { manualClock?: 
     },
   });
   const emitted: AgentsView[] = [];
+  const groups: GroupChange[][] = [];
   poller.events.on("change", (view: AgentsView) => emitted.push(view));
+  poller.events.on("groups", (changes: GroupChange[]) => groups.push(changes));
   return {
+    groups,
     poller,
     calls,
     ticks,
@@ -498,5 +515,63 @@ describe("createPoller", () => {
       await settle();
     }
     expect(emitted).toHaveLength(1);
+  });
+
+  it("classifies a done agent that asked a question as needs-you", async () => {
+    const { poller } = setup({ ps: [ok(psAsking("done", "Ship it?"))] });
+    poller.start();
+    await settle();
+    const view = poller.current();
+    expect(view.status === "ready" && view.agents[0]?.state).toBe("needs-you");
+  });
+
+  it("emits groups when an agent moves into needs-you", async () => {
+    const { poller, ticks, groups } = setup({
+      ps: [ok(psAsking("working", "")), ok(psAsking("done", "Ship it?"))],
+    });
+    poller.start();
+    await settle();
+    ticks[0]?.fn();
+    await settle();
+    expect(groups).toHaveLength(1);
+    expect(groups[0]).toHaveLength(1);
+    expect(groups[0]?.[0]).toMatchObject({ from: "working", to: "needs-you" });
+  });
+
+  it("emits no groups on the first snapshot", async () => {
+    const { poller, groups } = setup({ ps: [ok(psAsking("done", "Ship it?"))] });
+    poller.start();
+    await settle();
+    expect(groups).toEqual([]);
+  });
+
+  it("emits no groups when a poll changes nothing", async () => {
+    const { poller, ticks, groups } = setup({
+      ps: [ok(psAsking("working", "a")), ok(psAsking("working", "b"))],
+    });
+    poller.start();
+    await settle();
+    ticks[0]?.fn();
+    await settle();
+    expect(groups).toEqual([]);
+  });
+
+  it("refresh reclassifies the last rows without calling Orca", async () => {
+    let isSeen = false;
+    const { poller, calls, emitted } = setup(
+      { ps: [ok(psAsking("done", "Finished."))] },
+      { seen: () => isSeen },
+    );
+    poller.start();
+    await settle();
+    const first = poller.current();
+    expect(first.status === "ready" && first.agents[0]?.state).toBe("your-turn");
+    const before = emitted.length;
+    isSeen = true;
+    poller.refresh();
+    const next = poller.current();
+    expect(next.status === "ready" && next.agents[0]?.state).toBe("done");
+    expect(emitted).toHaveLength(before + 1);
+    expect(calls).toEqual(["ps"]);
   });
 });

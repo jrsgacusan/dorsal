@@ -2,7 +2,7 @@ import { on } from "node:events";
 import { initTRPC } from "@trpc/server";
 import { z } from "zod";
 import type { EventEmitter } from "node:events";
-import type { AgentsView, OpenResult } from "../../shared/agents";
+import type { AgentsView, GroupChange, OpenResult } from "../../shared/agents";
 import { ANCHORS } from "../../shared/layout";
 import type { DisplayOption, Layout, Placement } from "../../shared/layout";
 import type { Poller } from "../agents/poller";
@@ -10,7 +10,8 @@ import type { OrcaRunner } from "../orca";
 import type { VisibilityState } from "../../shared/visibility";
 
 export type RouterDeps = {
-  poller: Pick<Poller, "current" | "events">;
+  poller: Pick<Poller, "current" | "events" | "refresh">;
+  seen: { mark(key: string, updatedAt: number | null, keep: readonly string[]): void };
   overlay: {
     setInteractive(interactive: boolean): void;
     relocated(seq: number): void;
@@ -45,6 +46,8 @@ function isAgentsView(value: unknown): value is AgentsView {
 
 const openInput = z.object({ terminal: z.string().min(1) });
 
+const markSeenInput = z.object({ key: z.string().min(1), updatedAt: z.number().nullable() });
+
 const expandedInput = z.object({ expanded: z.boolean() });
 
 const interactiveInput = z.object({ interactive: z.boolean() });
@@ -67,6 +70,10 @@ const placementInput = z.object({
   displayId: z.number().int().nullable(),
 });
 
+function isGroupChanges(value: unknown): value is GroupChange[] {
+  return Array.isArray(value);
+}
+
 function isLayout(value: unknown): value is Layout {
   return typeof value === "object" && value !== null && "shape" in value && "anchor" in value;
 }
@@ -84,10 +91,37 @@ export function createAppRouter(deps: RouterDeps) {
         if (view.status !== "ready") {
           return { ok: false, message: "Orca isn't ready yet. Try again in a moment" };
         }
-        const known = view.agents.some((agent) => agent.terminal === input.terminal);
+        const known = view.agents.find((agent) => agent.terminal === input.terminal);
         if (!known) return { ok: false, message: "That agent is no longer in Orca" };
         const opened = await deps.orca.openTerminal(input.terminal);
-        return opened.ok ? { ok: true } : { ok: false, message: opened.message };
+        if (!opened.ok) return { ok: false, message: opened.message };
+        deps.seen.mark(
+          known.key,
+          known.updatedAt,
+          view.agents.map((agent) => agent.key),
+        );
+        deps.poller.refresh();
+        return { ok: true };
+      }),
+      markSeen: t.procedure.input(markSeenInput).mutation(({ input }): void => {
+        const view = deps.poller.current();
+        if (view.status !== "ready") return;
+        deps.seen.mark(
+          input.key,
+          input.updatedAt,
+          view.agents.map((agent) => agent.key),
+        );
+        deps.poller.refresh();
+      }),
+      onGroupChange: t.procedure.subscription(async function* ({ signal }) {
+        const changes = on(deps.poller.events, "groups", { signal });
+        try {
+          for await (const [groups] of changes) {
+            if (isGroupChanges(groups)) yield groups;
+          }
+        } catch (error) {
+          if (!signal?.aborted) throw error;
+        }
       }),
       onChange: t.procedure.subscription(async function* ({ signal }) {
         const changes = on(deps.poller.events, "change", { signal });
