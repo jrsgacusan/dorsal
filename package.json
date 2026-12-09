@@ -1,0 +1,44 @@
+{
+  "name": "dorsal-spike",
+  "productName": "DorsalSpike",
+  "version": "0.0.0",
+  "private": true,
+  "main": "main.js",
+  "scripts": {
+    "start": "electron .",
+    "dist": "electron-builder --mac dir"
+  },
+  "build": {
+    "appId": "dev.dorsal.spike",
+    "productName": "DorsalSpike",
+    "files": [
+      "main.js",
+      "panel.html",
+      "pill.html",
+      "variants.js",
+      "addon/build/Release/*.node",
+      "node_modules/**/*"
+    ],
+    "asarUnpack": [
+      "**/*.node"
+    ],
+    "npmRebuild": false,
+    "mac": {
+      "identity": "-",
+      "target": "dir",
+      "extendInfo": {
+        "LSUIElement": true
+      }
+    }
+  },
+  "devDependencies": {
+    "electron": "^45.6.2",
+    "electron-builder": "^26.18.0",
+    "node-addon-api": "^8.9.2",
+    "node-gyp": "^13.2.0"
+  },
+  "dependencies": {
+    "@akiflow/electron-panel-window": "^10.3.0",
+    "@egoist/electron-panel-window": "^9.0.0"
+  }
+}

@@ -13,3 +13,5 @@ docs/
 .env.*
 .claude/workflow.local.json
 .claude/settings.local.json
+probe/probe
+addon/build/
