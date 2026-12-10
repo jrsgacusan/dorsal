@@ -12,6 +12,10 @@ export function agentReadArgs(sessionId: string): readonly string[] {
   return ["agent", "read", "--id", sessionId, "--limit", String(CHAT_LIMIT), "--json"];
 }
 
+export function agentShowArgs(sessionId: string): readonly string[] {
+  return ["agent", "show", "--id", sessionId, "--json"];
+}
+
 export function switchTerminalArgs(handle: string): readonly string[] {
   return ["terminal", "switch", "--terminal", handle, "--json"];
 }

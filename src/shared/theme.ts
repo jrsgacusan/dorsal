@@ -11,6 +11,8 @@ export const PALETTE_KEYS = [
   "accent",
 ] as const;
 
+const DIFF_ADDED = "#5fbf77";
+
 export type PaletteKey = (typeof PALETTE_KEYS)[number];
 export type Palette = Record<PaletteKey, string>;
 export type ThemeMode = "system" | "light" | "dark";
@@ -307,6 +309,7 @@ export const themeTokens = (p: Palette, glass: Glass | null = null): Record<stri
     "--color-turn": p.turn,
     "--color-done": p.done,
     "--color-failed": p.failed,
+    "--color-added": mix(DIFF_ADDED, p.text, 0.12),
     "--color-accent": p.accent,
     "--color-background": p.panel,
     "--color-foreground": p.text,

@@ -1,6 +1,7 @@
-import type { ChatView } from "../../shared/agents";
+import type { ChatSource, ChatEntry, ChatView } from "../../shared/agents";
 import {
   isOrcaDown,
+  toChatEntries,
   toChatTurns,
   type AgentReadResult,
   type OrcaFailure,
@@ -13,6 +14,10 @@ export const CHAT_POLL_MS = 3000;
 export type ConversationDeps = {
   readAgent(id: string): Promise<OrcaResult<AgentReadResult>>;
   status(): Promise<OrcaResult<StatusResult>>;
+  rich?: (
+    sessionId: string,
+    lastAgentMessage: string | null,
+  ) => Promise<{ source: ChatSource; entries: ChatEntry[] } | null>;
   now?: () => number;
   wait?: (ms: number, signal: AbortSignal) => Promise<void>;
 };
@@ -47,6 +52,29 @@ async function viewAfterFailure(deps: ConversationDeps, failure: OrcaFailure): P
   return { status: "error", message: failure.message };
 }
 
+function lastAgentMessage(result: AgentReadResult): string | null {
+  for (let index = result.entries.length - 1; index >= 0; index -= 1) {
+    const entry = result.entries[index];
+    if (entry?.role === "assistant" && entry.text?.trim()) return entry.text;
+  }
+  return null;
+}
+
+function orcaView(result: AgentReadResult) {
+  const entries = toChatEntries(result);
+  return entries.length > 0 ? { source: "orca" as const, entries } : undefined;
+}
+
+async function richView(deps: ConversationDeps, sessionId: string, result: AgentReadResult) {
+  if (!deps.rich) return orcaView(result);
+  try {
+    return (await deps.rich(sessionId, lastAgentMessage(result))) ?? orcaView(result);
+  } catch (error) {
+    console.error("conversation", sessionId, "transcript read failed", error);
+    return orcaView(result);
+  }
+}
+
 async function readView(
   deps: ConversationDeps,
   sessionId: string,
@@ -55,11 +83,13 @@ async function readView(
   try {
     const result = await deps.readAgent(sessionId);
     if (result.ok) {
+      const rich = await richView(deps, sessionId, result.result);
       return {
         status: "ready",
         turns: toChatTurns(result.result),
         limited: result.result.limited === true,
         at: now(),
+        ...(rich ? { rich } : {}),
       };
     }
     return await viewAfterFailure(deps, result);

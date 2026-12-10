@@ -66,7 +66,41 @@ describe("watchConversation", () => {
       turns: [{ role: "user", text: "hi" }],
       limited: false,
       at: 1,
+      rich: { source: "orca", entries: [{ kind: "user", text: "hi", at: null }] },
     });
+  });
+
+  it("prefers the agent's own transcript and passes it the last agent message", async () => {
+    const entries = [{ kind: "agent" as const, text: "From the file", at: 5 }];
+    const rich = vi.fn(async () => ({ source: "claude" as const, entries }));
+    const h = harness({
+      rich,
+      readAgent: vi.fn(async () =>
+        readResult([
+          { role: "user", text: "hi" },
+          { role: "assistant", text: "Done" },
+        ]),
+      ),
+    });
+    await h.next();
+    const view = (await h.next()).value;
+    expect(rich).toHaveBeenCalledWith("s-1", "Done");
+    expect(view).toMatchObject({ status: "ready", rich: { source: "claude", entries } });
+  });
+
+  it("falls back to the Orca view when no transcript matches or the read throws", async () => {
+    for (const rich of [
+      vi.fn(async () => null),
+      vi.fn(async () => Promise.reject(new Error("x"))),
+    ]) {
+      const error = vi.spyOn(console, "error").mockImplementation(() => {});
+      const h = harness({ rich });
+      await h.next();
+      expect((await h.next()).value).toMatchObject({
+        rich: { source: "orca", entries: [{ kind: "user", text: "hi", at: null }] },
+      });
+      error.mockRestore();
+    }
   });
 
   it("reads again after 3 s and yields only on change", async () => {

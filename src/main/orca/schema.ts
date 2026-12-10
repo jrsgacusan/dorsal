@@ -59,7 +59,23 @@ export const AgentReadResultSchema = z.looseObject({
   orcaSessionId: text,
   limited: z.boolean().nullable().optional(),
   state: text,
-  entries: z.array(z.looseObject({ kind: text, role: text, text })).default([]),
+  entries: z
+    .array(
+      z.looseObject({
+        kind: text,
+        role: text,
+        text,
+        tools: z
+          .array(z.looseObject({ name: text }))
+          .nullable()
+          .optional(),
+      }),
+    )
+    .default([]),
+});
+
+export const AgentShowResultSchema = z.looseObject({
+  places: z.array(z.looseObject({ agent: text, worktreeId: text, kind: text })).default([]),
 });
 
 export const SendResultSchema = z.looseObject({
@@ -105,6 +121,7 @@ export type PsResult = z.infer<typeof PsResultSchema>;
 export type StatusResult = z.infer<typeof StatusResultSchema>;
 export type AgentListResult = z.infer<typeof AgentListResultSchema>;
 export type AgentReadResult = z.infer<typeof AgentReadResultSchema>;
+export type AgentShowResult = z.infer<typeof AgentShowResultSchema>;
 export type TerminalReadResult = z.infer<typeof TerminalReadResultSchema>;
 export type OrcaResultFor<K extends keyof typeof RESULT_SCHEMAS> = z.infer<
   (typeof RESULT_SCHEMAS)[K]

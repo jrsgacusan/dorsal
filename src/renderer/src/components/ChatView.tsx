@@ -13,6 +13,7 @@ import { FADE_IN, INSTANT } from "../../../shared/motion";
 import { bodyMaxHeight, GROUP_LABEL } from "@/components/AgentList";
 import { ChatMarkdown } from "@/components/ChatMarkdown";
 import { RenameField } from "@/components/RenameField";
+import { RichChat } from "@/components/RichChat";
 import { MenuAnswers, showsMenu } from "@/components/MenuAnswers";
 import { markKind, StateMark } from "@/components/StateMark";
 import { Button } from "@/components/ui/button";
@@ -67,6 +68,11 @@ export function confirmedBy(view: ChatViewState, outgoing: Outgoing, baseline: n
 function scrollSignature(view: ChatViewState, outgoing: Outgoing | null): string {
   const sent = outgoing ? `:${outgoing.id}:${outgoing.status}` : "";
   if (view.status !== "ready") return `${view.status}${sent}`;
+  if (view.rich) {
+    const last = view.rich.entries.at(-1);
+    const size = last ? JSON.stringify(last).length : 0;
+    return `rich:${view.rich.entries.length}:${size}${sent}`;
+  }
   const lastKey = turnKeys(view.turns).at(-1) ?? "";
   const lastText = view.turns.at(-1)?.text.length ?? 0;
   return `${view.turns.length}:${lastKey}:${lastText}${sent}`;
@@ -183,6 +189,16 @@ function Turns({
     shown.current = turns;
   });
   const receiptAt = receiptIndex(turns, sent);
+  if (view.rich && view.rich.entries.length > 0) {
+    return (
+      <div role="log" data-source={view.rich.source} className="flex flex-col gap-3 px-3 pt-1 pb-3">
+        <RichChat entries={view.rich.entries} onLink={onLink} />
+        {sent && !sent.confirmed && (
+          <OutgoingBubble sent={sent} instant={instant} onLink={onLink} />
+        )}
+      </div>
+    );
+  }
   return (
     <div role="log" className="flex flex-col gap-3 px-3 pt-1 pb-3">
       {view.limited && (
