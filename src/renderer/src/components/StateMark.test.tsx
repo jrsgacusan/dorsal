@@ -1,5 +1,6 @@
 import { act, cleanup, render, waitFor } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { MotionConfig } from "motion/react";
 import { StateMark, type MarkKind } from "./StateMark";
 
 let savedAnimate: PropertyDescriptor | undefined;
@@ -64,6 +65,36 @@ describe("StateMark", () => {
     });
     await waitFor(() => expect(container.querySelectorAll("[data-mark]")).toHaveLength(1));
     expect(container.querySelector("[data-mark]")?.getAttribute("data-mark")).toBe("done");
+  });
+
+  it("animates from working to needs-you instead of swapping", async () => {
+    stubMatchMedia(false);
+    const { container, rerender } = render(<StateMark kind="working" />);
+    rerender(<StateMark kind="needs-you" />);
+    expect(container.querySelector('[data-mark="working"]')).not.toBeNull();
+    expect(container.querySelector('[data-mark="needs-you"]')).not.toBeNull();
+    await waitFor(() => expect(container.querySelector('[data-mark="working"]')).toBeNull());
+    expect(container.querySelector('[data-mark="needs-you"]')).not.toBeNull();
+    expect(container.querySelector(".loop-spin")).toBeNull();
+  });
+
+  it("only fades a state change under Reduce Motion", async () => {
+    stubMatchMedia(false);
+    const { container, rerender } = render(
+      <MotionConfig reducedMotion="always">
+        <StateMark kind="working" />
+      </MotionConfig>,
+    );
+    rerender(
+      <MotionConfig reducedMotion="always">
+        <StateMark kind="done" />
+      </MotionConfig>,
+    );
+    const entering = container.querySelector('[data-mark="done"]')?.closest("span") as HTMLElement;
+    await waitFor(() => expect(entering.style.transform).not.toContain("scale(0.6)"));
+    await waitFor(() => expect(container.querySelector('[data-mark="working"]')).toBeNull());
+    expect(container.querySelectorAll("[data-mark]")).toHaveLength(1);
+    expect(container.querySelector('[data-mark="done"]')).not.toBeNull();
   });
 
   it("keeps the caller's size class on the slot", () => {
