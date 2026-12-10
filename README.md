@@ -2,9 +2,9 @@
 
 A small tab at the top of your Mac that shows what your [Orca](https://www.onorca.dev) coding agents are doing. When one needs you, you answer it right there, so Orca can stay minimized.
 
-<a href="docs/assets/dorsal.mp4"><img src="docs/assets/dorsal.jpg" alt="Dorsal: watch the one-minute video" width="100%"></a>
+<a href="docs/assets/dorsal.mp4"><img src="docs/assets/dorsal.gif" alt="Dorsal: an agent asks a question, you reply from the nudge" width="100%"></a>
 
-Click the picture to watch the one-minute video.
+Click it for the full-quality video.
 
 ## What it does
 
