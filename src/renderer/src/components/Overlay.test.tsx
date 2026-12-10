@@ -14,6 +14,9 @@ import type { AgentRow, AgentsView } from "../../../shared/agents";
 import type { Layout } from "../../../shared/layout";
 import {
   CLOSE_SPRING,
+  COLLAPSE_CONTENT_FADE,
+  COLLAPSE_CONTENT_MS,
+  COLLAPSE_LAND_MS,
   FADE_IN,
   FADE_OUT,
   FILLET_FADE_IN,
@@ -206,6 +209,41 @@ function lastTwo(slot: string) {
   return all.slice(-2);
 }
 
+function content() {
+  const element = document.querySelector('[data-slot="content"]');
+  if (!(element instanceof HTMLElement)) throw new Error("no content");
+  return element;
+}
+
+function sessionView(): AgentsView {
+  return {
+    status: "ready",
+    agents: [
+      {
+        key: "opening-k",
+        state: "working",
+        failed: false,
+        title: "checkout fix",
+        repo: "api",
+        worktree: "main",
+        lastMessage: "",
+        updatedAt: null,
+        terminal: "term_k",
+        sessionId: "session-k",
+        menu: false,
+        agent: "claude",
+      },
+    ],
+    at: 0,
+  };
+}
+
+function landCollapse(ms: number = COLLAPSE_LAND_MS) {
+  act(() => {
+    vi.advanceTimersByTime(ms);
+  });
+}
+
 function relocating() {
   const element = document.querySelector('[data-slot="relocate"]');
   if (!(element instanceof HTMLElement)) throw new Error("no relocate layer");
@@ -223,21 +261,26 @@ describe("Overlay", () => {
   });
 
   it("collapsing calls setExpanded(false)", async () => {
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
     const setExpanded = vi.fn();
     renderOverlay({ setExpanded });
     fireEvent.click(screen.getByRole("button", { name: /Show agents/ }));
     fireEvent.click(screen.getByRole("button", { name: "Collapse to the tab" }));
+    landCollapse();
     expect(setExpanded).toHaveBeenLastCalledWith(false);
     expect(setExpanded).toHaveBeenCalledTimes(2);
+    vi.useRealTimers();
     await waitFor(() => expect(screen.queryByRole("region", { name: "Dorsal agents" })).toBeNull());
     expect(screen.getByRole("button", { name: /Show agents/ })).not.toBeNull();
   });
 
   it("Escape in the list collapses it", () => {
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
     const setExpanded = vi.fn();
     renderOverlay({ setExpanded });
     fireEvent.click(screen.getByRole("button", { name: /Show agents/ }));
     fireEvent.keyDown(screen.getByRole("region", { name: "Dorsal agents" }), { key: "Escape" });
+    landCollapse();
     expect(setExpanded).toHaveBeenLastCalledWith(false);
   });
 
@@ -471,6 +514,7 @@ describe("Overlay", () => {
   });
 
   it("closing settings returns to the pill and gives the keyboard back", async () => {
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
     const setExpanded = vi.fn();
     const { rerender } = render(
       <Overlay {...BASE} layout={TAB} view={view} setExpanded={setExpanded} />,
@@ -479,7 +523,9 @@ describe("Overlay", () => {
       <Overlay {...BASE} settingsRequest={1} layout={TAB} view={view} setExpanded={setExpanded} />,
     );
     fireEvent.click(screen.getByRole("button", { name: "Close settings" }));
+    landCollapse();
     expect(setExpanded).toHaveBeenLastCalledWith(false);
+    vi.useRealTimers();
     await waitFor(() => expect(screen.queryByRole("region", { name: "Settings" })).toBeNull());
     expect(screen.getByRole("button", { name: /Show agents/ })).not.toBeNull();
   });
@@ -553,9 +599,45 @@ describe("Overlay", () => {
     renderOverlay({ setExpanded });
     fireEvent.click(screen.getByRole("button", { name: /Show agents/ }));
     expect(setExpanded).toHaveBeenLastCalledWith(true);
-    fireEvent.click(screen.getByRole("region", { name: "Dorsal agents" }));
+    fireEvent.click(content());
+    landCollapse();
     expect(setExpanded).toHaveBeenLastCalledWith(false);
     expect(setExpanded).toHaveBeenCalledTimes(2);
+  });
+
+  it("still collapses on a click on the shape's empty area while opening", () => {
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+    const setExpanded = vi.fn();
+    renderOverlay({ setExpanded });
+    fireEvent.click(screen.getByRole("button", { name: /Show agents/ }));
+    fireEvent.click(content());
+    landCollapse();
+    expect(setExpanded).toHaveBeenLastCalledWith(false);
+  });
+
+  it("opens a row's chat when clicked right after the overlay opens", () => {
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+    const setExpanded = vi.fn();
+    renderOverlay({ view: sessionView(), setExpanded });
+    fireEvent.click(screen.getByRole("button", { name: /Show agents/ }));
+    act(() => {
+      vi.advanceTimersByTime(100);
+    });
+    fireEvent.click(screen.getByRole("listitem"));
+    expect(screen.getByRole("region", { name: "Chat with checkout fix" })).not.toBeNull();
+    expect(setExpanded).not.toHaveBeenCalledWith(false);
+  });
+
+  it("lets Open in Orca right after opening reach the button", () => {
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+    const onOpen = vi.fn(async () => ({ ok: true as const }));
+    renderOverlay({ view: sessionView(), onOpen });
+    fireEvent.click(screen.getByRole("button", { name: /Show agents/ }));
+    act(() => {
+      vi.advanceTimersByTime(100);
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Open in Orca: checkout fix" }));
+    expect(onOpen).toHaveBeenCalledWith("term_k");
   });
 
   it("does not run the clicked control while reversing the open", () => {
@@ -563,7 +645,7 @@ describe("Overlay", () => {
     const onSettingsOpened = vi.fn();
     renderOverlay({ onSettingsOpened });
     fireEvent.click(screen.getByRole("button", { name: /Show agents/ }));
-    fireEvent.click(screen.getByRole("button", { name: "Settings" }));
+    fireEvent.click(content());
     expect(onSettingsOpened).not.toHaveBeenCalled();
   });
 
@@ -574,6 +656,219 @@ describe("Overlay", () => {
     fireEvent.click(screen.getByRole("button", { name: "Settings" }));
     expect(screen.getByRole("region", { name: "Settings" })).not.toBeNull();
     expect(setExpanded).not.toHaveBeenCalledWith(false);
+  });
+
+  it("rechecks click-through under a still pointer while the chat opens, so Back is clickable", () => {
+    vi.useFakeTimers({
+      toFake: [
+        "setTimeout",
+        "clearTimeout",
+        "requestAnimationFrame",
+        "cancelAnimationFrame",
+        "performance",
+      ],
+    });
+    const setInteractive = vi.fn();
+    const agent = {
+      key: "back-test",
+      state: "working" as const,
+      failed: false,
+      title: "checkout fix",
+      repo: "api",
+      worktree: "main",
+      lastMessage: "",
+      updatedAt: null,
+      terminal: "term_k",
+      sessionId: "session-k",
+      menu: false,
+      agent: "claude" as const,
+    };
+    renderOverlay({ view: { status: "ready", agents: [agent], at: 0 }, setInteractive });
+    fireEvent.click(screen.getByRole("button", { name: /Show agents/ }));
+    act(() => {
+      vi.advanceTimersByTime(OPENED_MS);
+    });
+    fireEvent.pointerMove(document.body, { clientX: 5, clientY: 5 });
+    let clickedAt = Number.POSITIVE_INFINITY;
+    Object.defineProperty(document, "elementFromPoint", {
+      value: () =>
+        performance.now() >= clickedAt + 16
+          ? screen.queryByRole("button", { name: "Back to all agents" })
+          : null,
+      configurable: true,
+    });
+    try {
+      clickedAt = performance.now();
+      fireEvent.click(screen.getByRole("listitem"));
+      act(() => {
+        vi.advanceTimersByTime(32);
+      });
+      expect(setInteractive).toHaveBeenLastCalledWith(true);
+    } finally {
+      Reflect.deleteProperty(document, "elementFromPoint");
+    }
+  });
+
+  it("keeps the list mounted and fading until the content time, then shows the pill", () => {
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+    renderOverlay();
+    fireEvent.click(screen.getByRole("button", { name: /Show agents/ }));
+    fireEvent.click(screen.getByRole("button", { name: "Collapse to the tab" }));
+    landCollapse(COLLAPSE_CONTENT_MS - 1);
+    expect(screen.getByRole("region", { name: "Dorsal agents" })).not.toBeNull();
+    const fade = last("content").animate as { opacity: number; transition: unknown };
+    expect(fade.opacity).toBe(0);
+    expect(fade.transition).toEqual(COLLAPSE_CONTENT_FADE);
+    landCollapse(1);
+    expect(screen.getByRole("button", { name: /Show agents/ })).not.toBeNull();
+    const fades = (slotProps.get("content") ?? []).map(
+      (props) => (props.animate as { transition: unknown }).transition,
+    );
+    expect(fades).toContainEqual(PILL_FADE_IN);
+  });
+
+  it("gives the keyboard back only after the shape lands", () => {
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+    const setExpanded = vi.fn();
+    renderOverlay({ setExpanded });
+    fireEvent.click(screen.getByRole("button", { name: /Show agents/ }));
+    fireEvent.click(screen.getByRole("button", { name: "Collapse to the tab" }));
+    landCollapse(COLLAPSE_LAND_MS - 1);
+    expect(setExpanded).not.toHaveBeenCalledWith(false);
+    landCollapse(1);
+    expect(setExpanded.mock.calls.filter(([expanded]) => expanded === false)).toHaveLength(1);
+  });
+
+  it("cancels a running collapse when the overlay reopens", () => {
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+    const setExpanded = vi.fn();
+    const { rerender } = render(
+      <Overlay {...BASE} layout={TAB} view={view} setExpanded={setExpanded} />,
+    );
+    fireEvent.click(screen.getByRole("button", { name: /Show agents/ }));
+    fireEvent.click(screen.getByRole("button", { name: "Collapse to the tab" }));
+    landCollapse(100);
+    rerender(
+      <Overlay {...BASE} settingsRequest={1} layout={TAB} view={view} setExpanded={setExpanded} />,
+    );
+    landCollapse(COLLAPSE_LAND_MS * 2);
+    expect(screen.getByRole("region", { name: "Settings" })).not.toBeNull();
+    expect(setExpanded).not.toHaveBeenCalledWith(false);
+  });
+
+  it("cancels the keyboard release when the pill is clicked again before the shape lands", () => {
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+    const setExpanded = vi.fn();
+    renderOverlay({ setExpanded });
+    fireEvent.click(screen.getByRole("button", { name: /Show agents/ }));
+    fireEvent.click(screen.getByRole("button", { name: "Collapse to the tab" }));
+    landCollapse(COLLAPSE_CONTENT_MS + 20);
+    fireEvent.click(screen.getByRole("button", { name: /Show agents/ }));
+    landCollapse(COLLAPSE_LAND_MS * 2);
+    expect(setExpanded).toHaveBeenLastCalledWith(true);
+    expect(setExpanded).not.toHaveBeenCalledWith(false);
+    expect(screen.getByRole("region", { name: "Dorsal agents" })).not.toBeNull();
+  });
+
+  it("clears collapse timers when the overlay hides", () => {
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+    const setExpanded = vi.fn();
+    const { rerender } = render(
+      <Overlay {...BASE} layout={TAB} view={view} setExpanded={setExpanded} />,
+    );
+    fireEvent.click(screen.getByRole("button", { name: /Show agents/ }));
+    fireEvent.click(screen.getByRole("button", { name: "Collapse to the tab" }));
+    landCollapse(50);
+    rerender(
+      <Overlay
+        {...BASE}
+        visibility={{ visible: false, seq: 1 }}
+        layout={TAB}
+        view={view}
+        setExpanded={setExpanded}
+      />,
+    );
+    landCollapse(COLLAPSE_LAND_MS * 2);
+    expect(setExpanded).not.toHaveBeenCalledWith(false);
+    expect(screen.getByRole("region", { name: "Dorsal agents" })).not.toBeNull();
+    expect((last("content").animate as { opacity: number }).opacity).toBe(1);
+  });
+
+  it("releases the keyboard at once when the overlay hides after the pill showed", () => {
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+    const setExpanded = vi.fn();
+    const { rerender } = render(
+      <Overlay {...BASE} layout={TAB} view={view} setExpanded={setExpanded} />,
+    );
+    fireEvent.click(screen.getByRole("button", { name: /Show agents/ }));
+    fireEvent.click(screen.getByRole("button", { name: "Collapse to the tab" }));
+    landCollapse(COLLAPSE_CONTENT_MS + 20);
+    rerender(
+      <Overlay
+        {...BASE}
+        visibility={{ visible: false, seq: 1 }}
+        layout={TAB}
+        view={view}
+        setExpanded={setExpanded}
+      />,
+    );
+    expect(setExpanded).toHaveBeenLastCalledWith(false);
+    landCollapse(COLLAPSE_LAND_MS * 2);
+    expect(setExpanded.mock.calls.filter(([expanded]) => expanded === false)).toHaveLength(1);
+  });
+
+  it("collapses the same way from settings", () => {
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+    const setExpanded = vi.fn();
+    const { rerender } = render(
+      <Overlay {...BASE} layout={TAB} view={view} setExpanded={setExpanded} />,
+    );
+    rerender(
+      <Overlay {...BASE} settingsRequest={1} layout={TAB} view={view} setExpanded={setExpanded} />,
+    );
+    fireEvent.click(screen.getByRole("button", { name: "Close settings" }));
+    landCollapse(COLLAPSE_CONTENT_MS - 1);
+    expect(screen.getByRole("region", { name: "Settings" })).not.toBeNull();
+    expect(setExpanded).not.toHaveBeenCalledWith(false);
+    landCollapse(1);
+    expect(screen.getByRole("button", { name: /Show agents/ })).not.toBeNull();
+    landCollapse(COLLAPSE_LAND_MS);
+    expect(setExpanded).toHaveBeenLastCalledWith(false);
+  });
+
+  it("with Reduce Motion, fades the content and sizes the shape instantly", () => {
+    vi.stubGlobal(
+      "matchMedia",
+      vi.fn(() => ({
+        matches: true,
+        addEventListener: () => undefined,
+        removeEventListener: () => undefined,
+      })),
+    );
+    try {
+      vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+      const setExpanded = vi.fn();
+      renderOverlay({ setExpanded });
+      fireEvent.click(screen.getByRole("button", { name: /Show agents/ }));
+      fireEvent.click(screen.getByRole("button", { name: "Collapse to the tab" }));
+      landCollapse(COLLAPSE_CONTENT_MS - 1);
+      const fade = last("content").animate as { opacity: number; transition: unknown };
+      expect(fade.opacity).toBe(0);
+      expect(fade.transition).toEqual(COLLAPSE_CONTENT_FADE);
+      expect(shapeTransitions.at(-1)).toEqual(INSTANT);
+      expect(setExpanded).not.toHaveBeenCalledWith(false);
+      landCollapse(2);
+      expect(setExpanded).toHaveBeenLastCalledWith(false);
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
+  it("clips the shape's content without making it scrollable", () => {
+    renderOverlay();
+    const wrapper = content().parentElement as HTMLElement;
+    expect(wrapper.classList.contains("overflow-clip")).toBe(true);
+    expect(wrapper.classList.contains("overflow-hidden")).toBe(false);
   });
 
   it("fades out on relocate, reports relocated, and fades back in on the new layout", async () => {
@@ -658,9 +953,11 @@ describe("Overlay", () => {
   });
 
   it("closes with the undelayed close spring", () => {
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
     renderOverlay();
     fireEvent.click(screen.getByRole("button", { name: /Show agents/ }));
     fireEvent.click(screen.getByRole("button", { name: "Collapse to the tab" }));
+    landCollapse();
     expect(shapeTransitions.at(-1)).toEqual(CLOSE_SPRING);
   });
 
@@ -668,7 +965,8 @@ describe("Overlay", () => {
     vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
     renderOverlay();
     fireEvent.click(screen.getByRole("button", { name: /Show agents/ }));
-    fireEvent.click(screen.getByRole("region", { name: "Dorsal agents" }));
+    fireEvent.click(content());
+    landCollapse();
     expect(shapeTransitions.at(-1)).toEqual(CLOSE_SPRING);
   });
 
@@ -727,6 +1025,7 @@ describe("Overlay", () => {
   });
 
   it("closing settings collapses with the undelayed close spring", () => {
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
     const setExpanded = vi.fn();
     const { rerender } = render(
       <Overlay {...BASE} layout={TAB} view={view} setExpanded={setExpanded} />,
@@ -735,6 +1034,7 @@ describe("Overlay", () => {
       <Overlay {...BASE} settingsRequest={1} layout={TAB} view={view} setExpanded={setExpanded} />,
     );
     fireEvent.click(screen.getByRole("button", { name: "Close settings" }));
+    landCollapse();
     expect(shapeTransitions.at(-1)).toEqual(CLOSE_SPRING);
   });
 
@@ -749,6 +1049,7 @@ describe("Overlay", () => {
   });
 
   it("notch fillets stay mounted and only fade", () => {
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
     renderOverlay({ layout: NOTCH });
     expect(document.querySelectorAll('[data-slot="fillet"]').length).toBe(2);
     for (const fillet of lastTwo("fillet")) {
@@ -762,6 +1063,7 @@ describe("Overlay", () => {
       expect(fillet.exit).toBeUndefined();
     }
     fireEvent.click(screen.getByRole("button", { name: "Collapse to the tab" }));
+    landCollapse();
     for (const fillet of lastTwo("fillet")) {
       expect((fillet.animate as { opacity: number }).opacity).toBe(0);
       expect((fillet.animate as { transition: unknown }).transition).toEqual(FADE_OUT);
@@ -948,6 +1250,21 @@ describe("Overlay", () => {
         expect(screen.queryByRole("region", { name: "Chat with checkout fix" })).toBeNull(),
       );
       expect(screen.getByRole("region", { name: "Dorsal agents" })).not.toBeNull();
+    });
+
+    it("collapsing from the list after the chat fades first, then shows the pill", async () => {
+      const setExpanded = vi.fn();
+      await openChat({ setExpanded });
+      fireEvent.click(screen.getByRole("button", { name: "Back to all agents" }));
+      await waitFor(() =>
+        expect(screen.getByRole("region", { name: "Dorsal agents" })).not.toBeNull(),
+      );
+      vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+      fireEvent.click(screen.getByRole("button", { name: "Collapse to the tab" }));
+      landCollapse(COLLAPSE_CONTENT_MS - 1);
+      expect(screen.getByRole("region", { name: "Dorsal agents" })).not.toBeNull();
+      landCollapse(COLLAPSE_LAND_MS);
+      expect(setExpanded).toHaveBeenLastCalledWith(false);
     });
 
     it("Escape in the chat returns to the list, not the pill", async () => {
@@ -1175,10 +1492,27 @@ describe("Overlay", () => {
       expect(setExpanded).not.toHaveBeenCalled();
     });
 
+    it("dismissing the nudge fades the content, then shows the pill", async () => {
+      const onDismissNudge = vi.fn();
+      nudged({ onDismissNudge });
+      await waitFor(() => expect(nudgeRegion()).not.toBeNull());
+      vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+      fireEvent.click(screen.getByRole("button", { name: "Dismiss" }));
+      landCollapse(COLLAPSE_CONTENT_MS - 1);
+      expect(nudgeRegion()).not.toBeNull();
+      expect((last("content").animate as { opacity: number }).opacity).toBe(0);
+      landCollapse(1);
+      expect(screen.getByRole("button", { name: /Show agents/ })).not.toBeNull();
+      expect(onDismissNudge).toHaveBeenCalledTimes(1);
+    });
+
     it("dismissing the nudge closes with the undelayed spring", async () => {
       nudged();
       await waitFor(() => expect(nudgeRegion()).not.toBeNull());
       fireEvent.click(screen.getByRole("button", { name: "Dismiss" }));
+      await act(async () => {
+        await new Promise((resolve) => setTimeout(resolve, COLLAPSE_CONTENT_MS + 50));
+      });
       expect(shapeTransitions.at(-1)).toEqual(CLOSE_SPRING);
     });
 

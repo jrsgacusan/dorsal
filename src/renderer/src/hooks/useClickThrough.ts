@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef } from "react";
 
 export function useClickThrough(setInteractive: (interactive: boolean) => void): {
   recheck: () => void;
+  follow: (ms: number) => void;
 } {
   const setRef = useRef(setInteractive);
   setRef.current = setInteractive;
@@ -19,6 +20,29 @@ export function useClickThrough(setInteractive: (interactive: boolean) => void):
     const target = point === null ? null : document.elementFromPoint(point.x, point.y);
     update(target !== null && target.closest("[data-interactive]") !== null);
   }, [update]);
+
+  const frame = useRef<number | null>(null);
+
+  const stopFollowing = useCallback(() => {
+    if (frame.current === null) return;
+    cancelAnimationFrame(frame.current);
+    frame.current = null;
+  }, []);
+
+  const follow = useCallback(
+    (ms: number) => {
+      stopFollowing();
+      const until = performance.now() + ms;
+      const tick = () => {
+        recheck();
+        frame.current = performance.now() < until ? requestAnimationFrame(tick) : null;
+      };
+      frame.current = requestAnimationFrame(tick);
+    },
+    [recheck, stopFollowing],
+  );
+
+  useEffect(() => stopFollowing, [stopFollowing]);
 
   useEffect(() => {
     current.current = false;
@@ -42,5 +66,5 @@ export function useClickThrough(setInteractive: (interactive: boolean) => void):
     };
   }, [update]);
 
-  return { recheck };
+  return { recheck, follow };
 }
