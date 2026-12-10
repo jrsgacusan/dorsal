@@ -1,5 +1,8 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { DEFAULT_APPEARANCE } from "../shared/theme";
+import type { Appearance } from "../shared/theme";
 import {
+  createAppearanceSettings,
   createMemoryStore,
   createMenuSettings,
   createPlacementSettings,
@@ -26,6 +29,7 @@ function fakeStore(initial: Partial<Settings> = {}) {
     shortcut: DEFAULT_SHORTCUT,
     seen: { since: null, turns: {} },
     menuAnswers: false,
+    appearance: DEFAULT_APPEARANCE,
     ...initial,
   };
   const listeners = new Map<keyof Settings, Set<(value?: never) => void>>();
@@ -65,6 +69,54 @@ describe("createMenuSettings", () => {
     settings.set(true);
     expect(settings.get()).toBe(true);
     expect(seen).toEqual([true]);
+  });
+});
+
+describe("createAppearanceSettings", () => {
+  const graphite: Appearance = { ...DEFAULT_APPEARANCE, preset: "graphite", mode: "light" };
+
+  it("appearance defaults to midnight dark", () => {
+    expect(createAppearanceSettings(createMemoryStore()).get()).toEqual({
+      mode: "dark",
+      preset: "midnight",
+      accent: "theme",
+      custom: null,
+    });
+  });
+
+  it("appearance set and get round-trip", () => {
+    const settings = createAppearanceSettings(createMemoryStore());
+    settings.set(graphite);
+    expect(settings.get()).toEqual(graphite);
+  });
+
+  it("the store schema rejects a bad appearance", () => {
+    const { store } = fakeStore({ appearance: { mode: "sepia" } as unknown as Appearance });
+    expect(createAppearanceSettings(store).get()).toEqual(DEFAULT_APPEARANCE);
+  });
+
+  it("the store schema rejects a custom colour that is not hex", () => {
+    const colors = { ...DEFAULT_APPEARANCE, custom: { name: "x", colors: { bg: "#12" } } };
+    const { store } = fakeStore({ appearance: colors as unknown as Appearance });
+    expect(createAppearanceSettings(store).get()).toEqual(DEFAULT_APPEARANCE);
+  });
+
+  it("onChange reports appearance changes", () => {
+    const settings = createAppearanceSettings(createMemoryStore());
+    const seen: Appearance[] = [];
+    const stop = settings.onChange((value) => seen.push(value));
+    settings.set(graphite);
+    stop();
+    settings.set(DEFAULT_APPEARANCE);
+    expect(seen).toEqual([graphite]);
+  });
+
+  it("onChange falls back to the default when the key is cleared", () => {
+    const { store, emit } = fakeStore({ appearance: graphite });
+    const seen: Appearance[] = [];
+    createAppearanceSettings(store).onChange((value) => seen.push(value));
+    emit("appearance");
+    expect(seen).toEqual([DEFAULT_APPEARANCE]);
   });
 });
 

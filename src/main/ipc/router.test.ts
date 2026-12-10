@@ -3,6 +3,8 @@ import { initTRPC } from "@trpc/server";
 import { describe, expect, it, vi } from "vitest";
 import type { AgentRow, AgentsView, ChatView } from "../../shared/agents";
 import type { DisplayOption, Layout, Placement } from "../../shared/layout";
+import { DEFAULT_APPEARANCE } from "../../shared/theme";
+import type { Appearance, AppearanceState } from "../../shared/theme";
 import { createAppRouter } from "./router";
 
 const ready: AgentsView = { status: "ready", agents: [], at: 1 };
@@ -142,6 +144,16 @@ function setup(
     settled: vi.fn(),
     events: visibilityEvents,
   };
+  const appearanceEvents = new EventEmitter();
+  const appearanceState: AppearanceState = {
+    appearance: DEFAULT_APPEARANCE,
+    system: { dark: true, accent: null },
+  };
+  const appearance = {
+    get: vi.fn((): AppearanceState => appearanceState),
+    set: vi.fn((_next: Appearance) => undefined),
+    events: appearanceEvents,
+  };
   const refresh = vi.fn();
   const wait = vi.fn(async (): Promise<void> => undefined);
   const seen = { mark: vi.fn() };
@@ -158,6 +170,7 @@ function setup(
     links,
     displays: () => options.displays ?? connected,
     settings,
+    appearance,
   });
   const createCaller = initTRPC.create().createCallerFactory(router);
   return {
@@ -177,6 +190,9 @@ function setup(
     watched,
     visibility,
     visibilityEvents,
+    appearance,
+    appearanceEvents,
+    appearanceState,
     createCaller,
   };
 }
@@ -988,5 +1004,60 @@ describe("menus", () => {
     await caller.settings.setMenuAnswers({ on: true });
     expect(menuSettings.set).toHaveBeenCalledWith(true);
     expect(await caller.settings.menuAnswers()).toBe(true);
+  });
+
+  it("appearance.get returns the state", async () => {
+    const { createCaller, appearanceState } = setup();
+    expect(await createCaller({}).appearance.get()).toEqual(appearanceState);
+  });
+
+  it("appearance.set rejects a non-hex custom colour", async () => {
+    const { createCaller, appearance } = setup();
+    const colors = {
+      bg: "#12",
+      panel: "#16171b",
+      text: "#f2f2f5",
+      text2: "#b4b6be",
+      working: "#6b97f2",
+      needs: "#f5b544",
+      turn: "#b4b6be",
+      done: "#71747d",
+      failed: "#ee7c73",
+      accent: "#8fb4ff",
+    };
+    await expect(
+      createCaller({}).appearance.set({
+        ...DEFAULT_APPEARANCE,
+        preset: "custom",
+        custom: { name: "Mine", colors },
+      }),
+    ).rejects.toThrow();
+    expect(appearance.set).not.toHaveBeenCalled();
+  });
+
+  it("appearance.set stores a valid appearance", async () => {
+    const { createCaller, appearance } = setup();
+    const next: Appearance = { ...DEFAULT_APPEARANCE, mode: "light", accent: "teal" };
+    await createCaller({}).appearance.set(next);
+    expect(appearance.set).toHaveBeenCalledWith(next);
+  });
+
+  it("appearance.onChange yields the current state first, then changes", async () => {
+    const { createCaller, appearanceEvents, appearanceState } = setup();
+    const controller = new AbortController();
+    const stream = await createCaller({}, { signal: controller.signal }).appearance.onChange();
+    const iterator = stream[Symbol.asyncIterator]();
+    expect(await iterator.next()).toEqual({ done: false, value: appearanceState });
+    const first = iterator.next();
+    const changed: AppearanceState = {
+      appearance: { ...DEFAULT_APPEARANCE, mode: "light" },
+      system: { dark: false, accent: "#0a84ff" },
+    };
+    appearanceEvents.emit("change", changed);
+    expect(await first).toEqual({ done: false, value: changed });
+    const last = iterator.next();
+    controller.abort();
+    expect((await last).done).toBe(true);
+    expect(appearanceEvents.listenerCount("change")).toBe(0);
   });
 });

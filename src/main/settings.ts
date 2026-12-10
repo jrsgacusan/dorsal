@@ -1,6 +1,9 @@
 import Store from "electron-store";
+import { z } from "zod";
 import { ANCHORS } from "../shared/layout";
 import type { Placement } from "../shared/layout";
+import { DEFAULT_APPEARANCE, PALETTE_KEYS } from "../shared/theme";
+import type { Appearance, PaletteKey } from "../shared/theme";
 import type { SeenRecord } from "./seen";
 
 export type { Placement };
@@ -13,11 +16,33 @@ export const DEFAULT_PLACEMENT: Placement = {
   displayLabel: null,
 };
 
+const HEX_PATTERN = "^#[0-9a-fA-F]{6}$";
+
+const hexColour = z.string().regex(new RegExp(HEX_PATTERN));
+
+export const appearanceSchema = z.object({
+  mode: z.enum(["system", "light", "dark"]),
+  preset: z.string().min(1),
+  accent: z.string().min(1),
+  custom: z
+    .object({
+      name: z.string().trim().min(1).max(40),
+      colors: z.object(
+        Object.fromEntries(PALETTE_KEYS.map((key) => [key, hexColour])) as Record<
+          PaletteKey,
+          typeof hexColour
+        >,
+      ),
+    })
+    .nullable(),
+});
+
 export type Settings = {
   placement: Placement;
   shortcut: string;
   seen: SeenRecord;
   menuAnswers: boolean;
+  appearance: Appearance;
 };
 
 export type StoreLike = {
@@ -36,6 +61,7 @@ const DEFAULTS: Settings = {
   shortcut: DEFAULT_SHORTCUT,
   seen: DEFAULT_SEEN,
   menuAnswers: false,
+  appearance: DEFAULT_APPEARANCE,
 };
 
 export function createShortcutSettings(store: StoreLike) {
@@ -53,6 +79,19 @@ export function createMenuSettings(store: StoreLike) {
     set: (value: boolean) => store.set("menuAnswers", value),
     onChange: (listener: (value: boolean) => void) =>
       store.onDidChange("menuAnswers", (value) => listener(value ?? false)),
+  };
+}
+
+export function createAppearanceSettings(store: StoreLike) {
+  const read = (value: unknown): Appearance => {
+    const parsed = appearanceSchema.safeParse(value);
+    return parsed.success ? parsed.data : DEFAULT_APPEARANCE;
+  };
+  return {
+    get: (): Appearance => read(store.get("appearance")),
+    set: (next: Appearance): void => store.set("appearance", next),
+    onChange: (listener: (value: Appearance) => void): (() => void) =>
+      store.onDidChange("appearance", (value) => listener(read(value))),
   };
 }
 
@@ -116,6 +155,30 @@ export function openSettingsStore(): StoreLike {
           default: DEFAULT_SEEN,
         },
         menuAnswers: { type: "boolean", default: false },
+        appearance: {
+          type: "object",
+          properties: {
+            mode: { enum: ["system", "light", "dark"] },
+            preset: { type: "string", minLength: 1 },
+            accent: { type: "string", minLength: 1 },
+            custom: {
+              type: ["object", "null"],
+              properties: {
+                name: { type: "string", minLength: 1, maxLength: 40 },
+                colors: {
+                  type: "object",
+                  properties: Object.fromEntries(
+                    PALETTE_KEYS.map((key) => [key, { type: "string", pattern: HEX_PATTERN }]),
+                  ),
+                  required: [...PALETTE_KEYS],
+                },
+              },
+              required: ["name", "colors"],
+            },
+          },
+          required: ["mode", "preset", "accent", "custom"],
+          default: DEFAULT_APPEARANCE,
+        },
       },
       watch: true,
       clearInvalidConfig: true,

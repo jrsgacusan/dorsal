@@ -1,9 +1,10 @@
 import { EventEmitter } from "node:events";
-import { app, globalShortcut, screen, shell } from "electron";
+import { app, globalShortcut, nativeTheme, screen, shell, systemPreferences } from "electron";
 import type { Tray } from "electron";
 import { createIPCHandler } from "electron-trpc/main";
 import { watchConversation } from "./agents/conversation";
 import { createPoller } from "./agents/poller";
+import { createAppearanceSource, createSystemAppearance } from "./appearance";
 import { createFootprintSampler } from "./footprint";
 import { createAppRouter } from "./ipc/router";
 import { start } from "./lifecycle";
@@ -22,6 +23,7 @@ import { createPillWindow } from "./overlay/window";
 import { makeKeyWindow, resignKeyWindow } from "./panel";
 import { watchRenderer } from "./recover";
 import {
+  createAppearanceSettings,
   createMenuSettings,
   createPlacementSettings,
   createShortcutSettings,
@@ -134,6 +136,11 @@ start({
       settings.onChange(() => overlay.relayout()),
     );
     const menuSettings = createMenuSettings(settingsStore());
+    const appearance = createAppearanceSource(
+      createAppearanceSettings(settingsStore()),
+      createSystemAppearance({ nativeTheme, systemPreferences }),
+    );
+    disposers.push(() => appearance.dispose());
     const seenStore = createSeenStore(settingsStore(), Date.now);
     seen = seenStore;
     ipcHandler = createIPCHandler({
@@ -145,6 +152,7 @@ start({
         commands,
         orca,
         menuSettings,
+        appearance,
         wait: (ms) => new Promise((resolve) => setTimeout(resolve, ms)),
         conversation: {
           watch: (id, signal) =>
