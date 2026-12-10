@@ -1091,4 +1091,112 @@ describe("AgentList", () => {
       expect(onScrollTopChange).toHaveBeenLastCalledWith(64);
     });
   });
+
+  describe("rename", () => {
+    function renderList(onRename = vi.fn(async () => ({ ok: true as const })), extra = {}) {
+      const onChat = vi.fn();
+      const onCollapse = vi.fn();
+      const keyboard = vi.fn();
+      render(
+        <AgentList
+          onSeen={noSeen}
+          onOpen={noOpen}
+          onChat={onChat}
+          layout={TAB}
+          view={ready(row({ key: "a", state: "working" }))}
+          onCollapse={onCollapse}
+          onOpenSettings={() => undefined}
+          onRename={onRename}
+          keyboard={keyboard}
+          {...extra}
+        />,
+      );
+      return { onRename, onChat, onCollapse, keyboard };
+    }
+
+    afterEach(() => {
+      vi.useRealTimers();
+    });
+
+    it("the pencil opens a field with the title selected", () => {
+      renderList();
+      fireEvent.click(screen.getByRole("button", { name: "Rename session: title a" }));
+      const input = screen.getByLabelText("Session title") as HTMLInputElement;
+      expect(input.value).toBe("title a");
+      expect(document.activeElement).toBe(input);
+      expect(input.selectionEnd).toBe("title a".length);
+    });
+
+    it("a double-click on the title opens the field and not the chat", () => {
+      vi.useFakeTimers();
+      const { onChat } = renderList();
+      const title = screen.getByText("title a");
+      fireEvent.click(title);
+      fireEvent.click(title);
+      fireEvent.doubleClick(title);
+      act(() => {
+        vi.advanceTimersByTime(1000);
+      });
+      expect(screen.getByLabelText("Session title")).not.toBeNull();
+      expect(onChat).not.toHaveBeenCalled();
+    });
+
+    it("a single click on the title still opens the chat after the double-click window", () => {
+      vi.useFakeTimers();
+      const { onChat } = renderList();
+      fireEvent.click(screen.getByText("title a"));
+      expect(onChat).not.toHaveBeenCalled();
+      act(() => {
+        vi.advanceTimersByTime(300);
+      });
+      expect(onChat).toHaveBeenCalledWith("a");
+    });
+
+    it("Escape in the field does not collapse the list", () => {
+      const { onCollapse } = renderList();
+      fireEvent.click(screen.getByRole("button", { name: "Rename session: title a" }));
+      fireEvent.keyDown(screen.getByLabelText("Session title"), { key: "Escape" });
+      expect(onCollapse).not.toHaveBeenCalled();
+      expect(screen.queryByLabelText("Session title")).toBeNull();
+    });
+
+    it("clicking inside the field does not open the chat", () => {
+      const { onChat } = renderList();
+      fireEvent.click(screen.getByRole("button", { name: "Rename session: title a" }));
+      fireEvent.click(screen.getByLabelText("Session title"));
+      fireEvent.click(screen.getByText("Leave it empty to go back to Orca's automatic title."));
+      expect(onChat).not.toHaveBeenCalled();
+    });
+
+    it("Enter calls onRename with the key and the new title", async () => {
+      const { onRename, keyboard } = renderList();
+      fireEvent.click(screen.getByRole("button", { name: "Rename session: title a" }));
+      const input = screen.getByLabelText("Session title");
+      fireEvent.change(input, { target: { value: "New" } });
+      fireEvent.keyDown(input, { key: "Enter" });
+      await waitFor(() => expect(onRename).toHaveBeenCalledWith("a", "New"));
+      expect(keyboard).toHaveBeenCalledWith(true);
+      await waitFor(() => expect(keyboard).toHaveBeenLastCalledWith(false));
+    });
+
+    it("the pencil is disabled with No terminal yet when the row has no terminal", () => {
+      render(
+        <AgentList
+          onSeen={noSeen}
+          onOpen={noOpen}
+          onChat={noChat}
+          layout={TAB}
+          view={ready(row({ key: "a", state: "working", terminal: null }))}
+          onCollapse={() => undefined}
+          onOpenSettings={() => undefined}
+          onRename={async () => ({ ok: true })}
+        />,
+      );
+      const pencil = screen.getByRole("button", { name: "Rename session: title a" });
+      expect(
+        pencil.getAttribute("aria-disabled") ?? pencil.getAttribute("disabled"),
+      ).not.toBeNull();
+      expect(screen.getByText("No terminal yet")).not.toBeNull();
+    });
+  });
 });

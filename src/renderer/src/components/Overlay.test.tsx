@@ -88,6 +88,7 @@ const BASE = {
   menu: { view: { status: "off" } as const, pick: async () => ({ ok: true as const }) },
   menuAnswers: false,
   onMenuAnswersChange: () => undefined,
+  onRename: async () => ({ ok: true as const }),
 };
 const TAB: Layout = { anchor: "menu-bar", shape: "tab", maxHeight: 600, notch: null };
 const NOTCH: Layout = {

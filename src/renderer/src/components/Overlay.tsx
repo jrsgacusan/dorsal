@@ -6,6 +6,7 @@ import type {
   AgentsView,
   ChatView as ChatViewState,
   OpenResult,
+  RenameResult,
 } from "../../../shared/agents";
 import type { DisplayOption, Layout, Placement } from "../../../shared/layout";
 import type { VisibilityState } from "../../../shared/visibility";
@@ -107,6 +108,7 @@ export function Overlay({
   menu,
   menuAnswers,
   onMenuAnswersChange,
+  onRename,
 }: {
   view: AgentsView;
   layout: Layout;
@@ -133,6 +135,7 @@ export function Overlay({
   menu: MenuControl;
   menuAnswers: boolean | undefined;
   onMenuAnswersChange: (on: boolean) => void;
+  onRename: (key: string, title: string) => Promise<RenameResult>;
 }) {
   const [mode, setMode] = useState<Mode>("pill");
   const reduceMotion = usePrefersReducedMotion();
@@ -485,6 +488,8 @@ export function Overlay({
                           onOpen={onOpen}
                           onChat={openChat}
                           onSeen={onSeen}
+                          onRename={onRename}
+                          keyboard={holdKeyboard}
                           focusKey={focusKey}
                           entrance={!returningFromChat.current}
                           initialScrollTop={listScrollTop.current}
@@ -505,6 +510,7 @@ export function Overlay({
                           replies={replies}
                           keyboard={holdKeyboard}
                           menu={menu}
+                          onRename={onRename}
                         />
                       )}
                       {mode === "nudge" && nudge && (

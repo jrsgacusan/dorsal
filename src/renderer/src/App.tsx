@@ -53,6 +53,12 @@ function Connected() {
   const replyRef = useRef(reply.mutateAsync);
   replyRef.current = reply.mutateAsync;
   const [replies] = useState(() => createReplyStore((input) => replyRef.current(input)));
+  const rename = useMutation(trpc.agents.rename.mutationOptions());
+  const { mutateAsync: renameAsync } = rename;
+  const onRename = useCallback(
+    (key: string, title: string) => renameAsync({ key, title }),
+    [renameAsync],
+  );
   const settled = useMutation(
     trpc.overlay.settled.mutationOptions({
       onError: (error) => {
@@ -196,6 +202,7 @@ function Connected() {
       menu={menu}
       menuAnswers={menuAnswers.data}
       onMenuAnswersChange={(on) => setMenuAnswers.mutate({ on })}
+      onRename={onRename}
     />
   );
 }
