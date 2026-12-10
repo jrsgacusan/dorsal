@@ -7,26 +7,47 @@ export type ExecFileLike = (
   callback: (error: Error | null, stdout: string, stderr: string) => void,
 ) => unknown;
 
+export type PhysFootprint = { bytes: number; processes: number };
+
 const FOOTPRINT_BIN = "/usr/bin/footprint";
 const TIMEOUT_MS = 5000;
 const MAX_BUFFER = 1024 * 1024;
-const PHYS_FOOTPRINT = /^\s*phys_footprint:\s*(\d+)\s*B\s*$/gm;
+const PROCESS_HEADER = /\[(\d+)\]:/;
+const PHYS_FOOTPRINT = /^\s*phys_footprint:\s*(\d+)\s*B\s*$/;
 
 const defaultExecFile: ExecFileLike = (file, args, options, callback) =>
   nodeExecFile(file, [...args], options, (error, stdout, stderr) =>
     callback(error, stdout, stderr),
   );
 
-export function parsePhysFootprint(stdout: string): number | undefined {
-  const values = [...stdout.matchAll(PHYS_FOOTPRINT)].map((match) => Number(match[1]));
-  if (values.length === 0) return undefined;
-  return values.reduce((sum, value) => sum + value, 0);
+export function parsePhysFootprint(
+  stdout: string,
+  pids: readonly number[],
+): PhysFootprint | undefined {
+  const wanted = new Set(pids);
+  const counted = new Set<number>();
+  let bytes = 0;
+  let current: number | undefined;
+  for (const line of stdout.split("\n")) {
+    const header = PROCESS_HEADER.exec(line);
+    if (header) {
+      current = Number(header[1]);
+      continue;
+    }
+    const value = PHYS_FOOTPRINT.exec(line);
+    if (value && current !== undefined && wanted.has(current) && !counted.has(current)) {
+      counted.add(current);
+      bytes += Number(value[1]);
+    }
+  }
+  if (counted.size === 0) return undefined;
+  return { bytes, processes: counted.size };
 }
 
 export function readPhysFootprint(
   pids: readonly number[],
   execFile: ExecFileLike = defaultExecFile,
-): Promise<number> {
+): Promise<PhysFootprint> {
   if (pids.length === 0) return Promise.reject(new Error("no processes to measure"));
   const args = ["--noCategories", "-f", "bytes", ...pids.flatMap((pid) => ["-p", String(pid)])];
   return new Promise((resolve, reject) => {
@@ -39,9 +60,9 @@ export function readPhysFootprint(
           reject(error);
           return;
         }
-        const total = parsePhysFootprint(stdout);
+        const total = parsePhysFootprint(stdout, pids);
         if (total === undefined) {
-          reject(new Error("footprint output had no phys_footprint"));
+          reject(new Error("footprint output had no phys_footprint for the requested processes"));
           return;
         }
         resolve(total);

@@ -25,11 +25,26 @@ function fake(stdout: string, error: Error | null = null) {
 
 describe("parsePhysFootprint", () => {
   it("parses and sums phys_footprint lines", () => {
-    expect(parsePhysFootprint(sample)).toBe(134399680 + 2457936);
+    expect(parsePhysFootprint(sample, [36271, 37990])).toEqual({
+      bytes: 134399680 + 2457936,
+      processes: 2,
+    });
+  });
+
+  it("ignores processes matched by name, not pid", () => {
+    const stdout = [
+      "1Password [901]: 64-bit    Footprint: 5000 B (16384 bytes per page)",
+      "Auxiliary data:",
+      "    phys_footprint: 5000 B",
+      "Dorsal [36271]: 64-bit    Footprint: 1048576 B (16384 bytes per page)",
+      "Auxiliary data:",
+      "    phys_footprint: 1048576 B",
+    ].join("\n");
+    expect(parsePhysFootprint(stdout, [36271, 1])).toEqual({ bytes: 1048576, processes: 1 });
   });
 
   it("returns undefined with no phys_footprint", () => {
-    expect(parsePhysFootprint("Summary Footprint: 5 B")).toBeUndefined();
+    expect(parsePhysFootprint("Summary Footprint: 5 B", [1])).toBeUndefined();
   });
 });
 
@@ -41,9 +56,9 @@ describe("readPhysFootprint", () => {
 
   it("runs footprint with the pids", async () => {
     const { run, calls } = fake(sample);
-    await readPhysFootprint([10, 20], run);
+    await readPhysFootprint([36271, 37990], run);
     expect(calls[0]?.file).toBe("/usr/bin/footprint");
-    expect(calls[0]?.args).toEqual(["--noCategories", "-f", "bytes", "-p", "10", "-p", "20"]);
+    expect(calls[0]?.args).toEqual(["--noCategories", "-f", "bytes", "-p", "36271", "-p", "37990"]);
     expect(calls[0]?.options.timeout).toBe(5000);
   });
 
@@ -56,7 +71,10 @@ describe("readPhysFootprint", () => {
       "    phys_footprint_peak: 2097152 B",
     ].join("\n");
     const { run } = fake(stdout);
-    await expect(readPhysFootprint([10, 20], run)).resolves.toBe(1048576);
+    await expect(readPhysFootprint([10, 20], run)).resolves.toEqual({
+      bytes: 1048576,
+      processes: 1,
+    });
   });
 
   it("rejects when footprint fails", async () => {
