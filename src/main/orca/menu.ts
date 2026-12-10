@@ -1,11 +1,13 @@
 import type { Menu, MenuOption } from "../../shared/agents";
 
-export type ParsedMenu = Menu & { cursor: string | null };
+export type ParsedMenu = Menu & { cursor: string | null; block: string[] };
 
 const FREE_TEXT = ["Type something else", "Chat about this"];
 const OPTION_ROW = /^\s*(❯\s*)?(\d+)\.\s+(.+?)\s*$/;
 const CHECKBOX = /^(\[.?\]|[☐☑☒✔])/;
 const TAB_MARK = /[☐☑☒✔]/;
+const SEPARATOR = /^\s*─+\s*$/;
+const MAX_OPTIONS = 9;
 
 export function menuSignature(question: string, options: readonly MenuOption[]): string {
   return [question, ...options.map((option) => `${option.key}. ${option.label}`)].join("\n");
@@ -37,7 +39,13 @@ export function parseMenu(rows: readonly string[]): ParsedMenu | null {
   }
   if (digitColumn < 0) return null;
 
-  const found: Array<{ key: string; label: string; detail: string[]; cursor: boolean }> = [];
+  const found: Array<{
+    key: string;
+    label: string;
+    detail: string[];
+    cursor: boolean;
+    index: number;
+  }> = [];
   let pending: string[] = [];
   let stop = -1;
   for (let index = footer - 1; index >= 0; index -= 1) {
@@ -50,6 +58,7 @@ export function parseMenu(rows: readonly string[]): ParsedMenu | null {
         label: match[3] ?? "",
         detail: pending,
         cursor: Boolean(match[1]),
+        index,
       });
       pending = [];
       continue;
@@ -61,7 +70,7 @@ export function parseMenu(rows: readonly string[]): ParsedMenu | null {
     stop = index;
     break;
   }
-  if (stop < 0 || found.length === 0) return null;
+  if (stop < 0 || found.length === 0 || found.length > MAX_OPTIONS) return null;
 
   const question = (rows[stop] ?? "").trim();
   if (question === "") return null;
@@ -83,10 +92,24 @@ export function parseMenu(rows: readonly string[]): ParsedMenu | null {
     }));
   if (options.length === 0) return null;
 
+  let start = 0;
+  for (let index = stop - 1; index >= 0; index -= 1) {
+    if (SEPARATOR.test(rows[index] ?? "")) {
+      start = index + 1;
+      break;
+    }
+  }
+  const last = found[found.length - 1]?.index ?? stop;
+  const block = rows
+    .slice(start, last + 1)
+    .map((row) => row.replace(/^(\s*)❯/, "$1 ").trimEnd())
+    .filter((row) => row !== "");
+
   return {
     question,
     options,
     cursor: found.find((option) => option.cursor)?.key ?? null,
-    signature: menuSignature(question, options),
+    block,
+    signature: block.join("\n"),
   };
 }

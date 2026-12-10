@@ -17,7 +17,19 @@ describe("parseMenu", () => {
         { key: "3", label: "Red", detail: "Choose red." },
       ],
       cursor: "1",
-      signature: "Which colour?\n1. Green\n2. Amber\n3. Red",
+      block: [
+        "  Ask · Colour",
+        "  Which colour?",
+        "    1. Green",
+        "       Choose green.",
+        "    2. Amber",
+        "       Choose amber.",
+        "    3. Red",
+        "       Choose red.",
+        "    4. Type something else",
+      ],
+      signature:
+        "  Ask · Colour\n  Which colour?\n    1. Green\n       Choose green.\n    2. Amber\n       Choose amber.\n    3. Red\n       Choose red.\n    4. Type something else",
     });
   });
 
@@ -29,7 +41,48 @@ describe("parseMenu", () => {
     });
     const menu = parseMenu(moved);
     expect(menu?.cursor).toBe("2");
-    expect(menu?.signature).toBe("Which colour?\n1. Green\n2. Amber\n3. Red");
+    expect(menu?.signature).toBe(parseMenu(tail)?.signature);
+  });
+
+  it("the signature covers the context above the question", () => {
+    const withRow = (context: string) => {
+      const rows = [...tail];
+      rows.splice(3, 0, context);
+      return parseMenu(rows)?.signature;
+    };
+    expect(withRow("  Bash(ls)")).toBeDefined();
+    expect(withRow("  Bash(ls)")).not.toBe(withRow("  Bash(rm -rf x)"));
+  });
+
+  it("the signature ignores the cursor", () => {
+    const second = tail.map((row) => {
+      if (row.includes("1. Green")) return "    1. Green";
+      if (row.includes("2. Amber")) return "  ❯ 2. Amber";
+      return row;
+    });
+    expect(parseMenu(second)?.signature).toBe(parseMenu(tail)?.signature);
+  });
+
+  it("returns null for more than nine options", () => {
+    const rows = [
+      "  Which number?",
+      ...Array.from({ length: 10 }, (_, index) => `    ${index + 1}. Option ${index + 1}`),
+      "  ↑/↓ to navigate · enter to select · esc to cancel",
+    ];
+    expect(parseMenu(rows)).toBeNull();
+  });
+
+  it("the last footer wins", () => {
+    const older = [
+      "  Old question?",
+      "  ❯ 1. Old yes",
+      "    2. Old no",
+      "  ↑/↓ to navigate · enter to select · esc to cancel",
+      "───────────────────────────────────",
+    ];
+    const menu = parseMenu([...older, ...tail.slice(2)]);
+    expect(menu?.question).toBe("Which colour?");
+    expect(menu?.options.map((option) => option.label)).toEqual(["Green", "Amber", "Red"]);
   });
 
   it("drops free-text options", () => {
