@@ -239,4 +239,31 @@ describe("parseMenu", () => {
     ];
     expect(parseMenu(rows)).toBeNull();
   });
+
+  it("returns null for a real tabbed prompt", () => {
+    expect(parseMenu(fixture("screen-real-tabbed.json"))).toBeNull();
+  });
+
+  it("returns null for a real Submit tab", () => {
+    expect(parseMenu(fixture("screen-real-submit.json"))).toBeNull();
+  });
+
+  it("returns null for a real multi-select prompt", () => {
+    expect(parseMenu(fixture("screen-real-multiselect.json"))).toBeNull();
+  });
+
+  it("parses a real single-question prompt with a wrapped option", () => {
+    const parsed = parseMenu(fixture("screen-real-wrapped.json"));
+    expect(parsed?.question).toBe("Which approach should the parser take?");
+    expect(parsed?.options).toEqual([
+      {
+        key: "1",
+        label:
+          "Keep the wrapped option text with its option so nothing is lost when the terminal is narrow and the",
+        detail: "label is long Recommended",
+      },
+      { key: "2", label: "Drop it", detail: "Shorter" },
+    ]);
+    expect(parsed?.cursor).toBe("1");
+  });
 });

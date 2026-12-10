@@ -85,7 +85,10 @@ export function parseMenu(rows: readonly string[]): ParsedMenu | null {
     const row = rows[index] ?? "";
     if (TAB_MARK.test(row) || (row.includes("←") && row.includes("→"))) return null;
   }
-  if (/\btab\b/i.test(rows[footer] ?? "")) return null;
+  const footerRow = rows[footer] ?? "";
+  if (/\btab\b/i.test(footerRow) || /to switch/i.test(footerRow) || footerRow.includes("←/→")) {
+    return null;
+  }
   if (found.some((option) => [option.label, ...option.detail].some((row) => row.includes("│")))) {
     return null;
   }
