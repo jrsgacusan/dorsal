@@ -1,8 +1,18 @@
 import { useSubscription } from "@trpc/tanstack-react-query";
 import { useLayoutEffect, useState } from "react";
-import { resolvePalette, resolveVariant, themeTokens } from "../../../shared/theme";
+import {
+  DEFAULT_APPEARANCE,
+  resolvePalette,
+  resolveVariant,
+  themeTokens,
+} from "../../../shared/theme";
 import type { AppearanceState, Palette } from "../../../shared/theme";
 import { useTRPC } from "@/lib/trpc";
+
+const FALLBACK: AppearanceState = {
+  appearance: DEFAULT_APPEARANCE,
+  system: { dark: true, accent: null },
+};
 
 export function useTheme(draft: Palette | null): AppearanceState | null {
   const trpc = useTRPC();
@@ -12,6 +22,7 @@ export function useTheme(draft: Palette | null): AppearanceState | null {
       onData: setState,
       onError: (error) => {
         console.error("appearance subscription", error);
+        setState((current) => current ?? FALLBACK);
       },
     }),
   );

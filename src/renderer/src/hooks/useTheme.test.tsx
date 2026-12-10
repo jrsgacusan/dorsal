@@ -4,7 +4,7 @@ import { DEFAULT_APPEARANCE, PRESETS } from "../../../shared/theme";
 import type { AppearanceState, Palette } from "../../../shared/theme";
 import { useTheme } from "./useTheme";
 
-type Options = { onData: (state: AppearanceState) => void };
+type Options = { onData: (state: AppearanceState) => void; onError: (error: Error) => void };
 
 const captured = vi.hoisted(() => ({ options: undefined as unknown }));
 
@@ -94,5 +94,34 @@ describe("useTheme", () => {
     expect(document.documentElement.style.colorScheme).toBe("dark");
     push({ ...DARK, appearance: { ...DEFAULT_APPEARANCE, mode: "light" } });
     expect(document.documentElement.style.colorScheme).toBe("light");
+  });
+
+  it("falls back to the default theme when the subscription errors", () => {
+    const { result } = renderHook(() => useTheme(null));
+    expect(result.current).toBeNull();
+    act(() => (captured.options as Options).onError(new Error("down")));
+    expect(result.current).toEqual(DARK);
+    expect(token("--color-tab")).toBe("#0a0a0b");
+  });
+
+  it("keeps the received state when the subscription errors later", () => {
+    const { result } = renderHook(() => useTheme(null));
+    const light: AppearanceState = {
+      appearance: { ...DEFAULT_APPEARANCE, mode: "light" },
+      system: { dark: true, accent: null },
+    };
+    push(light);
+    act(() => (captured.options as Options).onError(new Error("down")));
+    expect(result.current).toEqual(light);
+  });
+
+  it("the system accent follows system.accent", () => {
+    renderHook(() => useTheme(null));
+    push({
+      appearance: { ...DEFAULT_APPEARANCE, accent: "system" },
+      system: { dark: true, accent: "#ff0000" },
+    });
+    expect(token("--color-accent")).toBe("#ff0000");
+    expect(token("--color-focus")).toBe("#ff0000");
   });
 });
