@@ -1341,6 +1341,32 @@ describe("loops", () => {
     expect(shape().hasAttribute("data-loops")).toBe(false);
   });
 
+  it("stops and restarts loops as the overlay hides and shows", () => {
+    stubReduce(false);
+    const { rerender } = renderOverlay({ visibility: { visible: true, seq: 1 } });
+    expect(shape().hasAttribute("data-loops")).toBe(true);
+    rerender(
+      <Overlay
+        {...BASE}
+        layout={TAB}
+        view={view}
+        setExpanded={() => undefined}
+        visibility={{ visible: false, seq: 2 }}
+      />,
+    );
+    expect(shape().hasAttribute("data-loops")).toBe(false);
+    rerender(
+      <Overlay
+        {...BASE}
+        layout={TAB}
+        view={view}
+        setExpanded={() => undefined}
+        visibility={{ visible: true, seq: 3 }}
+      />,
+    );
+    expect(shape().hasAttribute("data-loops")).toBe(true);
+  });
+
   it("stops loops under Reduce Motion", () => {
     stubReduce(true);
     renderOverlay();
