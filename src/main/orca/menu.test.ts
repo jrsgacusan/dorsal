@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { menuSignature, parseMenu } from "./menu";
+import { parseMenu } from "./menu";
 
 const tail: string[] = JSON.parse(
   readFileSync(join(import.meta.dirname, "fixtures", "screen-ask-menu.json"), "utf8"),
@@ -123,16 +123,5 @@ describe("parseMenu", () => {
       "  ↑/↓ to navigate · enter to select · esc to cancel",
     ];
     expect(parseMenu(rows)).toBeNull();
-  });
-});
-
-describe("menuSignature", () => {
-  it("joins the question and the numbered labels", () => {
-    expect(
-      menuSignature("Which?", [
-        { key: "1", label: "A", detail: "x" },
-        { key: "2", label: "B", detail: "" },
-      ]),
-    ).toBe("Which?\n1. A\n2. B");
   });
 });

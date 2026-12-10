@@ -9,10 +9,6 @@ const TAB_MARK = /[☐☑☒✔]/;
 const SEPARATOR = /^\s*─+\s*$/;
 const MAX_OPTIONS = 9;
 
-export function menuSignature(question: string, options: readonly MenuOption[]): string {
-  return [question, ...options.map((option) => `${option.key}. ${option.label}`)].join("\n");
-}
-
 function indentOf(row: string): number {
   return row.length - row.trimStart().length;
 }
