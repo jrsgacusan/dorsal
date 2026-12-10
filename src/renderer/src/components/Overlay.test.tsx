@@ -284,6 +284,104 @@ describe("Overlay", () => {
     expect(setExpanded).toHaveBeenLastCalledWith(false);
   });
 
+  it("keeps the keyboard until the shape lands after typing in a reply", async () => {
+    const setKeyboard = vi.fn();
+    const asking: AgentRow = {
+      key: "q",
+      state: "needs-you",
+      failed: false,
+      title: "checkout fix",
+      repo: "api",
+      worktree: "main",
+      lastMessage: "Which migration should I keep?",
+      updatedAt: 1000,
+      terminal: "term_q",
+      sessionId: null,
+      menu: false,
+      agent: "claude",
+    };
+    renderOverlay({
+      view: { status: "ready", agents: [asking], at: 5000 },
+      nudge: { agent: asking, id: "q:1000" },
+      setKeyboard,
+    });
+    await waitFor(() =>
+      expect(screen.queryByRole("region", { name: "Dorsal nudge" })).not.toBeNull(),
+    );
+    fireEvent.pointerDown(screen.getByRole("textbox", { name: "Reply to checkout fix" }));
+    expect(setKeyboard).toHaveBeenLastCalledWith(true);
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+    fireEvent.click(screen.getByRole("button", { name: "Dismiss" }));
+    landCollapse(COLLAPSE_LAND_MS - 1);
+    expect(setKeyboard).not.toHaveBeenCalledWith(false);
+    landCollapse(1);
+    expect(setKeyboard).toHaveBeenLastCalledWith(false);
+  });
+
+  it("makes the fading content inert", () => {
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+    renderOverlay();
+    fireEvent.click(screen.getByRole("button", { name: /Show agents/ }));
+    const region = () => screen.getByRole("region", { name: "Dorsal agents" });
+    expect(region().closest("[inert]")).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Collapse to the tab" }));
+    landCollapse(COLLAPSE_CONTENT_MS - 1);
+    expect(region().closest("[inert]")).not.toBeNull();
+    landCollapse(1);
+    expect(screen.getByRole("button", { name: /Show agents/ }).closest("[inert]")).toBeNull();
+  });
+
+  it("releases the keyboard if the overlay unmounts mid-collapse", () => {
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+    const setExpanded = vi.fn();
+    const { unmount } = renderOverlay({ setExpanded });
+    fireEvent.click(screen.getByRole("button", { name: /Show agents/ }));
+    fireEvent.click(screen.getByRole("button", { name: "Collapse to the tab" }));
+    landCollapse(COLLAPSE_CONTENT_MS + 20);
+    expect(setExpanded).not.toHaveBeenCalledWith(false);
+    unmount();
+    expect(setExpanded).toHaveBeenLastCalledWith(false);
+  });
+
+  it("shows a nudge that arrived while the list was fading out", async () => {
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+    const asking: AgentRow = {
+      key: "q",
+      state: "needs-you",
+      failed: false,
+      title: "checkout fix",
+      repo: "api",
+      worktree: "main",
+      lastMessage: "Which migration should I keep?",
+      updatedAt: 1000,
+      terminal: "term_q",
+      sessionId: null,
+      menu: false,
+      agent: "claude",
+    };
+    const askingView: AgentsView = { status: "ready", agents: [asking], at: 5000 };
+    const { rerender } = render(
+      <Overlay {...BASE} layout={TAB} view={askingView} setExpanded={() => undefined} />,
+    );
+    fireEvent.click(screen.getByRole("button", { name: /Show agents/ }));
+    fireEvent.click(screen.getByRole("button", { name: "Collapse to the tab" }));
+    landCollapse(50);
+    rerender(
+      <Overlay
+        {...BASE}
+        layout={TAB}
+        view={askingView}
+        setExpanded={() => undefined}
+        nudge={{ agent: asking, id: "q:1000" }}
+      />,
+    );
+    landCollapse(COLLAPSE_CONTENT_MS);
+    vi.useRealTimers();
+    await waitFor(() =>
+      expect(screen.queryByRole("region", { name: "Dorsal nudge" })).not.toBeNull(),
+    );
+  });
+
   it("announces the summary", () => {
     renderOverlay();
     expect(screen.getByRole("status").textContent).toBe("1 agent working");
@@ -1300,6 +1398,51 @@ describe("Overlay", () => {
       expect(listViewport().scrollTop).toBe(0);
     });
 
+    it("returns to the list on Back right after the chat opens, 20 times in a row", async () => {
+      const setExpanded = vi.fn();
+      renderOverlay({ view: chatView, setExpanded });
+      fireEvent.click(screen.getByRole("button", { name: /Show agents/ }));
+      await act(async () => {
+        await new Promise((resolve) => setTimeout(resolve, OPENED_MS));
+      });
+      vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+      for (let round = 0; round < 20; round += 1) {
+        fireEvent.click(screen.getByRole("listitem"));
+        if (round % 2 === 1) landCollapse(100);
+        fireEvent.click(screen.getByRole("button", { name: "Back to all agents" }));
+        expect(screen.getByRole("region", { name: "Dorsal agents" })).not.toBeNull();
+      }
+      expect(setExpanded).not.toHaveBeenCalledWith(false);
+    });
+
+    it("returns to the list on Escape mid-transition", async () => {
+      const setExpanded = vi.fn();
+      await openChat({ setExpanded });
+      fireEvent.keyDown(screen.getByRole("region", { name: "Chat with checkout fix" }), {
+        key: "Escape",
+      });
+      expect(screen.getByRole("region", { name: "Dorsal agents" })).not.toBeNull();
+      expect(setExpanded).not.toHaveBeenCalledWith(false);
+    });
+
+    it("opens a row's chat when its preview text is clicked within 100 ms of opening", () => {
+      vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+      const base = chatView.status === "ready" ? chatView.agents[0] : undefined;
+      if (!base) throw new Error("no agent");
+      const withPreview: AgentsView = {
+        status: "ready",
+        agents: [{ ...base, lastMessage: "Rounding the checkout total" }],
+        at: 0,
+      };
+      renderOverlay({ view: withPreview });
+      fireEvent.click(screen.getByRole("button", { name: /Show agents/ }));
+      landCollapse(50);
+      const [preview] = screen.getAllByText("Rounding the checkout total");
+      if (!preview) throw new Error("no preview");
+      fireEvent.click(preview);
+      expect(screen.getByRole("region", { name: "Chat with checkout fix" })).not.toBeNull();
+    });
+
     it("closes the conversation when the overlay hides", async () => {
       const onChatOpen = vi.fn();
       const { rerender } = await openChat({ onChatOpen });
@@ -1370,6 +1513,19 @@ describe("Overlay", () => {
       expect(screen.getByText("Which migration should I keep?")).not.toBeNull();
     });
 
+    it("shows the same nudge again after the overlay hides and reappears", async () => {
+      const { container, rerender } = nudged();
+      await waitFor(() => expect(nudgeRegion()).not.toBeNull());
+      const props = { ...BASE, layout: TAB, view: askingView, nudge, setExpanded: () => undefined };
+      rerender(<Overlay {...props} visibility={{ visible: false, seq: 1 }} />);
+      const frame = container.querySelector('[data-slot="frame"]');
+      if (!frame) throw new Error("no frame");
+      endTransition(frame, "opacity");
+      await waitFor(() => expect(nudgeRegion()).toBeNull());
+      rerender(<Overlay {...props} visibility={{ visible: true, seq: 2 }} />);
+      await waitFor(() => expect(nudgeRegion()).not.toBeNull());
+    });
+
     it("the nudge gets a reply box for its agent", async () => {
       const replies = createReplyStore(async () => ({ ok: true as const }));
       nudged({ replies });
@@ -1387,7 +1543,7 @@ describe("Overlay", () => {
       expect(setKeyboard).toHaveBeenLastCalledWith(true);
       fireEvent.click(screen.getByRole("button", { name: "Dismiss" }));
       await waitFor(() => expect(nudgeRegion()).toBeNull());
-      expect(setKeyboard).toHaveBeenLastCalledWith(false);
+      await waitFor(() => expect(setKeyboard).toHaveBeenLastCalledWith(false));
       expect(setKeyboard).toHaveBeenCalledTimes(2);
     });
 

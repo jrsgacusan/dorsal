@@ -207,16 +207,29 @@ export function Overlay({
 
   useEffect(() => () => clearTimeout(openingTimer.current), []);
 
+  const keyboardHeld = useRef(false);
+  const setKeyboardRef = useRef(setKeyboard);
+  setKeyboardRef.current = setKeyboard;
+  const holdKeyboard = useCallback((take: boolean) => {
+    keyboardHeld.current = take;
+    setKeyboardRef.current(take);
+  }, []);
+
   const [leaving, setLeaving] = useState(false);
   const leavingRef = useRef(false);
   const contentTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   const landTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
 
   const releasePending = useRef(false);
+  const landing = useRef(false);
 
   function cancelCollapse(release: boolean) {
     clearTimeout(contentTimer.current);
     clearTimeout(landTimer.current);
+    if (landing.current) {
+      landing.current = false;
+      if (release && keyboardHeld.current) holdKeyboard(false);
+    }
     if (releasePending.current) {
       releasePending.current = false;
       if (release) setExpandedRef.current(false);
@@ -230,6 +243,7 @@ export function Overlay({
     () => () => {
       clearTimeout(contentTimer.current);
       clearTimeout(landTimer.current);
+      if (releasePending.current) setExpandedRef.current(false);
     },
     [],
   );
@@ -257,16 +271,8 @@ export function Overlay({
   const modeRef = useRef(mode);
   modeRef.current = mode;
 
-  const keyboardHeld = useRef(false);
-  const setKeyboardRef = useRef(setKeyboard);
-  setKeyboardRef.current = setKeyboard;
-  const holdKeyboard = useCallback((take: boolean) => {
-    keyboardHeld.current = take;
-    setKeyboardRef.current(take);
-  }, []);
-
   useEffect(() => {
-    if (mode !== "pill" || !keyboardHeld.current) return;
+    if (mode !== "pill" || !keyboardHeld.current || landing.current) return;
     holdKeyboard(false);
   }, [mode, holdKeyboard]);
 
@@ -325,9 +331,12 @@ export function Overlay({
       setLeaving(false);
       show("pill");
       releasePending.current = wasTaking;
+      landing.current = true;
       landTimer.current = setTimeout(
         () => {
           releasePending.current = false;
+          landing.current = false;
+          if (keyboardHeld.current) holdKeyboard(false);
           if (wasTaking) setExpandedRef.current(false);
         },
         reduceMotionRef.current ? 0 : CLOSE_MS,
@@ -357,13 +366,21 @@ export function Overlay({
   const nudgeIdRef = useRef(nudgeId);
   nudgeIdRef.current = nudgeId;
 
+  const nudgeShownFor = useRef<string | null>(null);
+
   useEffect(() => {
     if (nudgeId === null) {
+      nudgeShownFor.current = null;
       if (modeRef.current === "nudge" && !leavingRef.current) show("pill");
       return;
     }
-    if (!visible || modeRef.current !== "pill") return;
+    if (!visible) {
+      nudgeShownFor.current = null;
+      return;
+    }
+    if (modeRef.current !== "pill" || nudgeShownFor.current === nudgeId) return;
     if (!shouldPulse(nudgeId, pulsed.current, reduceMotion) || pulseScope.current === null) {
+      nudgeShownFor.current = nudgeId;
       show("nudge");
       return;
     }
@@ -376,7 +393,10 @@ export function Overlay({
     );
     const finish = () => {
       if (cancelled) return;
-      if (modeRef.current === "pill" && nudgeIdRef.current === nudgeId) show("nudge");
+      if (modeRef.current === "pill" && nudgeIdRef.current === nudgeId) {
+        nudgeShownFor.current = nudgeId;
+        show("nudge");
+      }
     };
     Promise.resolve(controls).then(finish, (error: unknown) => {
       console.error("nudge pulse failed", error);
@@ -386,7 +406,7 @@ export function Overlay({
       cancelled = true;
       controls.cancel();
     };
-  }, [nudgeId, visible, reduceMotion]);
+  }, [nudgeId, visible, reduceMotion, mode]);
 
   useEffect(() => {
     recheckRef.current();
@@ -560,6 +580,7 @@ export function Overlay({
                     <motion.div
                       key={mode === "chat" ? "list" : mode}
                       data-slot="content"
+                      inert={leaving}
                       layout
                       transition={shapeTransition}
                       initial={{ opacity: 0 }}
