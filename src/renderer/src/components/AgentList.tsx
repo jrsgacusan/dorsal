@@ -281,6 +281,7 @@ const Row = memo(function Row({
     }
     if (window.getSelection()?.toString()) return;
     const onTitle =
+      terminal !== null &&
       onStartRename !== undefined &&
       event.target instanceof Element &&
       event.target.closest('[data-slot="row-title"]') !== null;
@@ -321,6 +322,7 @@ const Row = memo(function Row({
   const done = agent.state === "done";
   const bright = agent.state !== "done";
   const confirming = step === "confirm" || step === "closing";
+  const showActions = Boolean(terminal) && !editing;
   const labelIds = [`${id}-title`, `${id}-state`];
   if (place) labelIds.push(`${id}-place`);
   if (time) labelIds.push(`${id}-time`);
@@ -367,7 +369,7 @@ const Row = memo(function Row({
           )}
           <span
             id={`${id}-time`}
-            className={`ml-auto shrink-0 text-[11px] text-text-3 tabular-nums group-hover:invisible group-focus-within:invisible${confirming ? " invisible" : ""}`}
+            className={`ml-auto shrink-0 text-[11px] text-text-3 tabular-nums${showActions ? " group-hover:invisible group-focus-within:invisible" : ""}${showActions && confirming ? " invisible" : ""}`}
           >
             {time}
           </span>
@@ -398,7 +400,7 @@ const Row = memo(function Row({
             </Button>
           </p>
         )}
-        {closing.step === "error" && (
+        {terminal && closing.step === "error" && (
           <p role="alert" className="m-0 flex items-center gap-2 text-[12px] text-amber">
             <span className="line-clamp-2">Couldn't close: {closing.message}</span>
             <Button
@@ -413,7 +415,7 @@ const Row = memo(function Row({
           </p>
         )}
       </div>
-      {editing ? null : confirming ? (
+      {!showActions ? null : confirming ? (
         <div
           data-close-confirm=""
           onKeyDown={onConfirmKeyDown}
@@ -447,19 +449,11 @@ const Row = memo(function Row({
         </div>
       ) : (
         <div className={`absolute top-2 right-2.5 flex items-center gap-2 ${FADE}`}>
-          {!terminal && (
-            <span id={`${id}-no-terminal`} className="text-[11px] text-text-3">
-              No terminal yet
-            </span>
-          )}
           {onStartRename && (
             <Button
               variant="ghost"
               size="icon-xs"
-              focusableWhenDisabled
-              disabled={!terminal}
               aria-label={`Rename session: ${agent.title}`}
-              aria-describedby={terminal ? undefined : `${id}-no-terminal`}
               onClick={startRename}
               className="bg-quiet text-text-1 hover:bg-quiet-hover aria-disabled:text-text-3"
             >
@@ -470,10 +464,9 @@ const Row = memo(function Row({
             variant="ghost"
             size="xs"
             focusableWhenDisabled
-            disabled={opening.pending || !terminal}
+            disabled={opening.pending}
             aria-busy={opening.pending || undefined}
             aria-label={`Open in Orca: ${agent.title}`}
-            aria-describedby={terminal ? undefined : `${id}-no-terminal`}
             onClick={() => void open()}
             className="bg-quiet text-[11.5px] text-text-1 hover:bg-quiet-hover aria-disabled:text-text-3"
           >
@@ -484,10 +477,7 @@ const Row = memo(function Row({
             ref={closeButtonRef}
             variant="ghost"
             size="icon-xs"
-            focusableWhenDisabled
-            disabled={!terminal}
             aria-label={`Close agent: ${agent.title}`}
-            aria-describedby={terminal ? undefined : `${id}-no-terminal`}
             onClick={() => setClosing({ step: "confirm" })}
             className="bg-quiet text-text-1 hover:bg-quiet-hover aria-disabled:text-text-3"
           >
@@ -495,7 +485,7 @@ const Row = memo(function Row({
           </Button>
         </div>
       )}
-      {step === "confirm" && !reduceMotion && (
+      {showActions && step === "confirm" && !reduceMotion && (
         <motion.div
           aria-hidden="true"
           initial={{ scaleX: 1 }}

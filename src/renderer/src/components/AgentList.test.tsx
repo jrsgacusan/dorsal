@@ -1176,18 +1176,17 @@ describe("AgentList", () => {
       expect(button.getAttribute("aria-disabled")).toBe("true");
     });
 
-    it("disables the action for an agent with no terminal", () => {
-      const onOpen = vi.fn(noOpen);
-      renderRow(row({ key: "a", state: "working", terminal: null }), onOpen);
-      const button = screen.getByRole("button", { name: "Open in Orca: title a" });
-      expect(button.getAttribute("aria-disabled")).toBe("true");
-      button.focus();
-      expect(document.activeElement).toBe(button);
-      fireEvent.click(button);
-      expect(onOpen).not.toHaveBeenCalled();
-      const reason = screen.getByText("No terminal yet");
-      expect(button.getAttribute("aria-describedby")).toBe(reason.id);
-      expect(document.querySelector("[title]")).toBeNull();
+    it("keeps the age visible and leaves the hover area clear when a terminal is unavailable", () => {
+      renderRow(row({ key: "a", state: "working", terminal: null }), noOpen);
+      const item = screen.getByRole("listitem");
+      fireEvent.pointerEnter(item);
+      item.focus();
+      expect(document.activeElement).toBe(item);
+      expect(within(item).queryByRole("button")).toBeNull();
+      expect(within(item).queryByText("No terminal yet")).toBeNull();
+      const time = within(item).getByText("4m");
+      expect(time.classList.contains("group-hover:invisible")).toBe(false);
+      expect(time.classList.contains("group-focus-within:invisible")).toBe(false);
     });
 
     it("shows an inline error with a retry", async () => {
@@ -1244,14 +1243,25 @@ describe("AgentList", () => {
       expect(screen.queryByRole("button", { name: "Retry" })).toBeNull();
     });
 
-    it("puts the no-terminal reason beside the action", () => {
-      renderRow(row({ key: "a", state: "working", terminal: null }), noOpen);
-      const button = screen.getByRole("button", { name: "Open in Orca: title a" });
-      const reason = screen.getByText("No terminal yet");
-      expect(reason.parentElement).toBe(button.parentElement);
-      expect(button.parentElement?.classList.contains("absolute")).toBe(true);
+    it("adds actions to the same row when its terminal becomes available", () => {
+      const agent = row({ key: "a", state: "working", terminal: null });
+      const props = {
+        onSeen: noSeen,
+        layout: TAB,
+        onCollapse: () => undefined,
+        onOpenSettings: () => undefined,
+        onOpen: noOpen,
+        onClose: noClose,
+        onChat: noChat,
+      };
+      const { rerender } = render(<AgentList {...props} view={ready(agent)} />);
+      const item = screen.getByRole("listitem");
+      rerender(<AgentList {...props} view={ready({ ...agent, terminal: "term_a" })} />);
+      expect(screen.getByRole("listitem")).toBe(item);
+      expect(within(item).getByRole("button", { name: "Open in Orca: title a" })).not.toBeNull();
+      rerender(<AgentList {...props} view={ready(agent)} />);
+      expect(within(item).queryByRole("button")).toBeNull();
     });
-
     it("marks the action busy while opening", () => {
       renderRow(one, () => new Promise<never>(() => undefined));
       const button = screen.getByRole("button", { name: "Open in Orca: title a" });
@@ -1536,7 +1546,7 @@ describe("AgentList", () => {
       expect(keyboard).toHaveBeenLastCalledWith(false);
     });
 
-    it("the pencil is disabled with No terminal yet when the row has no terminal", () => {
+    it("omits the rename action when the row has no terminal", () => {
       render(
         <AgentList
           onSeen={noSeen}
@@ -1550,11 +1560,7 @@ describe("AgentList", () => {
           onRename={async () => ({ ok: true })}
         />,
       );
-      const pencil = screen.getByRole("button", { name: "Rename session: title a" });
-      expect(
-        pencil.getAttribute("aria-disabled") ?? pencil.getAttribute("disabled"),
-      ).not.toBeNull();
-      expect(screen.getByText("No terminal yet")).not.toBeNull();
+      expect(screen.queryByRole("button", { name: "Rename session: title a" })).toBeNull();
     });
   });
 
@@ -1691,12 +1697,9 @@ describe("AgentList", () => {
       expect(screen.queryByText(/Close agent\?/)).not.toBeNull();
     });
 
-    it("disables close for a row with no terminal", () => {
+    it("omits close for a row with no terminal", () => {
       renderRow(row({ key: "a", state: "working", terminal: null }));
-      const button = screen.getByRole("button", closeName);
-      expect(button.getAttribute("aria-disabled")).toBe("true");
-      fireEvent.click(button);
-      expect(screen.queryByText(/Close agent\?/)).toBeNull();
+      expect(screen.queryByRole("button", closeName)).toBeNull();
     });
 
     it("works by keyboard", () => {
