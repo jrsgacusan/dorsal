@@ -2,6 +2,7 @@ import type { EventEmitter } from "node:events";
 import { join } from "node:path";
 import { Menu, Tray, nativeImage } from "electron";
 import type { MenuItemConstructorOptions } from "electron";
+import type { LoginItem } from "./login";
 import { SHORTCUT_CHOICES } from "./shortcut";
 
 export type TrayMenuInput = {
@@ -13,7 +14,7 @@ export type TrayMenuInput = {
   quit: () => void;
   openPlacement: () => void;
   openAtLogin: boolean;
-  toggleOpenAtLogin: () => void;
+  toggleOpenAtLogin: (next: boolean) => void;
 };
 
 export type TrayDeps = {
@@ -22,7 +23,7 @@ export type TrayDeps = {
   chooseShortcut: (accelerator: string) => void;
   quit: () => void;
   openPlacement: () => void;
-  login: { enabled(): boolean; set(next: boolean): void };
+  login: LoginItem;
 };
 
 function shortcutNotices(input: TrayMenuInput): MenuItemConstructorOptions[] {
@@ -63,7 +64,7 @@ export function trayMenuTemplate(input: TrayMenuInput): MenuItemConstructorOptio
       type: "checkbox",
       label: "Open at Login",
       checked: input.openAtLogin,
-      click: input.toggleOpenAtLogin,
+      click: (item) => input.toggleOpenAtLogin(item.checked),
     },
     { type: "separator" },
     { label: "Quit Dorsal", click: input.quit },
@@ -93,9 +94,12 @@ export function createTray(deps: TrayDeps): Tray & { refresh(): void } {
           quit: deps.quit,
           openPlacement: deps.openPlacement,
           openAtLogin: deps.login.enabled(),
-          toggleOpenAtLogin: () => {
-            deps.login.set(!deps.login.enabled());
-            refresh();
+          toggleOpenAtLogin: (next) => {
+            try {
+              deps.login.set(next);
+            } finally {
+              refresh();
+            }
           },
         }),
       ),
