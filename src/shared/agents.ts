@@ -31,6 +31,8 @@ export type ChatView =
 
 export type OpenResult = { ok: true } | { ok: false; message: string };
 
+export type RenameResult = { ok: true } | { ok: false; message: string };
+
 export type ReplyResult = { ok: true } | { ok: false; reason: "menu" | "failed"; message: string };
 
 export const GROUP_ORDER: readonly AgentState[] = ["needs-you", "your-turn", "working", "done"];
