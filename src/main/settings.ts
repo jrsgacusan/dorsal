@@ -1,6 +1,16 @@
 import Store from "electron-store";
+import { z } from "zod";
 import { ANCHORS } from "../shared/layout";
 import type { Placement } from "../shared/layout";
+import {
+  ACCENT_IDS,
+  CUSTOM_ID,
+  DEFAULT_APPEARANCE,
+  HEX_PATTERN,
+  PALETTE_KEYS,
+  PRESET_IDS,
+} from "../shared/theme";
+import type { Appearance, PaletteKey } from "../shared/theme";
 import type { SeenRecord } from "./seen";
 
 export type { Placement };
@@ -13,11 +23,36 @@ export const DEFAULT_PLACEMENT: Placement = {
   displayLabel: null,
 };
 
+const hexColour = z.string().regex(new RegExp(HEX_PATTERN));
+
+export const appearanceSchema = z
+  .object({
+    mode: z.enum(["system", "light", "dark"]),
+    preset: z.enum([...PRESET_IDS, CUSTOM_ID]),
+    accent: z.enum(ACCENT_IDS),
+    custom: z
+      .object({
+        name: z.string().trim().min(1).max(40),
+        colors: z.object(
+          Object.fromEntries(PALETTE_KEYS.map((key) => [key, hexColour])) as Record<
+            PaletteKey,
+            typeof hexColour
+          >,
+        ),
+      })
+      .nullable(),
+  })
+  .refine((value) => value.preset !== CUSTOM_ID || value.custom !== null, {
+    message: "custom preset needs a custom theme",
+    path: ["custom"],
+  });
+
 export type Settings = {
   placement: Placement;
   shortcut: string;
   seen: SeenRecord;
   menuAnswers: boolean;
+  appearance: Appearance;
 };
 
 export type StoreLike = {
@@ -36,6 +71,7 @@ const DEFAULTS: Settings = {
   shortcut: DEFAULT_SHORTCUT,
   seen: DEFAULT_SEEN,
   menuAnswers: false,
+  appearance: DEFAULT_APPEARANCE,
 };
 
 export function createShortcutSettings(store: StoreLike) {
@@ -53,6 +89,23 @@ export function createMenuSettings(store: StoreLike) {
     set: (value: boolean) => store.set("menuAnswers", value),
     onChange: (listener: (value: boolean) => void) =>
       store.onDidChange("menuAnswers", (value) => listener(value ?? false)),
+  };
+}
+
+export function createAppearanceSettings(store: StoreLike) {
+  const read = (value: unknown): Appearance => {
+    const parsed = appearanceSchema.safeParse(value);
+    if (parsed.success) return parsed.data;
+    if (value !== undefined) {
+      console.warn("stored appearance is invalid, using defaults", parsed.error.issues);
+    }
+    return DEFAULT_APPEARANCE;
+  };
+  return {
+    get: (): Appearance => read(store.get("appearance")),
+    set: (next: Appearance): void => store.set("appearance", next),
+    onChange: (listener: (value: Appearance) => void): (() => void) =>
+      store.onDidChange("appearance", (value) => listener(read(value))),
   };
 }
 
@@ -116,6 +169,7 @@ export function openSettingsStore(): StoreLike {
           default: DEFAULT_SEEN,
         },
         menuAnswers: { type: "boolean", default: false },
+        appearance: { type: "object", default: DEFAULT_APPEARANCE },
       },
       watch: true,
       clearInvalidConfig: true,

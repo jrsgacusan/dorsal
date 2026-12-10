@@ -8,6 +8,7 @@ import type {
   OpenResult,
 } from "../../../shared/agents";
 import type { DisplayOption, Layout, Placement } from "../../../shared/layout";
+import type { Appearance, Palette, SystemAppearance } from "../../../shared/theme";
 import type { VisibilityState } from "../../../shared/visibility";
 import {
   CLOSE_EASING,
@@ -39,15 +40,19 @@ import { usePrefersReducedMotion } from "@/hooks/usePrefersReducedMotion";
 import { PULSE, shouldPulse } from "@/lib/nudge";
 import { countStates } from "@/lib/summary";
 
+const SETTINGS_CHROME = 68;
+
 type Mode = "pill" | "nudge" | "list" | "settings" | "chat";
 
 function takesKeyboard(mode: Mode): boolean {
   return mode === "list" || mode === "settings" || mode === "chat";
 }
 
-const CAPSULE_SHADOW = "0 2px 6px rgba(0,0,0,0.4), 0 0 0 1px rgba(255,255,255,0.08)";
-const FILLET_LEFT = "radial-gradient(circle at 0 100%, transparent 10px, #0a0a0b 10.5px)";
-const FILLET_RIGHT = "radial-gradient(circle at 100% 100%, transparent 10px, #0a0a0b 10.5px)";
+const CAPSULE_SHADOW =
+  "0 2px 6px rgba(0,0,0,0.4), 0 0 0 1px color-mix(in srgb, var(--color-text-1) 8%, transparent)";
+const FILLET_LEFT = "radial-gradient(circle at 0 100%, transparent 10px, var(--color-tab) 10.5px)";
+const FILLET_RIGHT =
+  "radial-gradient(circle at 100% 100%, transparent 10px, var(--color-tab) 10.5px)";
 
 function insetFor(layout: Layout, mode: Mode): string {
   if (layout.shape === "capsule") return "p-2";
@@ -111,6 +116,10 @@ export function Overlay({
   menu,
   menuAnswers,
   onMenuAnswersChange,
+  appearance,
+  system,
+  onAppearanceChange,
+  onDraft,
 }: {
   view: AgentsView;
   layout: Layout;
@@ -137,6 +146,10 @@ export function Overlay({
   menu: MenuControl;
   menuAnswers: boolean | undefined;
   onMenuAnswersChange: (on: boolean) => void;
+  appearance: Appearance;
+  system: SystemAppearance;
+  onAppearanceChange: (next: Appearance) => Promise<unknown>;
+  onDraft: (palette: Palette | null) => void;
 }) {
   const [mode, setMode] = useState<Mode>("pill");
   const reduceMotion = usePrefersReducedMotion();
@@ -490,6 +503,11 @@ export function Overlay({
                           onChange={onPlacementChange}
                           menuAnswers={menuAnswers}
                           onMenuAnswersChange={onMenuAnswersChange}
+                          appearance={appearance}
+                          system={system}
+                          onAppearanceChange={onAppearanceChange}
+                          onDraft={onDraft}
+                          maxHeight={layout.maxHeight - SETTINGS_CHROME}
                           onClose={() => change("pill")}
                         />
                       )}

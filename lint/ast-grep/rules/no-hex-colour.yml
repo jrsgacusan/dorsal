@@ -1,0 +1,9 @@
+id: no-hex-colour
+language: tsx
+severity: error
+message: Colours come from theme tokens (src/shared/theme.ts); no hex colours in the renderer.
+files: ["src/renderer/**"]
+ignores: ["src/renderer/**/*.test.*"]
+rule:
+  kind: string_fragment
+  regex: '#[0-9a-fA-F]{3}([0-9a-fA-F]{3})?\b'

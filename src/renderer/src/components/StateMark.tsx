@@ -6,11 +6,11 @@ import { cn } from "@/lib/utils";
 export type MarkKind = AgentState | "failed";
 
 export const MARK_COLOR: Record<MarkKind, string> = {
-  "needs-you": "#F5B544",
-  "your-turn": "#B4B6BE",
-  working: "#6B97F2",
-  done: "#71747D",
-  failed: "#EE7C73",
+  "needs-you": "var(--color-needs)",
+  "your-turn": "var(--color-turn)",
+  working: "var(--color-working)",
+  done: "var(--color-done)",
+  failed: "var(--color-failed)",
 };
 
 export function markKind(state: AgentState, failed: boolean): MarkKind {
