@@ -86,6 +86,7 @@ const BASE = {
   onSettingsOpened: () => undefined,
   onPlacementChange: () => undefined,
   onOpen: async () => ({ ok: true as const }),
+  onClose: async () => ({ ok: true as const }),
   conversation: { status: "loading" } as const,
   onChatOpen: () => undefined,
   onLink: () => undefined,

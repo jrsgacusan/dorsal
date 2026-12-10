@@ -78,6 +78,8 @@ function scrollViewport(container: HTMLElement): HTMLElement {
 
 const noOpen = async () => ({ ok: true as const });
 
+const noClose = async () => ({ ok: true as const });
+
 const noChat = () => undefined;
 const noSeen = () => undefined;
 
@@ -94,6 +96,7 @@ describe("AgentList", () => {
       <AgentList
         onSeen={noSeen}
         onOpen={noOpen}
+        onClose={noClose}
         onChat={noChat}
         layout={TAB}
         view={mixed}
@@ -108,6 +111,7 @@ describe("AgentList", () => {
       <AgentList
         onSeen={noSeen}
         onOpen={noOpen}
+        onClose={noClose}
         onChat={noChat}
         layout={TAB}
         view={ready(row({ key: "w1", state: "working" }))}
@@ -125,6 +129,7 @@ describe("AgentList", () => {
       <AgentList
         onSeen={noSeen}
         onOpen={noOpen}
+        onClose={noClose}
         onChat={noChat}
         layout={TAB}
         view={ready(
@@ -150,6 +155,7 @@ describe("AgentList", () => {
           onSeen={onSeen}
           focusKey={focusKey}
           onOpen={noOpen}
+          onClose={noClose}
           onChat={noChat}
           layout={TAB}
           view={ready(turn, row({ key: "w1", state: "working" }))}
@@ -206,6 +212,7 @@ describe("AgentList", () => {
       <AgentList
         onSeen={noSeen}
         onOpen={noOpen}
+        onClose={noClose}
         onChat={noChat}
         layout={TAB}
         view={ready(row({ key: "a", state: "working" }))}
@@ -228,6 +235,7 @@ describe("AgentList", () => {
       <AgentList
         onSeen={noSeen}
         onOpen={noOpen}
+        onClose={noClose}
         onChat={noChat}
         layout={TAB}
         view={ready(row({ key: "a", state: "working" }))}
@@ -248,6 +256,7 @@ describe("AgentList", () => {
       <AgentList
         onSeen={noSeen}
         onOpen={noOpen}
+        onClose={noClose}
         onChat={noChat}
         layout={TAB}
         view={mixed}
@@ -270,6 +279,7 @@ describe("AgentList", () => {
       <AgentList
         onSeen={noSeen}
         onOpen={noOpen}
+        onClose={noClose}
         onChat={noChat}
         layout={TAB}
         view={ready(row({ key: "a", state: "needs-you", updatedAt: null }))}
@@ -287,6 +297,7 @@ describe("AgentList", () => {
       <AgentList
         onSeen={noSeen}
         onOpen={noOpen}
+        onClose={noClose}
         onChat={noChat}
         layout={TAB}
         view={mixed}
@@ -302,6 +313,7 @@ describe("AgentList", () => {
       <AgentList
         onSeen={noSeen}
         onOpen={noOpen}
+        onClose={noClose}
         onChat={noChat}
         layout={TAB}
         view={ready(row({ key: "f", state: "done", failed: true }))}
@@ -320,6 +332,7 @@ describe("AgentList", () => {
       <AgentList
         onSeen={noSeen}
         onOpen={noOpen}
+        onClose={noClose}
         onChat={noChat}
         layout={TAB}
         view={ready()}
@@ -335,6 +348,7 @@ describe("AgentList", () => {
       <AgentList
         onSeen={noSeen}
         onOpen={noOpen}
+        onClose={noClose}
         onChat={noChat}
         layout={TAB}
         view={{ status: "loading" }}
@@ -350,6 +364,7 @@ describe("AgentList", () => {
       <AgentList
         onSeen={noSeen}
         onOpen={noOpen}
+        onClose={noClose}
         onChat={noChat}
         layout={TAB}
         view={{ status: "orca-not-running", message: "Orca isn't running" }}
@@ -366,6 +381,7 @@ describe("AgentList", () => {
       <AgentList
         onSeen={noSeen}
         onOpen={noOpen}
+        onClose={noClose}
         onChat={noChat}
         layout={TAB}
         view={{ status: "orca-not-running", message: "Orca CLI not found" }}
@@ -383,6 +399,7 @@ describe("AgentList", () => {
       <AgentList
         onSeen={noSeen}
         onOpen={noOpen}
+        onClose={noClose}
         onChat={noChat}
         layout={TAB}
         view={{ status: "error", message: "Orca timed out" }}
@@ -400,6 +417,7 @@ describe("AgentList", () => {
       <AgentList
         onSeen={noSeen}
         onOpen={noOpen}
+        onClose={noClose}
         onChat={noChat}
         layout={TAB}
         view={mixed}
@@ -419,6 +437,7 @@ describe("AgentList", () => {
       <AgentList
         onSeen={noSeen}
         onOpen={noOpen}
+        onClose={noClose}
         onChat={noChat}
         layout={TAB}
         view={mixed}
@@ -436,6 +455,7 @@ describe("AgentList", () => {
       <AgentList
         onSeen={noSeen}
         onOpen={noOpen}
+        onClose={noClose}
         onChat={noChat}
         layout={TAB}
         view={mixed}
@@ -453,6 +473,7 @@ describe("AgentList", () => {
       <AgentList
         onSeen={noSeen}
         onOpen={noOpen}
+        onClose={noClose}
         onChat={noChat}
         layout={TAB}
         view={mixed}
@@ -471,6 +492,7 @@ describe("AgentList", () => {
       <AgentList
         onSeen={noSeen}
         onOpen={noOpen}
+        onClose={noClose}
         onChat={noChat}
         layout={TAB}
         view={mixed}
@@ -483,6 +505,7 @@ describe("AgentList", () => {
       <AgentList
         onSeen={noSeen}
         onOpen={noOpen}
+        onClose={noClose}
         onChat={noChat}
         layout={TAB}
         view={{ status: "orca-not-running", message: "Orca isn't running" }}
@@ -500,6 +523,7 @@ describe("AgentList", () => {
       <AgentList
         onSeen={noSeen}
         onOpen={noOpen}
+        onClose={noClose}
         onChat={noChat}
         layout={TAB}
         view={mixed}
@@ -517,6 +541,7 @@ describe("AgentList", () => {
       <AgentList
         onSeen={noSeen}
         onOpen={noOpen}
+        onClose={noClose}
         onChat={noChat}
         layout={TAB}
         view={mixed}
@@ -534,6 +559,7 @@ describe("AgentList", () => {
       <AgentList
         onSeen={noSeen}
         onOpen={noOpen}
+        onClose={noClose}
         onChat={noChat}
         layout={TAB}
         view={mixed}
@@ -550,6 +576,7 @@ describe("AgentList", () => {
       ...items.flatMap((item) => [
         item,
         within(item).getByRole("button", { name: /^Open in Orca/ }),
+        within(item).getByRole("button", { name: /^Close agent:/ }),
       ]),
     ]);
     expect(items.map((item) => item.textContent?.includes("title"))).toEqual([
@@ -575,6 +602,7 @@ describe("AgentList", () => {
       <AgentList
         onSeen={noSeen}
         onOpen={noOpen}
+        onClose={noClose}
         onChat={noChat}
         layout={{ ...TAB, maxHeight: 500 }}
         view={mixed}
@@ -589,6 +617,7 @@ describe("AgentList", () => {
       <AgentList
         onSeen={noSeen}
         onOpen={noOpen}
+        onClose={noClose}
         onChat={noChat}
         layout={{ ...CAPSULE, maxHeight: 500 }}
         view={mixed}
@@ -614,6 +643,7 @@ describe("AgentList", () => {
         <AgentList
           onSeen={noSeen}
           onOpen={noOpen}
+          onClose={noClose}
           onChat={noChat}
           layout={layout}
           view={mixed}
@@ -632,6 +662,7 @@ describe("AgentList", () => {
       <AgentList
         onSeen={noSeen}
         onOpen={noOpen}
+        onClose={noClose}
         onChat={noChat}
         layout={CAPSULE}
         view={mixed}
@@ -652,6 +683,7 @@ describe("AgentList", () => {
       <AgentList
         onSeen={noSeen}
         onOpen={noOpen}
+        onClose={noClose}
         onChat={noChat}
         layout={TAB}
         view={mixed}
@@ -668,6 +700,7 @@ describe("AgentList", () => {
       <AgentList
         onSeen={noSeen}
         onOpen={noOpen}
+        onClose={noClose}
         onChat={noChat}
         layout={TAB}
         view={ready(row({ key: "a", state: "working" }))}
@@ -684,6 +717,7 @@ describe("AgentList", () => {
         <AgentList
           onSeen={noSeen}
           onOpen={noOpen}
+          onClose={noClose}
           onChat={noChat}
           layout={TAB}
           view={view}
@@ -807,6 +841,7 @@ describe("AgentList", () => {
           onCollapse={() => undefined}
           onOpenSettings={() => undefined}
           onOpen={noOpen}
+          onClose={noClose}
           onSeen={noSeen}
           onChat={noChat}
         />,
@@ -841,6 +876,7 @@ describe("AgentList", () => {
           onCollapse={() => undefined}
           onOpenSettings={() => undefined}
           onOpen={onOpen}
+          onClose={noClose}
           onChat={noChat}
         />,
       );
@@ -954,6 +990,7 @@ describe("AgentList", () => {
           onCollapse={() => undefined}
           onOpenSettings={() => undefined}
           onOpen={onOpen}
+          onClose={noClose}
           onChat={noChat}
         />
       );
@@ -1014,6 +1051,7 @@ describe("AgentList", () => {
           onCollapse={() => undefined}
           onOpenSettings={() => undefined}
           onOpen={props.onOpen ?? noOpen}
+          onClose={noClose}
           onChat={props.onChat ?? noChat}
           onSeen={noSeen}
           initialScrollTop={props.initialScrollTop}
@@ -1089,6 +1127,169 @@ describe("AgentList", () => {
       viewport.scrollTop = 64;
       fireEvent.scroll(viewport);
       expect(onScrollTopChange).toHaveBeenLastCalledWith(64);
+    });
+  });
+
+  describe("close", () => {
+    type Closer = (key: string) => Promise<{ ok: true } | { ok: false; message: string }>;
+
+    function renderRow(
+      agent: AgentRow,
+      props: { onClose?: Closer; onChat?: (key: string) => void; onCollapse?: () => void } = {},
+    ) {
+      return render(
+        <AgentList
+          onSeen={noSeen}
+          layout={TAB}
+          view={ready(agent)}
+          onCollapse={props.onCollapse ?? (() => undefined)}
+          onOpenSettings={() => undefined}
+          onOpen={noOpen}
+          onClose={props.onClose ?? noClose}
+          onChat={props.onChat ?? noChat}
+        />,
+      );
+    }
+
+    const one = row({ key: "a", state: "working", terminal: "term_a" });
+    const closeName = { name: "Close agent: title a" };
+
+    function ask() {
+      fireEvent.click(screen.getByRole("button", closeName));
+    }
+
+    it("shows a close button per row", () => {
+      renderRow(one);
+      expect(screen.getByRole("button", closeName)).toBeTruthy();
+    });
+
+    it("asks inside the row before closing", () => {
+      const onClose = vi.fn(noClose);
+      renderRow(one, { onClose });
+      ask();
+      const item = screen.getByRole("listitem");
+      expect(within(item).getByText(/Close agent\?/)).toBeTruthy();
+      expect(within(item).getByText("This stops it.")).toBeTruthy();
+      expect(within(item).getByRole("button", { name: "Close" })).toBeTruthy();
+      expect(document.activeElement).toBe(within(item).getByRole("button", { name: "Cancel" }));
+      expect(onClose).not.toHaveBeenCalled();
+    });
+
+    it("cancels with Cancel and returns focus", () => {
+      const onClose = vi.fn(noClose);
+      renderRow(one, { onClose });
+      ask();
+      fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
+      expect(screen.queryByText(/Close agent\?/)).toBeNull();
+      expect(document.activeElement).toBe(screen.getByRole("button", closeName));
+      expect(onClose).not.toHaveBeenCalled();
+    });
+
+    it("cancels with Escape without collapsing the list", () => {
+      const onCollapse = vi.fn();
+      renderRow(one, { onCollapse });
+      ask();
+      fireEvent.keyDown(screen.getByRole("button", { name: "Cancel" }), { key: "Escape" });
+      expect(screen.queryByText(/Close agent\?/)).toBeNull();
+      expect(onCollapse).not.toHaveBeenCalled();
+    });
+
+    it("resets after 5 seconds", () => {
+      vi.useFakeTimers();
+      try {
+        renderRow(one);
+        ask();
+        act(() => {
+          vi.advanceTimersByTime(4999);
+        });
+        expect(screen.queryByText(/Close agent\?/)).not.toBeNull();
+        act(() => {
+          vi.advanceTimersByTime(1);
+        });
+        expect(screen.queryByText(/Close agent\?/)).toBeNull();
+      } finally {
+        vi.useRealTimers();
+      }
+    });
+
+    it("does not set state after unmount", () => {
+      vi.useFakeTimers();
+      const errors = vi.spyOn(console, "error").mockImplementation(() => undefined);
+      try {
+        const { unmount } = renderRow(one);
+        ask();
+        unmount();
+        act(() => {
+          vi.advanceTimersByTime(5000);
+        });
+        expect(errors).not.toHaveBeenCalled();
+      } finally {
+        errors.mockRestore();
+        vi.useRealTimers();
+      }
+    });
+
+    it("closes once and shows it is busy", () => {
+      const onClose = vi.fn(() => new Promise<never>(() => undefined));
+      renderRow(one, { onClose });
+      ask();
+      const confirm = screen.getByRole("button", { name: "Close" });
+      fireEvent.click(confirm);
+      fireEvent.click(confirm);
+      expect(onClose).toHaveBeenCalledTimes(1);
+      expect(onClose).toHaveBeenCalledWith("a");
+      const busy = screen.getByRole("button", { name: "Closing…" });
+      expect(busy.getAttribute("aria-busy")).toBe("true");
+      expect(busy.getAttribute("aria-disabled")).toBe("true");
+      expect(screen.getByRole("button", { name: "Cancel" }).getAttribute("aria-disabled")).toBe(
+        "true",
+      );
+    });
+
+    it("shows the error and keeps the row", async () => {
+      const onClose = vi
+        .fn<Closer>()
+        .mockResolvedValueOnce({ ok: false, message: "Orca CLI failed" })
+        .mockImplementation(() => new Promise<never>(() => undefined));
+      renderRow(one, { onClose });
+      ask();
+      fireEvent.click(screen.getByRole("button", { name: "Close" }));
+      const alert = await screen.findByRole("alert");
+      expect(alert.textContent).toContain("Couldn't close: Orca CLI failed");
+      expect(screen.getByText("title a")).toBeTruthy();
+      fireEvent.click(within(alert).getByRole("button", { name: "Retry" }));
+      expect(onClose).toHaveBeenCalledTimes(2);
+      expect(onClose).toHaveBeenLastCalledWith("a");
+      expect(screen.queryByText(/Close agent\?/)).not.toBeNull();
+    });
+
+    it("disables close for a row with no terminal", () => {
+      renderRow(row({ key: "a", state: "working", terminal: null }));
+      const button = screen.getByRole("button", closeName);
+      expect(button.getAttribute("aria-disabled")).toBe("true");
+      fireEvent.click(button);
+      expect(screen.queryByText(/Close agent\?/)).toBeNull();
+    });
+
+    it("works by keyboard", () => {
+      const onClose = vi.fn(noClose);
+      renderRow(one, { onClose });
+      const button = screen.getByRole("button", closeName);
+      button.focus();
+      fireEvent.click(button);
+      const cancel = screen.getByRole("button", { name: "Cancel" });
+      expect(document.activeElement).toBe(cancel);
+      screen.getByRole("button", { name: "Close" }).focus();
+      fireEvent.click(document.activeElement as Element);
+      expect(onClose).toHaveBeenCalledWith("a");
+    });
+
+    it("does not open the chat when the confirm is clicked", () => {
+      const onChat = vi.fn();
+      renderRow(one, { onChat });
+      ask();
+      fireEvent.click(screen.getByText("This stops it."));
+      expect(onChat).not.toHaveBeenCalled();
     });
   });
 });

@@ -5,6 +5,7 @@ import type {
   AgentRow,
   AgentsView,
   ChatView as ChatViewState,
+  CloseResult,
   OpenResult,
 } from "../../../shared/agents";
 import type { DisplayOption, Layout, Placement } from "../../../shared/layout";
@@ -92,6 +93,7 @@ export function Overlay({
   onSettingsOpened,
   onPlacementChange,
   onOpen,
+  onClose,
   conversation,
   onChatOpen,
   onLink,
@@ -118,6 +120,7 @@ export function Overlay({
   onSettingsOpened: () => void;
   onPlacementChange: (next: { anchor: Layout["anchor"]; displayId: number | null }) => void;
   onOpen: (terminal: string) => Promise<OpenResult>;
+  onClose: (key: string) => Promise<CloseResult>;
   conversation: ChatViewState;
   onChatOpen: (sessionId: string | null) => void;
   onLink: (url: string) => void;
@@ -497,6 +500,7 @@ export function Overlay({
                           onCollapse={collapseList}
                           onOpenSettings={openSettings}
                           onOpen={onOpen}
+                          onClose={onClose}
                           onChat={openChat}
                           onSeen={onSeen}
                           focusKey={focusKey}
