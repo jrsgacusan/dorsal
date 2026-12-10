@@ -66,6 +66,14 @@ describe("Nudge", () => {
     expect(screen.getByText("Which migration should I keep?")).not.toBeNull();
   });
 
+  it("shows the needs-you mascot", () => {
+    mount(1);
+    const mascot = screen
+      .getByRole("region", { name: "Dorsal nudge" })
+      .querySelector('[data-slot="mascot"]');
+    expect(mascot?.getAttribute("data-mood")).toBe("needs-you");
+  });
+
   it("count 1 says needs you", () => {
     mount(1);
     expect(screen.getByText("needs you")).not.toBeNull();

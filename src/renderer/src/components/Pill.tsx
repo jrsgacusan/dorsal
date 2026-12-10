@@ -2,8 +2,10 @@ import { AnimatePresence, motion } from "motion/react";
 import type { AgentsView } from "../../../shared/agents";
 import type { Layout, NotchLayout } from "../../../shared/layout";
 import { FADE_IN, FADE_OUT } from "../../../shared/motion";
+import { Mascot } from "@/components/Mascot";
 import { StateMark } from "@/components/StateMark";
 import { Button } from "@/components/ui/button";
+import { type Mood, moodOf } from "@/lib/mood";
 import { type PillSummary, summarize } from "@/lib/summary";
 
 function Ring({ color, dim }: { color: string; dim?: boolean }) {
@@ -66,15 +68,6 @@ export function Badge({ count }: { count: number }) {
   );
 }
 
-export function Mascot() {
-  return (
-    <span
-      data-slot="mascot"
-      className="size-[22px] shrink-0 rounded-md border border-dashed border-white/40 bg-white/[0.04]"
-    />
-  );
-}
-
 function Counter({ pill, className }: { pill: PillSummary; className: string }) {
   return (
     <AnimatePresence initial={false}>
@@ -98,11 +91,13 @@ function Counter({ pill, className }: { pill: PillSummary; className: string }) 
 function NotchPill({
   view,
   pill,
+  mood,
   notch,
   ...button
 }: {
   view: AgentsView;
   pill: PillSummary;
+  mood: Mood;
   notch: NotchLayout;
   "aria-label": string;
   "aria-expanded": boolean;
@@ -125,7 +120,7 @@ function NotchPill({
         style={{ height: notch.chin }}
         className="flex items-center gap-1.5 px-2"
       >
-        <Mascot />
+        <Mascot mood={mood} />
         <PillIcon view={view} pill={pill} />
         <Counter pill={pill} className="flex min-w-0 items-center gap-1.5" />
         {pill.needCount === undefined && <span className="truncate">{pill.text}</span>}
@@ -146,6 +141,7 @@ export function Pill({
   layout: Layout;
 }) {
   const { sentence, pill } = summarize(view);
+  const mood = moodOf(pill.tone);
   const dimmed = pill.tone === "dim";
   const label = `Dorsal: ${sentence}. ${expanded ? "Hide" : "Show"} agents`;
   if (layout.shape === "notch" && layout.notch) {
@@ -153,6 +149,7 @@ export function Pill({
       <NotchPill
         view={view}
         pill={pill}
+        mood={mood}
         notch={layout.notch}
         aria-label={label}
         aria-expanded={expanded}
@@ -167,7 +164,7 @@ export function Pill({
       onClick={onToggle}
       className={`${BASE} mx-auto h-[34px] min-w-[176px] max-w-[288px] justify-center gap-2 pr-3 pl-2.5 ${dimmed ? "text-text-3" : ""}`}
     >
-      <Mascot />
+      <Mascot mood={mood} />
       <PillIcon view={view} pill={pill} />
       <Counter pill={pill} className="flex min-w-0 items-center gap-2" />
       {pill.needCount === undefined && <span className="truncate">{pill.text}</span>}
