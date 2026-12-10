@@ -83,7 +83,7 @@ export const MenuSendResultSchema = z.looseObject({
 });
 
 export const RenameResultSchema = z.looseObject({
-  rename: z.looseObject({ handle: text, title: text }).nullable().optional(),
+  rename: z.looseObject({ handle: text, title: text }),
 });
 
 export const EnvelopeSchema = z.looseObject({

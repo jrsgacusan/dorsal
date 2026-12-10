@@ -206,6 +206,8 @@ export function createAppRouter(deps: RouterDeps) {
           );
         } catch (error) {
           console.error("rename store failed", known.key, error);
+          deps.poller.refresh();
+          return { ok: false, message: "Renamed in Orca, but Dorsal couldn't save the name" };
         }
         deps.poller.refresh();
         return { ok: true };

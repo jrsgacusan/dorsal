@@ -302,6 +302,26 @@ describe("app router", () => {
       expect(orca.renameTerminal).not.toHaveBeenCalled();
     });
 
+    it("reports a rename Dorsal could not save", async () => {
+      vi.spyOn(console, "error").mockImplementation(() => undefined);
+      const { createCaller, renames, refresh } = setup(view);
+      renames.set.mockImplementationOnce(() => {
+        throw new Error("disk full");
+      });
+      expect(await createCaller({}).agents.rename({ key: "term_a", title: "New" })).toEqual({
+        ok: false,
+        message: "Renamed in Orca, but Dorsal couldn't save the name",
+      });
+      expect(refresh).toHaveBeenCalled();
+    });
+
+    it("accepts a name of exactly 200 characters", async () => {
+      const { createCaller, orca } = setup(view);
+      const title = "x".repeat(200);
+      expect(await createCaller({}).agents.rename({ key: "term_a", title })).toEqual({ ok: true });
+      expect(orca.renameTerminal).toHaveBeenCalledWith("term_a", title);
+    });
+
     it("returns Orca's failure and does not store", async () => {
       const { createCaller, orca, renames } = setup(view);
       orca.renameTerminal.mockResolvedValueOnce({

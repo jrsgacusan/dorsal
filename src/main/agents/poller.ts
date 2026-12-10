@@ -122,8 +122,27 @@ export function createPoller(deps: PollerDeps) {
     pending = schedule(tick, plan.ms);
   }
 
+  function storedRenames(): RenameRecord {
+    try {
+      return deps.renames?.all() ?? {};
+    } catch (error) {
+      console.error("rename store", error);
+      return {};
+    }
+  }
+
+  function dropStaleRenames(ps: PsResult, readAt: number) {
+    const renames = deps.renames;
+    if (!renames) return;
+    try {
+      renames.drop(staleRenames(ps, renames.all(), readAt));
+    } catch (error) {
+      console.error("rename store", error);
+    }
+  }
+
   function rowsFor(ps: PsResult): AgentRow[] {
-    return toAgentRows(ps, titlesOf(deps.renames?.all() ?? {}));
+    return toAgentRows(ps, titlesOf(storedRenames()));
   }
 
   async function readView(): Promise<AgentsView> {
@@ -138,8 +157,7 @@ export function createPoller(deps: PollerDeps) {
       busy = ps.result.worktrees.some((worktree) =>
         worktree.agents.some((agent) => isBusyState(agent.state)),
       );
-      const renames = deps.renames;
-      if (renames) renames.drop(staleRenames(ps.result, renames.all(), readAt));
+      dropStaleRenames(ps.result, readAt);
       lastPs = ps.result;
       lastRows = rowsFor(ps.result);
       return { status: "ready", agents: classifyRows(lastRows, seen), at: now() };

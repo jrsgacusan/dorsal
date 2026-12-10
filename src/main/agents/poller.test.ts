@@ -657,6 +657,28 @@ describe("createPoller", () => {
     expect(view.agents.map((agent) => agent.title)).toEqual(["Cart race", "Other"]);
   });
 
+  it("keeps showing agents when the rename store fails", async () => {
+    const error = vi.spyOn(console, "error").mockImplementation(() => undefined);
+    const { poller } = setup(
+      { ps: [ok(psWith("working"))] },
+      {
+        renames: {
+          all: () => {
+            throw new Error("corrupt");
+          },
+          drop: () => {
+            throw new Error("corrupt");
+          },
+        },
+      },
+    );
+    poller.start();
+    await settle();
+    const view = poller.current();
+    expect(view.status).toBe("ready");
+    expect(error).toHaveBeenCalled();
+  });
+
   it("refresh rebuilds titles from the store without dropping", async () => {
     let stored: RenameRecord = {};
     const drop = vi.fn();

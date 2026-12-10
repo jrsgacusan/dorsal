@@ -263,6 +263,16 @@ describe("renamed titles", () => {
     expect(staleRenames(ps, { term_a: { title: "Cart race", at: 1 } }, 2)).toEqual([]);
   });
 
+  it("staleRenames keeps a name stored at the moment the read started", () => {
+    const ps = psWith({ activity: { title: "Other" } });
+    expect(staleRenames(ps, { term_a: { title: "Cart race", at: 2 } }, 2)).toEqual([]);
+  });
+
+  it("staleRenames keeps a name when Orca's activity title is blank", () => {
+    const ps = psWith({ activity: { title: "   " } });
+    expect(staleRenames(ps, { term_a: { title: "Cart race", at: 1 } }, 2)).toEqual([]);
+  });
+
   it("staleRenames keeps a name that matches Orca's activity title", () => {
     const ps = psWith({ activity: { title: " Cart race " } });
     expect(staleRenames(ps, { term_a: { title: "Cart race", at: 1 } }, 2)).toEqual([]);

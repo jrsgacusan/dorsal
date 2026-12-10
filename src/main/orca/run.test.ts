@@ -582,6 +582,16 @@ describe("renameTerminal", () => {
     expect(exec.calls[0]?.args.slice(-3)).toEqual(["--title", "", "--json"]);
   });
 
+  it("treats a reply without rename as unexpected", async () => {
+    vi.spyOn(console, "error").mockImplementation(() => undefined);
+    const exec = queueExec([{ stdout: '{"ok":true,"result":{}}' }]);
+    const runner = createOrcaRunner({ execFile: exec.execFile, findBinary: () => "/bin/orca" });
+    expect(await runner.renameTerminal("term_a", "New")).toMatchObject({
+      ok: false,
+      kind: "schema",
+    });
+  });
+
   it("returns Orca's error", async () => {
     vi.spyOn(console, "error").mockImplementation(() => undefined);
     const stdout = '{"ok":false,"error":{"message":"Terminal not found"}}';
