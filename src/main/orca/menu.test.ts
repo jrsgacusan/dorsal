@@ -3,9 +3,12 @@ import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { parseMenu } from "./menu";
 
-const tail: string[] = JSON.parse(
-  readFileSync(join(import.meta.dirname, "fixtures", "screen-ask-menu.json"), "utf8"),
-).result.terminal.tail;
+function fixture(name: string): string[] {
+  return JSON.parse(readFileSync(join(import.meta.dirname, "fixtures", name), "utf8")).result
+    .terminal.tail;
+}
+
+const tail = fixture("screen-ask-menu.json");
 
 describe("parseMenu", () => {
   it("parses the AskUserQuestion screen", () => {
@@ -115,6 +118,118 @@ describe("parseMenu", () => {
     expect(parseMenu(rows)).toBeNull();
   });
 
+  it("returns null for a tabbed multi-question prompt", () => {
+    expect(parseMenu(fixture("screen-ask-tabbed.json"))).toBeNull();
+  });
+
+  it("returns null for a tab row more than three rows above the question", () => {
+    const rows = [...tail];
+    rows.splice(
+      3,
+      0,
+      "  ←  ☐ Colour  ☐ Size  ✔ Submit  →",
+      "  Context one",
+      "  Context two",
+      "  Context three",
+      "  Context four",
+    );
+    expect(parseMenu(rows)).toBeNull();
+  });
+
+  it("returns null for the Submit tab of a tabbed prompt", () => {
+    expect(parseMenu(fixture("screen-ask-submit.json"))).toBeNull();
+  });
+
+  it("returns null for a multi-select prompt", () => {
+    expect(parseMenu(fixture("screen-ask-multiselect.json"))).toBeNull();
+  });
+
+  it("returns null for a prompt with a preview pane", () => {
+    expect(parseMenu(fixture("screen-ask-preview.json"))).toBeNull();
+  });
+
+  it("returns null for a footer with Tab navigation", () => {
+    const rows = tail.map((row) =>
+      /enter to select/i.test(row)
+        ? "  Enter to select · Tab/Arrow keys to navigate · Esc to cancel"
+        : row,
+    );
+    expect(parseMenu(rows)).toBeNull();
+  });
+
+  it("parses long wrapped option text past a separator", () => {
+    const menu = parseMenu(fixture("screen-ask-long.json"));
+    expect(menu?.question).toBe("Which approach should the parser take for options that wrap?");
+    expect(menu?.options).toEqual([
+      {
+        key: "1",
+        label: "Keep the wrapped option text with its option so nothing",
+        detail: "is lost when the terminal is narrow",
+      },
+      { key: "2", label: "Drop it", detail: "Shorter." },
+    ]);
+    expect(menu?.cursor).toBe("1");
+  });
+
+  it("ignores tick marks above the prompt's separator", () => {
+    expect(parseMenu(fixture("screen-ask-long.json"))).not.toBeNull();
+  });
+
+  it("parses a menu whose option text has a tick mark", () => {
+    const rows = tail.map((row) =>
+      row === "       Choose green." ? "       Keep the ✔ badge." : row,
+    );
+    expect(parseMenu(rows)?.options[0]).toEqual({
+      key: "1",
+      label: "Green",
+      detail: "Keep the ✔ badge.",
+    });
+  });
+
+  it("parses a menu with arrows in an option label", () => {
+    const rows = tail.map((row) => (row === "    2. Amber" ? "    2. Amber → Red ← Green" : row));
+    expect(parseMenu(rows)).not.toBeNull();
+  });
+
+  it("parses a menu with no separator below an earlier tick mark", () => {
+    const menu = parseMenu([
+      "✔ Tests pass",
+      "",
+      "  Some output",
+      "  More output",
+      "  Which colour?",
+      "  ❯ 1. Green",
+      "    2. Amber",
+      "  ↑/↓ to navigate · enter to select · esc to cancel",
+    ]);
+    expect(menu?.question).toBe("Which colour?");
+    expect(menu?.options).toHaveLength(2);
+  });
+
+  it("returns null for a tab row with arrows and no marks", () => {
+    const rows = [...tail];
+    rows.splice(3, 0, "  ←  Colour  Size  Submit  →");
+    expect(parseMenu(rows)).toBeNull();
+  });
+
+  it("returns null for a Submit review with a plain footer", () => {
+    const rows = [...fixture("screen-ask-submit.json")];
+    rows[rows.length - 1] = "Enter to select · ↑/↓ to navigate · Esc to cancel";
+    expect(parseMenu(rows)).toBeNull();
+  });
+
+  it("returns null for a preview pane in a detail row", () => {
+    const rows = tail.map((row) =>
+      row === "       Choose amber." ? "       Choose amber.   │ preview" : row,
+    );
+    expect(parseMenu(rows)).toBeNull();
+  });
+
+  it("drops separator rows from the block", () => {
+    const block = parseMenu(fixture("screen-ask-long.json"))?.block ?? [];
+    expect(block.some((row) => /^\s*─+\s*$/.test(row))).toBe(false);
+  });
+
   it("returns null when only free-text options are left", () => {
     const rows = [
       "  Which colour?",
@@ -123,5 +238,32 @@ describe("parseMenu", () => {
       "  ↑/↓ to navigate · enter to select · esc to cancel",
     ];
     expect(parseMenu(rows)).toBeNull();
+  });
+
+  it("returns null for a real tabbed prompt", () => {
+    expect(parseMenu(fixture("screen-real-tabbed.json"))).toBeNull();
+  });
+
+  it("returns null for a real Submit tab", () => {
+    expect(parseMenu(fixture("screen-real-submit.json"))).toBeNull();
+  });
+
+  it("returns null for a real multi-select prompt", () => {
+    expect(parseMenu(fixture("screen-real-multiselect.json"))).toBeNull();
+  });
+
+  it("parses a real single-question prompt with a wrapped option", () => {
+    const parsed = parseMenu(fixture("screen-real-wrapped.json"));
+    expect(parsed?.question).toBe("Which approach should the parser take?");
+    expect(parsed?.options).toEqual([
+      {
+        key: "1",
+        label:
+          "Keep the wrapped option text with its option so nothing is lost when the terminal is narrow and the",
+        detail: "label is long Recommended",
+      },
+      { key: "2", label: "Drop it", detail: "Shorter" },
+    ]);
+    expect(parsed?.cursor).toBe("1");
   });
 });

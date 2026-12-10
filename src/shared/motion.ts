@@ -1,5 +1,5 @@
 export const OPEN_MS = 360;
-export const CLOSE_MS = 240;
+export const CLOSE_MS = 225;
 export const OPEN_EASING = "cubic-bezier(0.34, 1.3, 0.64, 1)";
 export const CLOSE_EASING = "cubic-bezier(0.4, 0, 0.6, 1)";
 
@@ -17,6 +17,12 @@ export const INSTANT = { duration: 0 } as const;
 export const FADE_OUT = { duration: 0.1, ease: "easeOut" } as const;
 export const MASCOT_ENTER = { duration: 0.3, ease: "easeOut" } as const;
 export const FADE_IN = { duration: 0.16, delay: 0.28, ease: "easeOut" } as const;
+export const FILLET_FADE_IN = { duration: FADE_IN.duration, ease: FADE_IN.ease } as const;
+export const PILL_FADE_IN = {
+  duration: CLOSE_MS / 2 / 1000,
+  delay: CLOSE_MS / 2 / 1000,
+  ease: "easeOut",
+} as const;
 export const OPENING_MS = OPEN_MS + FADE_IN.delay * 1000;
 export const RELOCATE_DEADLINE_MS = 1200;
 export const RELOCATE_FADE = { duration: 0.18, ease: "easeInOut" } as const;
