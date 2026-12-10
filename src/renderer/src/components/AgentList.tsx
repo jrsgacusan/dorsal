@@ -198,7 +198,7 @@ const Row = memo(function Row({
           >
             {agent.lastMessage}
             {agent.state === "working" && (
-              <span aria-hidden="true" data-slot="shine" className="loop-shine">
+              <span aria-hidden="true" data-slot="shine" className="loop-shine select-none">
                 <span className="loop-shine-text line-clamp-2 text-text-1">
                   {agent.lastMessage}
                 </span>

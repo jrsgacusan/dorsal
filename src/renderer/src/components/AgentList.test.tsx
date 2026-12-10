@@ -677,7 +677,9 @@ describe("AgentList", () => {
         onOpenSettings={() => undefined}
       />,
     );
-    expect(screen.getAllByText("message a")[0]?.classList.contains("select-text")).toBe(true);
+    const message = document.querySelector('p[id$="-message"]');
+    expect(message?.textContent).toContain("message a");
+    expect(message?.classList.contains("select-text")).toBe(true);
   });
 
   describe("row updates", () => {
@@ -716,7 +718,9 @@ describe("AgentList", () => {
       );
       rerender(renderView(changed));
       expect(stateMarkSpy.mock.calls.length).toBe(before + 1);
-      expect(screen.getAllByText("new words")[0]).toBeDefined();
+      const message = document.querySelector('[data-slot="shine"]')?.parentElement;
+      expect(message?.firstChild?.textContent).toBe("new words");
+      expect(screen.getAllByText("new words")).toHaveLength(2);
     });
 
     it("re-renders a row when any agent field changes", () => {
@@ -1126,6 +1130,32 @@ describe("activity shimmer", () => {
   it("renders no shimmer when a working row has no activity line", () => {
     const { container } = renderList(row({ key: "w1", state: "working", lastMessage: "" }));
     expect(container.querySelector('[data-slot="shine"]')).toBeNull();
+  });
+
+  it("keeps the shimmer copy out of text selection", () => {
+    const { container } = renderList(row({ key: "w1", state: "working" }));
+    expect(container.querySelector('[data-slot="shine"]')?.classList.contains("select-none")).toBe(
+      true,
+    );
+  });
+
+  it("drops the shimmer when a working row stops working", () => {
+    const view = (state: AgentRow["state"]) => (
+      <AgentList
+        onSeen={noSeen}
+        onOpen={noOpen}
+        onChat={noChat}
+        layout={TAB}
+        view={ready(row({ key: "w1", state }))}
+        onCollapse={() => undefined}
+        onOpenSettings={() => undefined}
+      />
+    );
+    const { container, rerender } = render(view("working"));
+    expect(container.querySelector('[data-slot="shine"]')).not.toBeNull();
+    rerender(view("done"));
+    expect(container.querySelector('[data-slot="shine"]')).toBeNull();
+    expect(container.querySelector('p[id$="-message"]')?.textContent).toBe("message w1");
   });
 
   it("names the message once for assistive tech", () => {
