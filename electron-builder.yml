@@ -1,6 +1,7 @@
 appId: dev.dorsal.app
 productName: Dorsal
 npmRebuild: false
+publish: null
 asarUnpack:
   - "**/*.node"
 files:

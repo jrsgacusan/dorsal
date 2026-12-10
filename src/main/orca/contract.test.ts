@@ -1,6 +1,8 @@
-import { describe, expect, it } from "vitest";
+import { beforeAll, describe, expect, it } from "vitest";
 import {
   createOrcaRunner,
+  findOrcaBinary,
+  isOrcaDown,
   ORCA_COMMANDS,
   toAgentRows,
   type OrcaCommand,
@@ -64,15 +66,29 @@ describe("Orca command allowlist", () => {
 
 describe.skipIf(process.env["ORCA_CONTRACT"] !== "1")("Orca contract", () => {
   const runner = createOrcaRunner();
+  let unavailable: string | undefined;
 
-  it("every command parses against the installed Orca", async () => {
+  beforeAll(async () => {
+    if (!findOrcaBinary()) {
+      unavailable = "Orca is not installed";
+      return;
+    }
+    const status = await runner.run("status");
+    if (!status.ok || isOrcaDown(status.result)) {
+      unavailable = "Orca is not running";
+    }
+  });
+
+  it("every command parses against the installed Orca", async (ctx) => {
+    if (unavailable) ctx.skip(unavailable);
     for (const key of Object.keys(ORCA_COMMANDS) as OrcaCommand[]) {
       const result = await runner.run(key);
       expect(result, key).toMatchObject({ ok: true });
     }
   });
 
-  it("ps and agent list report the same agents and states", async () => {
+  it("ps and agent list report the same agents and states", async (ctx) => {
+    if (unavailable) ctx.skip(unavailable);
     const first = await disagreements(runner);
     if (first.length === 0) return;
     expect(await disagreements(runner)).toEqual([]);
