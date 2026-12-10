@@ -1306,3 +1306,52 @@ describe("Overlay", () => {
     });
   });
 });
+
+describe("loops", () => {
+  function stubReduce(matches: boolean) {
+    const query = {
+      matches,
+      addEventListener: vi.fn(),
+      removeEventListener: vi.fn(),
+    };
+    vi.stubGlobal(
+      "matchMedia",
+      vi.fn(() => query),
+    );
+    return (next: boolean) => {
+      query.matches = next;
+      for (const [, listener] of query.addEventListener.mock.calls) listener({ matches: next });
+    };
+  }
+
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  it("runs loops while visible", () => {
+    stubReduce(false);
+    renderOverlay();
+    expect(shape().hasAttribute("data-loops")).toBe(true);
+    expect(shape().style.getPropertyValue("--loop-spin")).toBe("1s");
+  });
+
+  it("stops loops while hidden", () => {
+    stubReduce(false);
+    renderOverlay({ visibility: { visible: false, seq: 1 } });
+    expect(shape().hasAttribute("data-loops")).toBe(false);
+  });
+
+  it("stops loops under Reduce Motion", () => {
+    stubReduce(true);
+    renderOverlay();
+    expect(shape().hasAttribute("data-loops")).toBe(false);
+  });
+
+  it("stops loops when Reduce Motion turns on", () => {
+    const change = stubReduce(false);
+    renderOverlay();
+    expect(shape().hasAttribute("data-loops")).toBe(true);
+    act(() => change(true));
+    expect(shape().hasAttribute("data-loops")).toBe(false);
+  });
+});
