@@ -35,7 +35,7 @@ function mount(
       menuAnswers={"menuAnswers" in overrides ? overrides.menuAnswers : false}
       onMenuAnswersChange={onMenuAnswersChange}
       appearance={overrides.appearance ?? DEFAULT_APPEARANCE}
-      system={{ dark: true, accent: null }}
+      system={{ dark: true, accent: null, reduceTransparency: false }}
       onAppearanceChange={onAppearanceChange}
       onDraft={onDraft}
       maxHeight={400}

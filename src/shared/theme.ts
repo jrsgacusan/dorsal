@@ -16,12 +16,15 @@ export type Palette = Record<PaletteKey, string>;
 export type ThemeMode = "system" | "light" | "dark";
 export type Variant = "light" | "dark";
 
+export type Glass = { opacity: number; edge: number };
+
 export type Preset = {
   id: string;
   name: string;
   note?: string;
   dark: Palette;
   light: Palette;
+  glass?: Record<Variant, Glass>;
 };
 
 export type AccentChoice = {
@@ -40,10 +43,16 @@ export type Appearance = {
   custom: CustomTheme | null;
 };
 
-export type SystemAppearance = { dark: boolean; accent: string | null };
+export type SystemAppearance = {
+  dark: boolean;
+  accent: string | null;
+  reduceTransparency: boolean;
+};
 export type AppearanceState = { appearance: Appearance; system: SystemAppearance };
 
 export const CUSTOM_ID = "custom";
+export const GLASS_ID = "glass";
+const GLASS_HOVER = 0.07;
 export const MIN_CONTRAST = 4.5;
 export const HEX_HINT = "Use a six-digit hex colour, like #16171B.";
 
@@ -123,6 +132,17 @@ export const PRESETS: readonly Preset[] = [
     light: palette(
       "#ffffff #f2f2f2 #000000 #262626 #0040c0 #8a5200 #333333 #595959 #b00020 #000000",
     ),
+  },
+  {
+    id: GLASS_ID,
+    name: "Glass",
+    dark: palette(
+      "#0b0d12 #151821 #f5f6f9 #d4d7de #b0c9ff #fad07c #d4d7de #c8cbd2 #ffb8b1 #bcd1ff",
+    ),
+    light: palette(
+      "#f4f6fa #ffffff #0b0d12 #2b2e35 #143a92 #573600 #33363d #3a3d45 #7e1f1a #143a92",
+    ),
+    glass: { dark: { opacity: 0.78, edge: 0.22 }, light: { opacity: 0.8, edge: 0.7 } },
   },
 ];
 
@@ -212,21 +232,34 @@ export const resolvePalette = (appearance: Appearance, system: SystemAppearance)
   return { ...base, accent: resolveAccent(appearance.accent, base.accent, variant, system) };
 };
 
-const readableText3 = (p: Palette): string => {
+export const resolveGlass = (appearance: Appearance, system: SystemAppearance): Glass | null => {
+  if (system.reduceTransparency) return null;
+  const preset = PRESETS.find((theme) => theme.id === appearance.preset);
+  return preset?.glass?.[resolveVariant(appearance.mode, system)] ?? null;
+};
+
+export const glassBackdrops = (p: Palette, glass: Glass): string[] =>
+  ["#ffffff", "#000000"].flatMap((base) => {
+    const tint = mix(base, p.bg, glass.opacity);
+    return [tint, mix(tint, p.text, GLASS_HOVER)];
+  });
+
+const readableText3 = (p: Palette, against: string[]): string => {
   let t = 0.21;
   let candidate = mix(p.text2, p.panel, t);
-  while (
-    t > 0 &&
-    (contrastRatio(candidate, p.bg) < MIN_CONTRAST ||
-      contrastRatio(candidate, p.panel) < MIN_CONTRAST)
-  ) {
+  while (t > 0 && against.some((colour) => contrastRatio(candidate, colour) < MIN_CONTRAST)) {
     t = Math.max(0, Math.round((t - 0.01) * 100) / 100);
     candidate = mix(p.text2, p.panel, t);
   }
   return candidate;
 };
 
-export const themeTokens = (p: Palette): Record<string, string> => {
+const percent = (amount: number): number => Math.round(amount * 100);
+
+const translucent = (colour: string, amount: number): string =>
+  `color-mix(in srgb, ${colour} ${percent(amount)}%, transparent)`;
+
+export const themeTokens = (p: Palette, glass: Glass | null = null): Record<string, string> => {
   const mixedCounter = mix(p.needs, p.bg, 0.85);
   const counterBg =
     contrastRatio(mixedCounter, p.needs) >= MIN_CONTRAST
@@ -234,22 +267,24 @@ export const themeTokens = (p: Palette): Record<string, string> => {
       : contrastRatio(p.bg, p.needs) >= contrastRatio(p.text, p.needs)
         ? p.bg
         : p.text;
-  const rowHover = mix(p.panel, p.text, 0.041);
+  const rowHover = glass ? translucent(p.text, GLASS_HOVER) : mix(p.panel, p.text, 0.041);
   const fieldLine = mix(p.panel, p.text, 0.132);
-  const quiet = mix(p.panel, p.text, 0.064);
+  const quiet = glass ? translucent(p.text, 0.1) : mix(p.panel, p.text, 0.064);
+  const against = glass ? [p.bg, p.panel, ...glassBackdrops(p, glass)] : [p.bg, p.panel];
   return {
-    "--color-tab": p.bg,
+    "--color-tab": glass ? translucent(p.bg, glass.opacity) : p.bg,
+    "--color-edge": glass ? translucent("#ffffff", glass.edge) : "transparent",
     "--color-panel-solid": p.panel,
     "--color-row-hover": rowHover,
-    "--color-field": mix(p.panel, p.text, 0.027),
+    "--color-field": glass ? translucent(p.text, 0.05) : mix(p.panel, p.text, 0.027),
     "--color-field-line": fieldLine,
     "--color-quiet": quiet,
-    "--color-quiet-hover": mix(p.panel, p.text, 0.109),
-    "--color-you": mix(p.panel, p.text, 0.073),
-    "--color-code": mix(p.panel, p.text, 0.09),
+    "--color-quiet-hover": glass ? translucent(p.text, 0.15) : mix(p.panel, p.text, 0.109),
+    "--color-you": glass ? translucent(p.text, 0.11) : mix(p.panel, p.text, 0.073),
+    "--color-code": glass ? translucent(p.text, 0.13) : mix(p.panel, p.text, 0.09),
     "--color-text-1": p.text,
     "--color-text-2": p.text2,
-    "--color-text-3": readableText3(p),
+    "--color-text-3": readableText3(p, against),
     "--color-amber": p.needs,
     "--color-amber-counter": p.needs,
     "--color-amber-counter-bg": counterBg,

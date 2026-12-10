@@ -2,6 +2,7 @@
 
 @theme {
   --color-tab: #0a0a0b;
+  --color-edge: transparent;
   --color-panel-solid: #16171b;
   --color-row-hover: #1f2024;
   --color-field: #1c1d21;

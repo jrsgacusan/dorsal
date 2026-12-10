@@ -6,7 +6,7 @@ import { AppearanceSettings } from "./AppearanceSettings";
 
 afterEach(cleanup);
 
-const SYSTEM: SystemAppearance = { dark: true, accent: null };
+const SYSTEM: SystemAppearance = { dark: true, accent: null, reduceTransparency: false };
 
 function mount(
   appearance: Appearance = DEFAULT_APPEARANCE,
@@ -69,7 +69,7 @@ describe("AppearanceSettings", () => {
   });
 
   it("the System accent swatch uses the macOS accent", () => {
-    mount(DEFAULT_APPEARANCE, { dark: true, accent: "#ff0000" });
+    mount(DEFAULT_APPEARANCE, { dark: true, accent: "#ff0000", reduceTransparency: false });
     const dot = screen.getByRole("radio", { name: "System accent" }).querySelector("i");
     expect(dot?.style.background).toBe("#ff0000");
   });
@@ -118,7 +118,7 @@ describe("AppearanceSettings", () => {
   });
 
   it("cards follow the system in system mode", () => {
-    mount({ ...DEFAULT_APPEARANCE, mode: "system" }, { dark: false, accent: null });
+    mount({ ...DEFAULT_APPEARANCE, mode: "system" }, { dark: false, accent: null, reduceTransparency: false });
     const preview = screen
       .getByRole("radio", { name: "Midnight theme" })
       .querySelector("span") as HTMLElement;
