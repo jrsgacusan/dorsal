@@ -393,7 +393,12 @@ export function ChatView({
       </ScrollArea>
       <div className="border-t border-white/8 px-3 pt-2.5 pb-3">
         {agent.menu && menu && showsMenu(menu.view) ? (
-          <MenuAnswers control={menu} onOpen={() => void open()} opening={opening.pending} />
+          <MenuAnswers
+            key={menu.view.status === "ready" ? menu.view.menu.signature : "none"}
+            control={menu}
+            onOpen={() => void open()}
+            opening={opening.pending}
+          />
         ) : agent.menu ? (
           <div className="flex items-center gap-2">
             <p className="m-0 min-w-0 flex-1 text-[11px] text-text-3">

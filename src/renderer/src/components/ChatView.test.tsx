@@ -448,6 +448,33 @@ describe("ChatView reply", () => {
     expect(screen.queryByRole("textbox")).toBeNull();
   });
 
+  it("a new menu clears the last pick's message", async () => {
+    const pick = async () => ({
+      ok: false as const,
+      reason: "changed" as const,
+      message: "This menu changed in Orca. Nothing was sent.",
+    });
+    const { rerender, props } = renderChat(ready(TURNS), {
+      agent: { ...AGENT, menu: true },
+      menu: { view: MENU_VIEW, pick },
+    });
+    await act(async () => {
+      fireEvent.click(screen.getByRole("button", { name: "Answer Green" }));
+    });
+    expect((await screen.findByRole("alert")).textContent).toContain("This menu changed in Orca");
+    const next: MenuView = {
+      status: "ready",
+      menu: {
+        question: "Which size?",
+        options: [{ key: "1", label: "Small", detail: "" }],
+        signature: "Which size?\n1. Small",
+      },
+    };
+    rerender(<ChatView {...props} agent={{ ...AGENT, menu: true }} menu={{ view: next, pick }} />);
+    expect(screen.getByText("Which size?")).not.toBeNull();
+    expect(screen.queryByRole("alert")).toBeNull();
+  });
+
   it("a menu agent with the menu off shows only Answer in Orca", () => {
     renderChat(ready(TURNS), {
       agent: { ...AGENT, menu: true },
