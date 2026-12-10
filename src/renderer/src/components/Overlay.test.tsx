@@ -8,7 +8,7 @@ import {
   waitFor,
 } from "@testing-library/react";
 import { MotionGlobalConfig } from "motion/react";
-import type { ComponentProps, ElementType } from "react";
+import type { ComponentProps, ElementType, ReactElement } from "react";
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import type { AgentRow, AgentsView } from "../../../shared/agents";
 import type { Layout } from "../../../shared/layout";
@@ -1060,6 +1060,109 @@ describe("Overlay", () => {
       await act(async () => undefined);
       expect(nudgeRegion()).toBeNull();
       expect(screen.getByRole("region", { name: "Dorsal agents" })).not.toBeNull();
+    });
+  });
+
+  describe("selection prompt", () => {
+    const waiting: AgentRow = {
+      key: "k",
+      state: "needs-you",
+      failed: false,
+      title: "checkout fix",
+      repo: "api",
+      worktree: "main",
+      lastMessage: "Which colour?",
+      updatedAt: 1,
+      terminal: "term_k",
+      sessionId: "s-k",
+      menu: true,
+      agent: "claude",
+    };
+    const viewAt = (updatedAt: number): AgentsView => ({
+      status: "ready",
+      agents: [{ ...waiting, updatedAt }],
+      at: updatedAt,
+    });
+    const pick = vi.fn(async () => ({ ok: true as const }));
+
+    function overlayAt(updatedAt: number, setExpanded: () => void, props: Props = {}) {
+      return (
+        <Overlay
+          {...BASE}
+          layout={TAB}
+          view={viewAt(updatedAt)}
+          setExpanded={setExpanded}
+          {...props}
+        />
+      );
+    }
+
+    async function openWaitingChat(props: Props = {}) {
+      const setExpanded = vi.fn();
+      const utils = render(overlayAt(1, setExpanded, props));
+      fireEvent.click(screen.getByRole("button", { name: /Show agents/ }));
+      await act(async () => {
+        await new Promise((resolve) => setTimeout(resolve, OPENED_MS));
+      });
+      fireEvent.click(screen.getByRole("listitem"));
+      await screen.findByRole("region", { name: "Chat with checkout fix" });
+      return { ...utils, setExpanded };
+    }
+
+    function repoll(rerender: (ui: ReactElement) => void, setExpanded: () => void, props: Props) {
+      for (let updatedAt = 2; updatedAt <= 7; updatedAt += 1) {
+        rerender(overlayAt(updatedAt, setExpanded, props));
+      }
+    }
+
+    it("the list stays open while a waiting agent changes every poll", () => {
+      const setExpanded = vi.fn();
+      const { rerender } = render(overlayAt(1, setExpanded));
+      fireEvent.click(screen.getByRole("button", { name: /Show agents/ }));
+      repoll(rerender, setExpanded, {});
+      expect(setExpanded.mock.calls).toEqual([[true]]);
+      expect(screen.getByRole("region", { name: "Dorsal agents" })).not.toBeNull();
+    });
+
+    it("the chat shows Answer in Orca for a prompt Dorsal cannot answer", async () => {
+      const props: Props = { menu: { view: { status: "none" }, pick }, menuAnswers: true };
+      const { rerender, setExpanded } = await openWaitingChat(props);
+      expect(screen.getByRole("button", { name: "Answer in Orca" })).not.toBeNull();
+      repoll(rerender, setExpanded, props);
+      expect(setExpanded.mock.calls).toEqual([[true]]);
+      expect(screen.getByRole("button", { name: "Answer in Orca" })).not.toBeNull();
+    });
+
+    it("the chat shows menu answers for a single-select prompt", async () => {
+      const props: Props = {
+        menu: {
+          view: {
+            status: "ready",
+            menu: {
+              question: "Which colour?",
+              options: [{ key: "1", label: "Green", detail: "" }],
+              signature: "sig",
+            },
+          },
+          pick,
+        },
+        menuAnswers: true,
+      };
+      await openWaitingChat(props);
+      fireEvent.click(screen.getByRole("button", { name: "Answer Green" }));
+      expect(pick).toHaveBeenCalledWith("1", "sig");
+    });
+
+    it("the nudge shows Answer in Orca for a waiting agent", async () => {
+      const setExpanded = vi.fn();
+      renderOverlay({
+        view: viewAt(1),
+        nudge: { agent: waiting, id: "k:1" },
+        setExpanded,
+      });
+      await screen.findByRole("region", { name: "Dorsal nudge" });
+      expect(screen.getByRole("button", { name: "Answer in Orca" })).not.toBeNull();
+      expect(setExpanded).not.toHaveBeenCalled();
     });
   });
 });
