@@ -3,6 +3,7 @@ import { z } from "zod";
 import { findOrcaBinary } from "./binary";
 import {
   agentReadArgs,
+  closeTerminalArgs,
   menuEnterArgs,
   menuKeyArgs,
   ORCA_COMMANDS,
@@ -14,6 +15,7 @@ import {
 } from "./commands";
 import {
   AgentReadResultSchema,
+  CloseResultSchema,
   EnvelopeSchema,
   MenuSendResultSchema,
   RESULT_SCHEMAS,
@@ -152,6 +154,24 @@ export function createOrcaRunner(
     return raiseOrca();
   }
 
+  async function closeTerminal(handle: string): Promise<{ ok: true } | OrcaFailure> {
+    const binary = findBinary();
+    if (!binary) return failure("not-installed", "Orca CLI not found");
+    const closed = await invoke(
+      "terminal close",
+      binary,
+      closeTerminalArgs(handle),
+      CloseResultSchema,
+    );
+    if (!closed.ok) {
+      if (closed.kind === "timeout") {
+        return failure("timeout", "Orca didn't confirm in time. Check Orca before you retry");
+      }
+      return closed;
+    }
+    return { ok: true };
+  }
+
   async function sendReply(handle: string, text: string): Promise<{ ok: true } | OrcaFailure> {
     const binary = findBinary();
     if (!binary) return failure("not-installed", "Orca CLI not found");
@@ -247,7 +267,7 @@ export function createOrcaRunner(
     return call;
   }
 
-  return { run, openTerminal, sendReply, readAgent, readScreen, sendKey, sendEnter };
+  return { run, openTerminal, closeTerminal, sendReply, readAgent, readScreen, sendKey, sendEnter };
 }
 
 export type OrcaRunner = ReturnType<typeof createOrcaRunner>;
