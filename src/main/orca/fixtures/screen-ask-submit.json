@@ -1,0 +1,31 @@
+{
+  "ok": true,
+  "result": {
+    "terminal": {
+      "handle": "term_menu",
+      "status": "running",
+      "tail": [
+        " ▐▛███▛█   Claude Code v2.1.341",
+        "───────────────────────────────────",
+        "←  ☒ Colour  ☒ Toppings  ✔ Submit  →",
+        "",
+        "Review your answers",
+        "",
+        " ● Which colour?",
+        "   → Green",
+        " ● Which toppings?",
+        "   → Olives",
+        "",
+        "Ready to submit your answers?",
+        "",
+        "❯ 1. Submit answers",
+        "  2. Cancel",
+        "",
+        "Enter to select · Tab/Arrow keys to navigate · Esc to cancel"
+      ],
+      "truncated": false,
+      "nextCursor": null,
+      "source": "screen"
+    }
+  }
+}

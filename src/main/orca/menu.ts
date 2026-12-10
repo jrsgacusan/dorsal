@@ -2,7 +2,7 @@ import type { Menu, MenuOption } from "../../shared/agents";
 
 export type ParsedMenu = Menu & { cursor: string | null; block: string[] };
 
-const FREE_TEXT = ["Type something else", "Chat about this"];
+const FREE_TEXT = ["Type something else", "Type something.", "Type something", "Chat about this"];
 const OPTION_ROW = /^\s*(❯\s*)?(\d+)\.\s+(.+?)\s*$/;
 const CHECKBOX = /^(\[.?\]|[☐☑☒✔])/;
 const TAB_MARK = /[☐☑☒✔]/;
@@ -46,7 +46,7 @@ export function parseMenu(rows: readonly string[]): ParsedMenu | null {
   let stop = -1;
   for (let index = footer - 1; index >= 0; index -= 1) {
     const row = rows[index] ?? "";
-    if (row.trim() === "") continue;
+    if (row.trim() === "" || SEPARATOR.test(row)) continue;
     const match = OPTION_ROW.exec(row);
     if (match && row.search(/\d/) === digitColumn) {
       found.unshift({
@@ -70,8 +70,27 @@ export function parseMenu(rows: readonly string[]): ParsedMenu | null {
 
   const question = (rows[stop] ?? "").trim();
   if (question === "") return null;
-  for (let index = Math.max(0, stop - 3); index <= stop; index += 1) {
-    if (TAB_MARK.test(rows[index] ?? "")) return null;
+
+  let start = 0;
+  let separated = false;
+  for (let index = stop - 1; index >= 0; index -= 1) {
+    if (SEPARATOR.test(rows[index] ?? "")) {
+      start = index + 1;
+      separated = true;
+      break;
+    }
+  }
+  const headerFrom = separated ? start : Math.max(0, stop - 3);
+  for (let index = headerFrom; index <= stop; index += 1) {
+    const row = rows[index] ?? "";
+    if (TAB_MARK.test(row) || (row.includes("←") && row.includes("→"))) return null;
+  }
+  const footerRow = rows[footer] ?? "";
+  if (/\btab\b/i.test(footerRow) || /to switch/i.test(footerRow) || footerRow.includes("←/→")) {
+    return null;
+  }
+  if (found.some((option) => [option.label, ...option.detail].some((row) => row.includes("│")))) {
+    return null;
   }
 
   for (const [position, option] of found.entries()) {
@@ -88,18 +107,11 @@ export function parseMenu(rows: readonly string[]): ParsedMenu | null {
     }));
   if (options.length === 0) return null;
 
-  let start = 0;
-  for (let index = stop - 1; index >= 0; index -= 1) {
-    if (SEPARATOR.test(rows[index] ?? "")) {
-      start = index + 1;
-      break;
-    }
-  }
   const last = found[found.length - 1]?.index ?? stop;
   const block = rows
     .slice(start, last + 1)
     .map((row) => row.replace(/^(\s*)❯/, "$1 ").trimEnd())
-    .filter((row) => row !== "");
+    .filter((row) => row !== "" && !SEPARATOR.test(row));
 
   return {
     question,

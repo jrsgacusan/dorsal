@@ -8,12 +8,29 @@ export type MenuControl = {
   pick: (option: string, signature: string) => Promise<MenuPickResult>;
 };
 
+export function keepForAgent(
+  key: string | null,
+): (
+  previous: MenuView | undefined,
+  previousQuery: { queryKey: readonly unknown[] } | undefined,
+) => MenuView | undefined {
+  return (previous, previousQuery) => {
+    const params = previousQuery?.queryKey[1];
+    if (typeof params !== "object" || params === null || !("input" in params)) return undefined;
+    const input = params.input;
+    if (typeof input !== "object" || input === null || !("key" in input)) return undefined;
+    return input.key === key ? previous : undefined;
+  };
+}
+
 export function useMenu(agent: AgentRow | null, enabled: boolean): MenuControl {
   const trpc = useTRPC();
   const queryClient = useQueryClient();
   const active = enabled && agent !== null && agent.menu;
   const query = useQuery(
-    trpc.agents.menu.queryOptions(active ? { key: agent.key, at: agent.updatedAt } : skipToken),
+    trpc.agents.menu.queryOptions(active ? { key: agent.key, at: agent.updatedAt } : skipToken, {
+      placeholderData: keepForAgent(agent?.key ?? null),
+    }),
   );
   const mutation = useMutation(trpc.agents.pickMenu.mutationOptions());
   const { mutateAsync } = mutation;
