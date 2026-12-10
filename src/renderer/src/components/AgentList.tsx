@@ -130,6 +130,7 @@ function sameRow(previous: RowProps, next: RowProps): boolean {
   return (
     ROW_FIELD_NAMES.every((field) => previous.agent[field] === next.agent[field]) &&
     previous.agent.rateLimit?.message === next.agent.rateLimit?.message &&
+    previous.agent.rateLimit?.source === next.agent.rateLimit?.source &&
     previous.agent.openPane?.paneKey === next.agent.openPane?.paneKey &&
     previous.agent.openPane?.worktreeId === next.agent.openPane?.worktreeId &&
     previous.time === next.time &&
@@ -532,6 +533,11 @@ const Row = memo(function Row({
               </div>
             </div>
           </div>
+        )}
+        {limited && agent.rateLimit?.source === "shared-account" && preview && (
+          <p className="m-0 truncate text-[12px] leading-[17px] text-text-3 select-text">
+            {preview}
+          </p>
         )}
         {opening.error && openTarget && (
           <p role="alert" className="m-0 flex items-center gap-2 text-[12px] text-amber">

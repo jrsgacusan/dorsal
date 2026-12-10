@@ -1,6 +1,7 @@
 import type { AgentRow, AgentState } from "../../shared/agents";
 import type { RenameRecord } from "../renames";
 import type { PsResult, StatusResult } from "./schema";
+import { claudeQuotaWindow, type ClaudeQuotaWindow } from "./claudeQuota";
 
 type PsAgent = PsResult["worktrees"][number]["agents"][number];
 
@@ -33,13 +34,24 @@ function titleOf(agent: PsAgent): string {
   );
 }
 
-function completionOf(agent: PsAgent): Pick<AgentRow, "failed" | "rateLimit"> {
+function completionOf(agent: PsAgent, now: number): Pick<AgentRow, "failed" | "rateLimit"> {
   const interrupted = agent.interrupted === true;
   if (agent.state !== "done") return { failed: interrupted };
   const outcome = agent.mainAgent?.outcome;
   const failure = outcome === "success" ? null : agent.mainAgent?.failure;
   if (failure?.error === "rate_limit") {
-    return { failed: true, rateLimit: { message: firstText(failure.message) ?? null } };
+    const window = claudeQuotaWindow(agent);
+    if (window && window.resetsAt <= now) return { failed: true };
+    return {
+      failed: true,
+      rateLimit: {
+        message:
+          firstText(
+            failure.message,
+            agent.programStatus?.state === "error" ? agent.programStatus.message : null,
+          ) ?? null,
+      },
+    };
   }
   return {
     failed:
@@ -54,6 +66,8 @@ function completionOf(agent: PsAgent): Pick<AgentRow, "failed" | "rateLimit"> {
 export function toAgentRows(
   ps: PsResult,
   titles: Readonly<Record<string, string>> = {},
+  sharedQuota: ClaudeQuotaWindow | null = null,
+  now = Date.now(),
 ): AgentRow[] {
   const rows = new Map<string, AgentRow>();
   const started = new Map<string, number>();
@@ -68,10 +82,21 @@ export function toAgentRows(
       const key = address ?? sessionId ?? paneKey;
       if (!key) continue;
       const terminal = address?.startsWith("term_") ? address : null;
+      const completion = completionOf(agent, now);
+      if (
+        sharedQuota &&
+        now < sharedQuota.resetsAt &&
+        worktree.hostId === "local" &&
+        agent.agentType === "claude" &&
+        agent.state === "done" &&
+        !completion.rateLimit
+      ) {
+        completion.rateLimit = { source: "shared-account", message: sharedQuota.sharedMessage };
+      }
       rows.set(key, {
         key,
         state: stateOf(agent.state),
-        ...completionOf(agent),
+        ...completion,
         title: titles[key] ?? titleOf(agent),
         repo: worktree.repo ?? "",
         worktree: worktreeName,

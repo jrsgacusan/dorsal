@@ -1036,6 +1036,21 @@ describe("AgentList", () => {
       );
     });
 
+    it("keeps the previous completion visible below a shared account notice", () => {
+      const agent = row({
+        key: "shipped",
+        state: "rate-limited",
+        lastMessage: "Issue #40 shipped.",
+        rateLimit: {
+          source: "shared-account",
+          message: "Shared Claude account limit · resets 11pm (Asia/Manila)",
+        },
+      });
+      render(renderView(ready(agent)));
+      const item = screen.getByRole("listitem", { description: agent.rateLimit?.message ?? "" });
+      expect(within(item).getByText("Issue #40 shipped.")).not.toBeNull();
+    });
+
     it("re-renders a row when any agent field changes", () => {
       const { rerender } = render(renderView(first));
       const before = stateMarkSpy.mock.calls.length;

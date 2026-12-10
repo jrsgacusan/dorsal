@@ -9,7 +9,12 @@ import {
   type PsResult,
 } from "./index";
 
-const ALLOWED_PREFIXES = [["status"], ["worktree", "ps"], ["agent", "list"]];
+const ALLOWED_PREFIXES = [
+  ["status"],
+  ["worktree", "ps"],
+  ["agent", "list"],
+  ["account", "list", "--agent", "claude", "--json"],
+];
 
 type Runner = ReturnType<typeof createOrcaRunner>;
 

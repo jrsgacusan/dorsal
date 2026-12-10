@@ -24,6 +24,7 @@ const AgentSchema = z.looseObject({
   mainAgent: z
     .looseObject({
       outcome: metadataText,
+      stateStartedAt: count.catch(null),
       failure: z
         .looseObject({ error: metadataText, message: metadataText })
         .nullable()
@@ -38,7 +39,11 @@ const AgentSchema = z.looseObject({
     .nullable()
     .catch(null)
     .optional(),
-  programStatus: z.looseObject({ state: metadataText }).nullable().catch(null).optional(),
+  programStatus: z
+    .looseObject({ state: metadataText, observedAt: count.catch(null), message: metadataText })
+    .nullable()
+    .catch(null)
+    .optional(),
 });
 
 const WorktreeSchema = z.looseObject({
@@ -150,6 +155,10 @@ export const RESULT_SCHEMAS = {
   status: StatusResultSchema,
   ps: PsResultSchema,
   agents: AgentListResultSchema,
+  claudeAccounts: z.object({
+    accounts: z.array(z.unknown()),
+    activeAccountId: z.string().nullable(),
+  }),
 } as const;
 
 export type PsResult = z.infer<typeof PsResultSchema>;

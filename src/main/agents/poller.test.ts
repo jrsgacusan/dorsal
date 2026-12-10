@@ -4,7 +4,7 @@ import type { OrcaFailure, OrcaResult } from "../orca";
 import type { RenameRecord } from "../renames";
 import { createPoller, type PollerDeps } from "./poller";
 
-type Key = "ps" | "status";
+type Key = "ps" | "status" | "claudeAccounts";
 type Reply = OrcaResult<unknown> | Promise<OrcaResult<unknown>>;
 
 const psWith = (...states: string[]) => ({
@@ -47,6 +47,7 @@ function setup(
   const queues: Record<Key, Reply[]> = {
     ps: [...(replies.ps ?? [])],
     status: [...(replies.status ?? [])],
+    claudeAccounts: [...(replies.claudeAccounts ?? [])],
   };
   const calls: Key[] = [];
   const logs: string[] = [];
@@ -94,6 +95,69 @@ function setup(
 const settle = () => new Promise<void>((resolve) => setTimeout(resolve, 0));
 
 describe("createPoller", () => {
+  it.each([
+    [ok({ accounts: [], activeAccountId: null }), "rate-limited"],
+    [ok({ accounts: [{ id: "second" }], activeAccountId: null }), "done"],
+    [fail("orca", "account list unavailable"), "done"],
+  ] as const)(
+    "uses the account inventory for unprompted Claude sessions",
+    async (inventory, expected) => {
+      const at = Date.parse("2026-12-10T14:30:00Z");
+      const ps = {
+        worktrees: [
+          {
+            hostId: "local",
+            agents: [
+              {
+                address: "term_limit",
+                agentType: "claude",
+                state: "done",
+                stateStartedAt: at,
+                mainAgent: {
+                  outcome: "failure",
+                  failure: {
+                    error: "rate_limit",
+                    message: "You've hit your 5-hour limit · resets 11pm (Asia/Manila)",
+                  },
+                },
+              },
+              {
+                address: "term_unprompted",
+                agentType: "claude",
+                state: "done",
+                lastAssistantMessage: "Shipped.",
+              },
+            ],
+          },
+        ],
+      };
+      const { poller, setNow, ticks, calls } = setup(
+        { ps: [ok(ps)], claudeAccounts: [inventory] },
+        { manualClock: true },
+      );
+      setNow(at);
+      poller.start();
+      await settle();
+      function state(key: string) {
+        const view = poller.current();
+        return view.status === "ready"
+          ? view.agents.find((row) => row.key === key)?.state
+          : view.status;
+      }
+      expect(state("term_unprompted")).toBe(expected);
+      expect(state("term_limit")).toBe("rate-limited");
+      poller.refresh();
+      ticks.at(-1)?.fn();
+      await settle();
+      expect(state("term_unprompted")).toBe(expected);
+      expect(calls.filter((call) => call === "claudeAccounts")).toHaveLength(1);
+      setNow(at + 30 * 60_000);
+      ticks.at(-1)?.fn();
+      await settle();
+      expect(state("term_unprompted")).toBe("done");
+      expect(state("term_limit")).toBe("done");
+    },
+  );
   afterEach(() => {
     vi.restoreAllMocks();
   });

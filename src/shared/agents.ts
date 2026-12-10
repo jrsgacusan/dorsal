@@ -4,7 +4,7 @@ export type AgentRow = {
   key: string;
   state: AgentState;
   failed: boolean;
-  rateLimit?: { message: string | null };
+  rateLimit?: { message: string | null; source?: "shared-account" };
   title: string;
   repo: string;
   worktree: string;
