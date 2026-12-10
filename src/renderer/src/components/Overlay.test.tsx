@@ -15,6 +15,8 @@ import type { Layout } from "../../../shared/layout";
 import {
   CLOSE_SPRING,
   FADE_IN,
+  FADE_OUT,
+  FILLET_FADE_IN,
   INSTANT,
   OPEN_MS,
   OPEN_SPRING,
@@ -189,6 +191,12 @@ function last(slot: string) {
   const props = slotProps.get(slot)?.at(-1);
   if (!props) throw new Error(`no ${slot}`);
   return props;
+}
+
+function lastTwo(slot: string) {
+  const all = slotProps.get(slot) ?? [];
+  if (all.length < 2) throw new Error(`fewer than two ${slot}`);
+  return all.slice(-2);
 }
 
 function relocating() {
@@ -641,11 +649,11 @@ describe("Overlay", () => {
   it("layout children use the shape's transition", async () => {
     renderOverlay({ layout: TAB });
     fireEvent.click(screen.getByRole("button", { name: /Show agents/ }));
-    expect(last("fillet").transition).toEqual(OPEN_SPRING);
+    for (const fillet of lastTwo("fillet")) expect(fillet.transition).toEqual(OPEN_SPRING);
     expect(last("content").transition).toEqual(OPEN_SPRING);
     fireEvent.click(screen.getByRole("button", { name: "Collapse to the tab" }));
     await waitFor(() => expect(screen.queryByRole("region", { name: "Dorsal agents" })).toBeNull());
-    expect(last("fillet").transition).toEqual(CLOSE_SPRING);
+    for (const fillet of lastTwo("fillet")) expect(fillet.transition).toEqual(CLOSE_SPRING);
     expect(last("content").transition).toEqual(CLOSE_SPRING);
   });
 
@@ -661,11 +669,47 @@ describe("Overlay", () => {
     try {
       renderOverlay({ layout: TAB });
       fireEvent.click(screen.getByRole("button", { name: /Show agents/ }));
-      expect(last("fillet").transition).toEqual(INSTANT);
+      for (const fillet of lastTwo("fillet")) expect(fillet.transition).toEqual(INSTANT);
       expect(last("content").transition).toEqual(INSTANT);
     } finally {
       vi.unstubAllGlobals();
     }
+  });
+
+  it("Reduce Motion collapses with an instant shape, fillets and content", async () => {
+    vi.stubGlobal(
+      "matchMedia",
+      vi.fn(() => ({
+        matches: true,
+        addEventListener: () => undefined,
+        removeEventListener: () => undefined,
+      })),
+    );
+    try {
+      renderOverlay({ layout: TAB });
+      fireEvent.click(screen.getByRole("button", { name: /Show agents/ }));
+      fireEvent.click(screen.getByRole("button", { name: "Collapse to the tab" }));
+      await waitFor(() =>
+        expect(screen.queryByRole("region", { name: "Dorsal agents" })).toBeNull(),
+      );
+      expect(shapeTransitions.at(-1)).toEqual(INSTANT);
+      for (const fillet of lastTwo("fillet")) expect(fillet.transition).toEqual(INSTANT);
+      expect(last("content").transition).toEqual(INSTANT);
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
+  it("closing settings collapses with the undelayed close spring", () => {
+    const setExpanded = vi.fn();
+    const { rerender } = render(
+      <Overlay {...BASE} layout={TAB} view={view} setExpanded={setExpanded} />,
+    );
+    rerender(
+      <Overlay {...BASE} settingsRequest={1} layout={TAB} view={view} setExpanded={setExpanded} />,
+    );
+    fireEvent.click(screen.getByRole("button", { name: "Close placement settings" }));
+    expect(shapeTransitions.at(-1)).toEqual(CLOSE_SPRING);
   });
 
   it("the pill content fades in with the collapse", async () => {
@@ -678,13 +722,18 @@ describe("Overlay", () => {
     expect(fade()).toEqual(PILL_FADE_IN);
   });
 
-  it("notch fillets fade in and out", () => {
+  it("notch fillets fade in and out", async () => {
     renderOverlay({ layout: NOTCH });
     fireEvent.click(screen.getByRole("button", { name: /Show agents/ }));
-    const fillet = last("fillet");
-    expect(fillet.initial).toEqual({ opacity: 0 });
-    expect((fillet.exit as { opacity: number }).opacity).toBe(0);
-    expect((fillet.animate as { opacity: number }).opacity).toBe(1);
+    for (const fillet of lastTwo("fillet")) {
+      expect(fillet.initial).toEqual({ opacity: 0 });
+      expect((fillet.exit as { opacity: number }).opacity).toBe(0);
+      expect((fillet.exit as { transition: unknown }).transition).toEqual(FADE_OUT);
+      expect((fillet.animate as { opacity: number }).opacity).toBe(1);
+      expect((fillet.animate as { transition: unknown }).transition).toEqual(FILLET_FADE_IN);
+    }
+    fireEvent.click(screen.getByRole("button", { name: "Collapse to the tab" }));
+    await waitFor(() => expect(document.querySelectorAll('[data-slot="fillet"]').length).toBe(0));
   });
 
   it("does not report a relocation after unmounting", async () => {

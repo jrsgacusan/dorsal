@@ -15,6 +15,7 @@ import {
   CLOSE_SPRING,
   FADE_IN,
   FADE_OUT,
+  FILLET_FADE_IN,
   INSTANT,
   OPEN_EASING,
   OPEN_MS,
@@ -439,7 +440,7 @@ export function Overlay({
                     data-slot="fillet"
                     layout
                     initial={{ opacity: 0 }}
-                    animate={{ opacity: 1, transition: FADE_IN }}
+                    animate={{ opacity: 1, transition: FILLET_FADE_IN }}
                     exit={{ opacity: 0, transition: FADE_OUT }}
                     transition={shapeTransition}
                     aria-hidden="true"
@@ -453,7 +454,7 @@ export function Overlay({
                     data-slot="fillet"
                     layout
                     initial={{ opacity: 0 }}
-                    animate={{ opacity: 1, transition: FADE_IN }}
+                    animate={{ opacity: 1, transition: FILLET_FADE_IN }}
                     exit={{ opacity: 0, transition: FADE_OUT }}
                     transition={shapeTransition}
                     aria-hidden="true"

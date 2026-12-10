@@ -17,6 +17,7 @@ export const INSTANT = { duration: 0 } as const;
 export const FADE_OUT = { duration: 0.1, ease: "easeOut" } as const;
 export const MASCOT_ENTER = { duration: 0.3, ease: "easeOut" } as const;
 export const FADE_IN = { duration: 0.16, delay: 0.28, ease: "easeOut" } as const;
+export const FILLET_FADE_IN = { duration: FADE_IN.duration, ease: FADE_IN.ease } as const;
 export const PILL_FADE_IN = {
   duration: CLOSE_MS / 2 / 1000,
   delay: CLOSE_MS / 2 / 1000,
