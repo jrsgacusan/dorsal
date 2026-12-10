@@ -43,7 +43,7 @@ describe("createFootprintSampler", () => {
     expect(scheduled[0]?.ms).toBe(30000);
     scheduled[0]?.fn();
     expect(log).toHaveBeenCalledTimes(1);
-    expect(log).toHaveBeenCalledWith("footprint collapsed: 150 MB, 1.8% CPU over 2 processes");
+    expect(log).toHaveBeenCalledWith("footprint collapsed: 150 MB working set, 1.8% CPU over 2 processes");
   });
 
   it("cancels the pending sample on a new mode", () => {
@@ -56,14 +56,14 @@ describe("createFootprintSampler", () => {
     expect(log.mock.calls[0]?.[0]).toContain("footprint expanded:");
   });
 
-  it("warns above the limit", () => {
+  it("logs a large working set without warning", () => {
     const { sampler, scheduled, log, warn } = setup([metric(307200, 2)]);
     sampler.setMode("expanded");
     scheduled[0]?.fn();
-    expect(warn).toHaveBeenCalledTimes(1);
-    expect(warn.mock.calls[0]?.[0]).toContain("over the 250 MB limit");
-    expect(warn.mock.calls[0]?.[0]).toContain("footprint expanded: 300 MB");
-    expect(log).not.toHaveBeenCalled();
+    expect(log).toHaveBeenCalledWith(
+      "footprint expanded: 300 MB working set, 2% CPU over 1 processes",
+    );
+    expect(warn).not.toHaveBeenCalled();
   });
 
   it("stop cancels the pending sample", () => {

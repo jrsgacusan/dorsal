@@ -8,7 +8,6 @@ export type ProcessMetric = {
 
 export type Footprint = { memoryMB: number; cpuPercent: number; processes: number };
 
-export const FOOTPRINT_LIMIT_MB = 250;
 export const FOOTPRINT_SAMPLE_MS = 30000;
 
 type Schedule = (fn: () => void, ms: number) => { cancel(): void };
@@ -65,12 +64,9 @@ export function createFootprintSampler(deps: {
       failed("no usable metrics");
       return;
     }
-    const line = `footprint ${mode}: ${footprint.memoryMB} MB, ${footprint.cpuPercent}% CPU over ${footprint.processes} processes`;
-    if (footprint.memoryMB > FOOTPRINT_LIMIT_MB) {
-      deps.warn(`${line}, over the ${FOOTPRINT_LIMIT_MB} MB limit`);
-      return;
-    }
-    deps.log(line);
+    deps.log(
+      `footprint ${mode}: ${footprint.memoryMB} MB working set, ${footprint.cpuPercent}% CPU over ${footprint.processes} processes`,
+    );
   }
 
   return {
