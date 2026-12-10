@@ -2,7 +2,7 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { PsResultSchema } from "./schema";
-import { toAgentRows } from "./snapshot";
+import { staleRenames, toAgentRows } from "./snapshot";
 
 function loadPs(name: string) {
   const raw: unknown = JSON.parse(
@@ -239,5 +239,32 @@ describe("toAgentRows", () => {
       worktrees: [{ agents: [{ address: "t1", state: null }] }],
     });
     expect(toAgentRows(ps).map((row) => row.state)).toEqual(["working"]);
+  });
+});
+
+describe("renamed titles", () => {
+  it("shows a stored name over Orca's title", () => {
+    const rows = toAgentRows(psWith({ taskTitle: "Orca title" }), { term_a: "Cart race" });
+    expect(rows[0]?.title).toBe("Cart race");
+  });
+
+  it("staleRenames drops a name Orca's activity title no longer matches", () => {
+    const ps = psWith({ activity: { title: "Other" } });
+    expect(staleRenames(ps, { term_a: { title: "Cart race", at: 1 } }, 2)).toEqual(["term_a"]);
+  });
+
+  it("staleRenames keeps a name when the read started before the rename", () => {
+    const ps = psWith({ activity: { title: "Other" } });
+    expect(staleRenames(ps, { term_a: { title: "Cart race", at: 3 } }, 2)).toEqual([]);
+  });
+
+  it("staleRenames keeps a name when Orca reports no activity title", () => {
+    const ps = psWith({ activity: null });
+    expect(staleRenames(ps, { term_a: { title: "Cart race", at: 1 } }, 2)).toEqual([]);
+  });
+
+  it("staleRenames keeps a name that matches Orca's activity title", () => {
+    const ps = psWith({ activity: { title: " Cart race " } });
+    expect(staleRenames(ps, { term_a: { title: "Cart race", at: 1 } }, 2)).toEqual([]);
   });
 });

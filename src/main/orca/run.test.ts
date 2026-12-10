@@ -556,8 +556,7 @@ describe("menu terminal calls", () => {
 });
 
 describe("renameTerminal", () => {
-  const renamed =
-    '{"ok":true,"result":{"rename":{"handle":"term_a","tabId":"t","title":"New"}}}';
+  const renamed = '{"ok":true,"result":{"rename":{"handle":"term_a","tabId":"t","title":"New"}}}';
 
   it("sends terminal rename with the handle, title and json", async () => {
     const exec = queueExec([{ stdout: renamed }]);

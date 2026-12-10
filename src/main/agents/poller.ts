@@ -2,11 +2,14 @@ import { EventEmitter } from "node:events";
 import type { AgentRow, AgentsView } from "../../shared/agents";
 import {
   isOrcaDown,
+  staleRenames,
   toAgentRows,
   type OrcaFailure,
   type OrcaResult,
   type OrcaResultFor,
+  type PsResult,
 } from "../orca";
+import type { RenameRecord } from "../renames";
 import { classifyRows, diffGroups, type SeenCheck } from "./groups";
 import { isBusyState, pollPlan, type OverlayMode } from "./plan";
 
@@ -18,6 +21,7 @@ export type PollerDeps = {
   log?: (line: string) => void;
   now?: () => number;
   seen?: SeenCheck;
+  renames?: { all(): RenameRecord; drop(keys: readonly string[]): void };
   schedule?: (fn: () => void, ms: number) => Scheduled;
 };
 
@@ -35,6 +39,10 @@ function defaultSchedule(fn: () => void, ms: number): Scheduled {
 function withoutTime(view: AgentsView): string {
   if (view.status === "ready") return JSON.stringify({ ...view, at: 0 });
   return JSON.stringify(view);
+}
+
+function titlesOf(renames: RenameRecord): Record<string, string> {
+  return Object.fromEntries(Object.entries(renames).map(([key, entry]) => [key, entry.title]));
 }
 
 function logFailure(error: unknown) {
@@ -58,6 +66,7 @@ export function createPoller(deps: PollerDeps) {
   let pollAgain = false;
   let loggedPlan: { ms: number | null; reason: string } | undefined;
   let lastEmitAt = 0;
+  let lastPs: PsResult | null = null;
   let lastRows: AgentRow[] | null = null;
   let lastReady: AgentRow[] | null = null;
 
@@ -113,26 +122,36 @@ export function createPoller(deps: PollerDeps) {
     pending = schedule(tick, plan.ms);
   }
 
+  function rowsFor(ps: PsResult): AgentRow[] {
+    return toAgentRows(ps, titlesOf(deps.renames?.all() ?? {}));
+  }
+
   async function readView(): Promise<AgentsView> {
     busy = false;
     if (view.status === "orca-not-running") {
       const status = await deps.runner.run("status");
       if (status.ok && isOrcaDown(status.result)) return view;
     }
+    const readAt = now();
     const ps = await deps.runner.run("ps");
     if (ps.ok) {
       busy = ps.result.worktrees.some((worktree) =>
         worktree.agents.some((agent) => isBusyState(agent.state)),
       );
-      lastRows = toAgentRows(ps.result);
+      const renames = deps.renames;
+      if (renames) renames.drop(staleRenames(ps.result, renames.all(), readAt));
+      lastPs = ps.result;
+      lastRows = rowsFor(ps.result);
       return { status: "ready", agents: classifyRows(lastRows, seen), at: now() };
     }
+    lastPs = null;
     lastRows = null;
     return viewAfterFailure(ps);
   }
 
   function refresh() {
-    if (view.status !== "ready" || !lastRows) return;
+    if (view.status !== "ready" || !lastPs) return;
+    lastRows = rowsFor(lastPs);
     publish({ status: "ready", agents: classifyRows(lastRows, seen), at: now() });
   }
 

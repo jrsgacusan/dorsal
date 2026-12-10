@@ -25,6 +25,7 @@ function fakeStore(initial: Partial<Settings> = {}) {
     placement: DEFAULT_PLACEMENT,
     shortcut: DEFAULT_SHORTCUT,
     seen: { since: null, turns: {} },
+    renames: {},
     menuAnswers: false,
     ...initial,
   };

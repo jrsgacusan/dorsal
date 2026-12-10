@@ -99,9 +99,8 @@ function isAllowlisted(elements: ReadonlyArray<ESTree.Node | null>): boolean {
   if (first === "status") return true;
   if (first === "worktree") return second === "ps";
   if (first === "agent") return second === "list" || second === "read";
-  if (first === "terminal") return (
-      second === "switch" || second === "send" || second === "read" || second === "rename"
-    );
+  if (first === "terminal")
+    return second === "switch" || second === "send" || second === "read" || second === "rename";
   return false;
 }
 

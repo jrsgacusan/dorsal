@@ -1,6 +1,7 @@
 import Store from "electron-store";
 import { ANCHORS } from "../shared/layout";
 import type { Placement } from "../shared/layout";
+import type { RenameRecord } from "./renames";
 import type { SeenRecord } from "./seen";
 
 export type { Placement };
@@ -17,6 +18,7 @@ export type Settings = {
   placement: Placement;
   shortcut: string;
   seen: SeenRecord;
+  renames: RenameRecord;
   menuAnswers: boolean;
 };
 
@@ -35,6 +37,7 @@ const DEFAULTS: Settings = {
   placement: DEFAULT_PLACEMENT,
   shortcut: DEFAULT_SHORTCUT,
   seen: DEFAULT_SEEN,
+  renames: {},
   menuAnswers: false,
 };
 
@@ -114,6 +117,15 @@ export function openSettingsStore(): StoreLike {
           },
           required: ["since", "turns"],
           default: DEFAULT_SEEN,
+        },
+        renames: {
+          type: "object",
+          additionalProperties: {
+            type: "object",
+            properties: { title: { type: "string" }, at: { type: "number" } },
+            required: ["title", "at"],
+          },
+          default: {},
         },
         menuAnswers: { type: "boolean", default: false },
       },
