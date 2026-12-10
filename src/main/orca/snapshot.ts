@@ -36,6 +36,7 @@ export function toAgentRows(
   titles: Readonly<Record<string, string>> = {},
 ): AgentRow[] {
   const rows = new Map<string, AgentRow>();
+  const started = new Map<string, number>();
   for (const worktree of ps.worktrees) {
     const worktreeName =
       firstText(worktree.displayName, worktree.branch?.replace(/^refs\/heads\//, "")) ?? "";
@@ -56,9 +57,14 @@ export function toAgentRows(
         menu: agent.agentWait !== null && agent.agentWait !== undefined,
         agent: agent.agentType?.trim() ?? "",
       });
+      started.set(key, agent.stateStartedAt ?? Number.NEGATIVE_INFINITY);
     }
   }
-  return [...rows.values()];
+  const startedAt = (key: string) => started.get(key) ?? Number.NEGATIVE_INFINITY;
+  return [...rows.values()].toSorted(
+    (left, right) =>
+      startedAt(right.key) - startedAt(left.key) || left.key.localeCompare(right.key),
+  );
 }
 
 export function staleRenames(ps: PsResult, renames: RenameRecord, readAt: number): string[] {

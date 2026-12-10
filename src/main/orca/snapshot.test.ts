@@ -27,6 +27,25 @@ function psWith(agent: Record<string, unknown>) {
 }
 
 describe("toAgentRows", () => {
+  it("keeps the same order when Orca reshuffles worktrees by activity", () => {
+    const worktree = (name: string, address: string, stateStartedAt: number | null) => ({
+      repo: "api",
+      displayName: name,
+      path: `/${name}`,
+      agents: [{ address, state: "working", stateStartedAt, updatedAt: Date.now() }],
+    });
+    const a = worktree("a", "term_a", 100);
+    const b = worktree("b", "term_b", 300);
+    const c = worktree("c", "term_c", 200);
+    const d = worktree("d", "term_d", null);
+    const order = (worktrees: unknown[]) =>
+      toAgentRows(PsResultSchema.parse({ worktrees })).map((row) => row.key);
+    const expected = ["term_b", "term_c", "term_a", "term_d"];
+    expect(order([a, b, c, d])).toEqual(expected);
+    expect(order([d, c, a, b])).toEqual(expected);
+    expect(order([c, d, b, a])).toEqual(expected);
+  });
+
   it("an agent with agentWait is a menu", () => {
     const rows = toAgentRows(
       psWith({ agentWait: { source: "hook", since: 1 }, toolName: "AskUserQuestion" }),
@@ -206,7 +225,7 @@ describe("toAgentRows", () => {
         ],
       }),
     );
-    expect(rows.map((row) => row.key)).toEqual(["sess-1", "pane-2"]);
+    expect(rows.map((row) => row.key)).toEqual(["pane-2", "sess-1"]);
   });
 
   it("drops agents with no key and collapses duplicate keys", () => {
