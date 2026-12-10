@@ -87,6 +87,12 @@ function setup(
     events: layoutEvents,
   };
   const orca = {
+    renameTerminal: vi.fn(
+      async (
+        _handle: string,
+        _title: string,
+      ): Promise<{ ok: true } | { ok: false; kind: "spawn"; message: string }> => ({ ok: true }),
+    ),
     closeTerminal: vi.fn(
       async (
         _handle: string,
@@ -172,9 +178,11 @@ function setup(
   const refresh = vi.fn();
   const wait = vi.fn(async (): Promise<void> => undefined);
   const seen = { mark: vi.fn() };
+  const renames = { set: vi.fn() };
   const router = createAppRouter({
     poller: { current: () => view, events, refresh },
     seen,
+    renames,
     overlay,
     visibility,
     commands,
@@ -191,6 +199,7 @@ function setup(
   return {
     refresh,
     seen,
+    renames,
     events,
     layoutEvents,
     commands,
@@ -346,6 +355,117 @@ describe("app router", () => {
     it("rejects an empty key", async () => {
       const { createCaller } = setup(withRow());
       await expect(createCaller({}).agents.close({ key: "" })).rejects.toThrow();
+    });
+  });
+
+  describe("agents.rename", () => {
+    const view: AgentsView = { status: "ready", agents: [agent("term_a")], at: 1 };
+
+    it("renames the terminal and stores the trimmed name", async () => {
+      const { createCaller, orca, renames, refresh } = setup(view);
+      const result = await createCaller({}).agents.rename({
+        key: "term_a",
+        title: "  Cart race  ",
+      });
+      expect(result).toEqual({ ok: true });
+      expect(orca.renameTerminal).toHaveBeenCalledWith("term_a", "Cart race");
+      expect(renames.set).toHaveBeenCalledWith("term_a", "Cart race", ["term_a"]);
+      expect(refresh).toHaveBeenCalled();
+    });
+
+    it("treats a name of only spaces as a reset", async () => {
+      const { createCaller, orca, renames } = setup(view);
+      expect(await createCaller({}).agents.rename({ key: "term_a", title: "   " })).toEqual({
+        ok: true,
+      });
+      expect(orca.renameTerminal).toHaveBeenCalledWith("term_a", "");
+      expect(renames.set).toHaveBeenCalledWith("term_a", "", ["term_a"]);
+    });
+
+    it("refuses a name over 200 characters without calling Orca", async () => {
+      const { createCaller, orca } = setup(view);
+      const result = await createCaller({}).agents.rename({
+        key: "term_a",
+        title: "x".repeat(201),
+      });
+      expect(result).toEqual({
+        ok: false,
+        message: "That name is too long (200 characters at most)",
+      });
+      expect(orca.renameTerminal).not.toHaveBeenCalled();
+    });
+
+    it("reports a rename Dorsal could not save", async () => {
+      vi.spyOn(console, "error").mockImplementation(() => undefined);
+      const { createCaller, renames, refresh } = setup(view);
+      renames.set.mockImplementationOnce(() => {
+        throw new Error("disk full");
+      });
+      expect(await createCaller({}).agents.rename({ key: "term_a", title: "New" })).toEqual({
+        ok: false,
+        message: "Renamed in Orca, but Dorsal couldn't save the name",
+      });
+      expect(refresh).toHaveBeenCalled();
+    });
+
+    it("accepts a name of exactly 200 characters", async () => {
+      const { createCaller, orca } = setup(view);
+      const title = "x".repeat(200);
+      expect(await createCaller({}).agents.rename({ key: "term_a", title })).toEqual({ ok: true });
+      expect(orca.renameTerminal).toHaveBeenCalledWith("term_a", title);
+    });
+
+    it("returns Orca's failure and does not store", async () => {
+      const { createCaller, orca, renames } = setup(view);
+      orca.renameTerminal.mockResolvedValueOnce({
+        ok: false,
+        kind: "spawn",
+        message: "Orca CLI failed",
+      });
+      expect(await createCaller({}).agents.rename({ key: "term_a", title: "New" })).toEqual({
+        ok: false,
+        message: "Orca CLI failed",
+      });
+      expect(renames.set).not.toHaveBeenCalled();
+    });
+
+    it("says Orca isn't running", async () => {
+      const { createCaller, orca } = setup({ status: "orca-not-running", message: "x" });
+      expect(await createCaller({}).agents.rename({ key: "term_a", title: "New" })).toEqual({
+        ok: false,
+        message: "Orca isn't running",
+      });
+      expect(orca.renameTerminal).not.toHaveBeenCalled();
+    });
+
+    it("says Orca isn't ready while loading", async () => {
+      const { createCaller } = setup({ status: "loading" });
+      expect(await createCaller({}).agents.rename({ key: "term_a", title: "New" })).toEqual({
+        ok: false,
+        message: "Orca isn't ready yet. Try again in a moment",
+      });
+    });
+
+    it("refuses an unknown key", async () => {
+      const { createCaller, orca } = setup(view);
+      expect(await createCaller({}).agents.rename({ key: "nope", title: "New" })).toEqual({
+        ok: false,
+        message: "That agent is no longer in Orca",
+      });
+      expect(orca.renameTerminal).not.toHaveBeenCalled();
+    });
+
+    it("refuses a row without a terminal", async () => {
+      const { createCaller, orca } = setup({
+        status: "ready",
+        agents: [agent(null, "s1")],
+        at: 1,
+      });
+      expect(await createCaller({}).agents.rename({ key: "k", title: "New" })).toEqual({
+        ok: false,
+        message: "That agent has no terminal yet",
+      });
+      expect(orca.renameTerminal).not.toHaveBeenCalled();
     });
   });
 

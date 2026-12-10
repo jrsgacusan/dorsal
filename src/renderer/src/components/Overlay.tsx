@@ -7,6 +7,7 @@ import type {
   ChatView as ChatViewState,
   CloseResult,
   OpenResult,
+  RenameResult,
 } from "../../../shared/agents";
 import type { DisplayOption, Layout, Placement } from "../../../shared/layout";
 import type { Appearance, Palette, SystemAppearance } from "../../../shared/theme";
@@ -119,6 +120,7 @@ export function Overlay({
   menu,
   menuAnswers,
   onMenuAnswersChange,
+  onRename,
   appearance,
   system,
   onAppearanceChange,
@@ -150,6 +152,7 @@ export function Overlay({
   menu: MenuControl;
   menuAnswers: boolean | undefined;
   onMenuAnswersChange: (on: boolean) => void;
+  onRename: (key: string, title: string) => Promise<RenameResult>;
   appearance: Appearance;
   system: SystemAppearance;
   onAppearanceChange: (next: Appearance) => Promise<unknown>;
@@ -525,6 +528,8 @@ export function Overlay({
                           onClose={onClose}
                           onChat={openChat}
                           onSeen={onSeen}
+                          onRename={onRename}
+                          keyboard={holdKeyboard}
                           focusKey={focusKey}
                           entrance={!returningFromChat.current}
                           initialScrollTop={listScrollTop.current}
@@ -545,6 +550,7 @@ export function Overlay({
                           replies={replies}
                           keyboard={holdKeyboard}
                           menu={menu}
+                          onRename={onRename}
                         />
                       )}
                       {mode === "nudge" && nudge && (

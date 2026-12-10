@@ -1,4 +1,5 @@
 import type { AgentRow, AgentState } from "../../shared/agents";
+import type { RenameRecord } from "../renames";
 import type { PsResult, StatusResult } from "./schema";
 
 type PsAgent = PsResult["worktrees"][number]["agents"][number];
@@ -30,7 +31,10 @@ function titleOf(agent: PsAgent): string {
   );
 }
 
-export function toAgentRows(ps: PsResult): AgentRow[] {
+export function toAgentRows(
+  ps: PsResult,
+  titles: Readonly<Record<string, string>> = {},
+): AgentRow[] {
   const rows = new Map<string, AgentRow>();
   for (const worktree of ps.worktrees) {
     const worktreeName =
@@ -42,7 +46,7 @@ export function toAgentRows(ps: PsResult): AgentRow[] {
         key,
         state: stateOf(agent.state),
         failed: agent.interrupted === true,
-        title: titleOf(agent),
+        title: titles[key] ?? titleOf(agent),
         repo: worktree.repo ?? "",
         worktree: worktreeName,
         lastMessage: agent.lastAssistantMessage ?? "",
@@ -55,6 +59,21 @@ export function toAgentRows(ps: PsResult): AgentRow[] {
     }
   }
   return [...rows.values()];
+}
+
+export function staleRenames(ps: PsResult, renames: RenameRecord, readAt: number): string[] {
+  const stale: string[] = [];
+  for (const worktree of ps.worktrees) {
+    for (const agent of worktree.agents) {
+      const key = firstText(agent.address, agent.orcaSessionId, agent.paneKey);
+      if (!key) continue;
+      const entry = renames[key];
+      if (!entry || entry.at >= readAt) continue;
+      const reported = agent.activity?.title?.trim();
+      if (reported && reported !== entry.title) stale.push(key);
+    }
+  }
+  return stale;
 }
 
 export function isOrcaDown(status: StatusResult): boolean {

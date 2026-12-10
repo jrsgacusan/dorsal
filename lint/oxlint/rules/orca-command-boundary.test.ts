@@ -50,6 +50,11 @@ ruleTester.run("orca-command-boundary", orcaCommandBoundary, {
       filename: inModule,
       options,
     },
+    {
+      code: 'const c = ["terminal", "rename", "--terminal", h, "--title", t, "--json"]',
+      filename: inModule,
+      options,
+    },
     { code: 'import { execFile } from "node:child_process"', filename: inModule, options },
     {
       code: 'const p = "/Applications/Orca.app/Contents/Resources/bin/orca"',

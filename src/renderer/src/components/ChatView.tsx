@@ -1,4 +1,4 @@
-import { ArrowUpRight, ChevronLeft } from "lucide-react";
+import { ArrowUpRight, ChevronLeft, Pencil } from "lucide-react";
 import { motion } from "motion/react";
 import { useEffect, useRef, useState } from "react";
 import type {
@@ -6,11 +6,13 @@ import type {
   ChatTurn,
   ChatView as ChatViewState,
   OpenResult,
+  RenameResult,
 } from "../../../shared/agents";
 import type { Layout } from "../../../shared/layout";
 import { FADE_IN, INSTANT, OPEN_SPRING } from "../../../shared/motion";
 import { bodyMaxHeight, GROUP_LABEL } from "@/components/AgentList";
 import { ChatMarkdown } from "@/components/ChatMarkdown";
+import { RenameField } from "@/components/RenameField";
 import { MenuAnswers, showsMenu } from "@/components/MenuAnswers";
 import { markKind, StateMark } from "@/components/StateMark";
 import { Button } from "@/components/ui/button";
@@ -18,6 +20,7 @@ import { REPLY_BAR_MAX, ReplyBox, ReplyReceipt } from "@/components/ReplyBox";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import type { MenuControl } from "@/hooks/useMenu";
 import { usePrefersReducedMotion } from "@/hooks/usePrefersReducedMotion";
+import { useRename } from "@/hooks/useRename";
 import { useReply } from "@/hooks/useReply";
 import { useStickToBottom } from "@/hooks/useStickToBottom";
 import type { Outgoing, ReplyStore } from "@/lib/replies";
@@ -259,6 +262,7 @@ export function ChatView({
   replies,
   keyboard,
   menu,
+  onRename,
 }: {
   agent: AgentRow;
   view: ChatViewState;
@@ -270,11 +274,13 @@ export function ChatView({
   replies: ReplyStore;
   keyboard: (take: boolean) => void;
   menu?: MenuControl;
+  onRename: (key: string, title: string) => Promise<RenameResult>;
 }) {
   const reduceMotion = usePrefersReducedMotion();
   const ref = useRef<HTMLElement>(null);
   const viewport = useRef<HTMLDivElement>(null);
   const { outgoing } = useReply(replies, agent.key);
+  const rename = useRename((title) => onRename(agent.key, title), keyboard);
   const baselines = useRef(new Map<number, number>());
   const lastTurns = useRef<ChatTurn[]>([]);
   if (outgoing && !baselines.current.has(outgoing.id)) {
@@ -351,7 +357,16 @@ export function ChatView({
           <ChevronLeft aria-hidden="true" />
         </Button>
         <div className="min-w-0 flex-1">
-          <h2 className="m-0 truncate text-[13px] font-semibold text-text-1">{agent.title}</h2>
+          {rename.editing ? (
+            <RenameField rename={rename} current={agent.title} />
+          ) : (
+            <h2
+              onDoubleClick={terminal ? () => rename.start(agent.title) : undefined}
+              className="m-0 truncate text-[13px] font-semibold text-text-1"
+            >
+              {agent.title}
+            </h2>
+          )}
           <p className="m-0 flex items-center gap-1.5 truncate text-[11px] text-text-3">
             <StateMark kind={markKind(agent.state, agent.failed)} className="size-3 shrink-0" />
             <span>{stateWord}</span>
@@ -364,6 +379,18 @@ export function ChatView({
               No terminal yet
             </span>
           )}
+          <Button
+            variant="ghost"
+            size="icon-xs"
+            focusableWhenDisabled
+            disabled={!terminal}
+            aria-label={`Rename session: ${agent.title}`}
+            aria-describedby={terminal ? undefined : "chat-no-terminal"}
+            onClick={() => rename.start(agent.title)}
+            className="bg-quiet text-text-1 hover:bg-quiet-hover aria-disabled:text-text-3"
+          >
+            <Pencil aria-hidden="true" />
+          </Button>
           <Button
             variant="ghost"
             size="xs"

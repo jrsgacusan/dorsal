@@ -16,4 +16,4 @@ export type {
   PsResult,
   StatusResult,
 } from "./schema";
-export { isOrcaDown, toAgentRows } from "./snapshot";
+export { isOrcaDown, staleRenames, toAgentRows } from "./snapshot";

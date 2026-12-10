@@ -104,6 +104,7 @@ const BASE = {
   menu: { view: { status: "off" } as const, pick: async () => ({ ok: true as const }) },
   menuAnswers: false,
   onMenuAnswersChange: () => undefined,
+  onRename: async () => ({ ok: true as const }),
   appearance: DEFAULT_APPEARANCE,
   system: { dark: true, accent: null, reduceTransparency: false },
   onAppearanceChange: () => Promise.resolve(),

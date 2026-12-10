@@ -16,6 +16,10 @@ export function switchTerminalArgs(handle: string): readonly string[] {
   return ["terminal", "switch", "--terminal", handle, "--json"];
 }
 
+export function renameTerminalArgs(handle: string, title: string): readonly string[] {
+  return ["terminal", "rename", "--terminal", handle, "--title", title, "--json"];
+}
+
 export function closeTerminalArgs(handle: string): readonly string[] {
   return ["terminal", "close", "--terminal", handle, "--json"];
 }
