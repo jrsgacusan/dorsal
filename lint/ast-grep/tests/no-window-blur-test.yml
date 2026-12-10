@@ -1,0 +1,8 @@
+id: no-window-blur
+valid:
+  - "win.setFocusable(false)"
+  - "deps.resignKey(win.getNativeWindowHandle())"
+  - "blur()"
+invalid:
+  - "win.blur()"
+  - "this.window.blur()"

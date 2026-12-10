@@ -10,7 +10,6 @@ export type OverlayWindow = Pick<
   BrowserWindow,
   | "setBounds"
   | "setFocusable"
-  | "blur"
   | "getNativeWindowHandle"
   | "isDestroyed"
   | "setIgnoreMouseEvents"
@@ -153,7 +152,8 @@ export function createOverlayController(win: OverlayWindow, deps: OverlayControl
       }
       expanded = false;
       win.setFocusable(false);
-      win.blur();
+      const result = deps.resignKey(win.getNativeWindowHandle());
+      if (!result.ok) log(`overlay could not give the keyboard back: ${result.reason}`);
       deps.onExpanded?.(false);
     },
     takeKeyboard() {

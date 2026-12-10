@@ -41,7 +41,6 @@ function setup(
   const win = {
     setBounds: vi.fn((rect: unknown) => calls.push(`setBounds:${JSON.stringify(rect)}`)),
     setFocusable: vi.fn((focusable: boolean) => calls.push(`setFocusable:${focusable}`)),
-    blur: vi.fn(() => calls.push("blur")),
     getNativeWindowHandle: vi.fn(() => handle),
     isDestroyed: vi.fn(() => options.destroyed ?? false),
     isVisible: vi.fn(() => state.visible),
@@ -140,10 +139,10 @@ describe("createOverlayController", () => {
     expect(onExpanded).not.toHaveBeenCalled();
   });
 
-  it("collapsing gives the keyboard back", () => {
+  it("collapsing gives the keyboard back without ordering the window out", () => {
     const { controller, calls } = setup();
     controller.setExpanded(false);
-    expect(calls).toEqual(["setFocusable:false", "blur"]);
+    expect(calls).toEqual(["setFocusable:false", "resignKey"]);
   });
 
   it("logs when makeKey fails", () => {
@@ -216,7 +215,7 @@ describe("createOverlayController", () => {
   });
 
   it("does nothing after the window is destroyed", () => {
-    const { controller, win, makeKey } = setup({ destroyed: true });
+    const { controller, win, makeKey, resignKey } = setup({ destroyed: true });
     controller.setExpanded(true);
     controller.setExpanded(false);
     controller.setInteractive(true);
@@ -225,7 +224,7 @@ describe("createOverlayController", () => {
     expect(win.setBounds).not.toHaveBeenCalled();
     expect(win.setIgnoreMouseEvents).not.toHaveBeenCalled();
     expect(win.setFocusable).not.toHaveBeenCalled();
-    expect(win.blur).not.toHaveBeenCalled();
+    expect(resignKey).not.toHaveBeenCalled();
     expect(makeKey).not.toHaveBeenCalled();
   });
 

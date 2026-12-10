@@ -1,0 +1,7 @@
+id: no-window-blur
+language: tsx
+severity: error
+message: "Do not call blur() on the overlay window: on macOS Electron orders it out and back in, so the pill blinks. Give the keyboard back with resignKey instead."
+files: ["src/main/**"]
+rule:
+  pattern: $W.blur()
