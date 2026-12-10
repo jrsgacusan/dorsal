@@ -1,3 +1,4 @@
+import { useJavaScriptAnimations } from "../test/motion";
 import {
   act,
   cleanup,
@@ -34,15 +35,9 @@ import { Overlay } from "./Overlay";
 const shapeTransitions = vi.hoisted(() => [] as unknown[]);
 const slotProps = vi.hoisted(() => new Map<string, Record<string, unknown>[]>());
 
-const pulseGate = vi.hoisted(() => ({
-  hold: false,
-  started: 0,
-  release: null as (() => void) | null,
-}));
-
 vi.mock("motion/react", async (importOriginal) => {
   const actual = await importOriginal<typeof import("motion/react")>();
-  const { createElement, forwardRef, useMemo } = await import("react");
+  const { createElement, forwardRef } = await import("react");
   const record = (Base: ElementType) =>
     forwardRef<HTMLElement, Record<string, unknown>>((props, ref) => {
       const slot = props["data-slot"];
@@ -61,27 +56,7 @@ vi.mock("motion/react", async (importOriginal) => {
       return Reflect.get(target, key);
     },
   });
-  const useAnimate = () => {
-    const [scope, animate] = actual.useAnimate();
-    const wrapped = useMemo(
-      () =>
-        ((element: Element, keyframes: Record<string, unknown>, options: unknown) => {
-          if ("scale" in keyframes) {
-            pulseGate.started += 1;
-            if (pulseGate.hold) {
-              const held = new Promise<undefined>((resolve) => {
-                pulseGate.release = () => resolve(undefined);
-              });
-              return Object.assign(held, { cancel: () => undefined, stop: () => undefined });
-            }
-          }
-          return (animate as (...args: unknown[]) => unknown)(element, keyframes, options);
-        }) as unknown as typeof animate,
-      [animate],
-    );
-    return [scope, wrapped] as typeof actual.useAnimate extends () => infer R ? R : never;
-  };
-  return { ...actual, motion, useAnimate };
+  return { ...actual, motion };
 });
 
 const BASE = {
@@ -123,20 +98,20 @@ const NOTCH: Layout = {
 };
 const CAPSULE: Layout = { anchor: "corner", shape: "capsule", maxHeight: 944, notch: null };
 
+useJavaScriptAnimations();
+
 beforeAll(() => {
   MotionGlobalConfig.skipAnimations = true;
 });
 
 beforeEach(() => {
+  sessionStorage.clear();
   slotProps.clear();
   shapeTransitions.length = 0;
 });
 
 afterEach(() => {
   cleanup();
-  pulseGate.hold = false;
-  pulseGate.started = 0;
-  pulseGate.release = null;
   vi.useRealTimers();
 });
 
@@ -1656,47 +1631,51 @@ describe("Overlay", () => {
         nudged();
         await waitFor(() => expect(nudgeRegion()).not.toBeNull());
         expect(screen.getByText("Which migration should I keep?")).not.toBeNull();
-        expect(pulseGate.started).toBe(0);
+        expect(document.querySelector("[data-gesture]")).toBeNull();
       } finally {
         vi.unstubAllGlobals();
       }
     });
 
-    it("pulses the pill before the nudge opens", async () => {
-      pulseGate.hold = true;
-      nudged();
-      await waitFor(() => expect(pulseGate.started).toBe(1));
-      expect(nudgeRegion()).toBeNull();
-      act(() => pulseGate.release?.());
-      await waitFor(() => expect(nudgeRegion()).not.toBeNull());
-    });
-
-    it("pulses once per nudge id", async () => {
+    it("opens immediately, breaches once, and shows the same question quietly on a repeat", async () => {
       const { rerender } = nudged();
-      await waitFor(() => expect(nudgeRegion()).not.toBeNull());
-      rerender(
-        <Overlay
-          {...BASE}
-          layout={TAB}
-          view={askingView}
-          setExpanded={() => undefined}
-          nudge={null}
-        />,
+      await waitFor(() =>
+        expect(nudgeRegion()?.querySelector('[data-gesture="breach"]')).toBeTruthy(),
       );
+      const current = nudgeRegion()?.querySelector('[data-slot="mascot"]');
+      const update = (notification: typeof nudge | null) =>
+        rerender(
+          <Overlay
+            {...BASE}
+            layout={TAB}
+            view={{ ...askingView, at: 2 } as AgentsView}
+            setExpanded={() => undefined}
+            nudge={notification}
+          />,
+        );
+      update(nudge);
+      expect(nudgeRegion()?.querySelector('[data-slot="mascot"]')).toBe(current);
+      update(null);
       await waitFor(() => expect(nudgeRegion()).toBeNull());
-      rerender(
-        <Overlay
-          {...BASE}
-          layout={TAB}
-          view={askingView}
-          setExpanded={() => undefined}
-          nudge={nudge}
-        />,
-      );
+      update(nudge);
       await waitFor(() => expect(nudgeRegion()).not.toBeNull());
-      expect(pulseGate.started).toBe(1);
+      expect(nudgeRegion()?.querySelector("[data-gesture]")).toBeNull();
     });
-
+    it("keeps the question and reply available when Skim is off or still", async () => {
+      for (const enabled of [false, true]) {
+        const { unmount } = nudged({
+          appearance: {
+            ...DEFAULT_APPEARANCE,
+            skim: { ...DEFAULT_APPEARANCE.skim, enabled, still: true },
+          },
+        });
+        await waitFor(() => expect(nudgeRegion()).not.toBeNull());
+        expect(Boolean(nudgeRegion()?.querySelector('[data-slot="mascot"]'))).toBe(enabled);
+        expect(nudgeRegion()?.querySelector("[data-gesture]")).toBeNull();
+        expect(screen.getByRole("textbox", { name: "Reply to checkout fix" })).not.toBeNull();
+        unmount();
+      }
+    });
     it("showing the nudge never calls setExpanded", async () => {
       const setExpanded = vi.fn();
       nudged({ setExpanded });
@@ -1769,19 +1748,23 @@ describe("Overlay", () => {
       nudged({ visibility: { visible: false, seq: 1 } });
       await act(async () => undefined);
       expect(nudgeRegion()).toBeNull();
-      expect(pulseGate.started).toBe(0);
+      expect(document.querySelector("[data-gesture]")).toBeNull();
       expect(screen.getByRole("button", { name: /Show agents/ })).not.toBeNull();
     });
 
-    it("does not open the nudge over the list when the pulse ends after the list opened", async () => {
-      pulseGate.hold = true;
-      const onDismissNudge = vi.fn();
-      nudged({ onDismissNudge });
-      await waitFor(() => expect(pulseGate.started).toBe(1));
+    it("leaves the list open when a new question arrives while reading", async () => {
+      const { rerender } = renderOverlay();
       fireEvent.click(screen.getByRole("button", { name: /Show agents/ }));
-      expect(onDismissNudge).toHaveBeenCalledTimes(1);
-      act(() => pulseGate.release?.());
-      await act(async () => undefined);
+      await screen.findByRole("region", { name: "Dorsal agents" });
+      rerender(
+        <Overlay
+          {...BASE}
+          layout={TAB}
+          view={askingView}
+          setExpanded={() => undefined}
+          nudge={nudge}
+        />,
+      );
       expect(nudgeRegion()).toBeNull();
       expect(screen.getByRole("region", { name: "Dorsal agents" })).not.toBeNull();
     });
@@ -1891,77 +1874,10 @@ describe("Overlay", () => {
   });
 });
 
-describe("loops", () => {
-  function stubReduce(matches: boolean) {
-    const query = {
-      matches,
-      addEventListener: vi.fn(),
-      removeEventListener: vi.fn(),
-    };
-    vi.stubGlobal(
-      "matchMedia",
-      vi.fn(() => query),
-    );
-    return (next: boolean) => {
-      query.matches = next;
-      for (const [, listener] of query.addEventListener.mock.calls) listener({ matches: next });
-    };
-  }
-
-  afterEach(() => {
-    vi.unstubAllGlobals();
-  });
-
-  it("runs loops while visible", () => {
-    stubReduce(false);
-    renderOverlay();
-    expect(shape().hasAttribute("data-loops")).toBe(true);
-    expect(shape().style.getPropertyValue("--loop-spin")).toBe("1s");
-  });
-
-  it("stops loops while hidden", () => {
-    stubReduce(false);
-    renderOverlay({ visibility: { visible: false, seq: 1 } });
-    expect(shape().hasAttribute("data-loops")).toBe(false);
-  });
-
-  it("stops and restarts loops as the overlay hides and shows", () => {
-    stubReduce(false);
-    const { rerender } = renderOverlay({ visibility: { visible: true, seq: 1 } });
-    expect(shape().hasAttribute("data-loops")).toBe(true);
-    rerender(
-      <Overlay
-        {...BASE}
-        layout={TAB}
-        view={view}
-        setExpanded={() => undefined}
-        visibility={{ visible: false, seq: 2 }}
-      />,
-    );
-    expect(shape().hasAttribute("data-loops")).toBe(false);
-    rerender(
-      <Overlay
-        {...BASE}
-        layout={TAB}
-        view={view}
-        setExpanded={() => undefined}
-        visibility={{ visible: true, seq: 3 }}
-      />,
-    );
-    expect(shape().hasAttribute("data-loops")).toBe(true);
-  });
-
-  it("stops loops under Reduce Motion", () => {
-    stubReduce(true);
+describe("quiet steady states", () => {
+  it("keeps all loops disabled while working", () => {
     renderOverlay();
     expect(shape().hasAttribute("data-loops")).toBe(false);
-  });
-
-  it("stops loops when Reduce Motion turns on", () => {
-    const change = stubReduce(false);
-    renderOverlay();
-    expect(shape().hasAttribute("data-loops")).toBe(true);
-    act(() => change(true));
-    expect(shape().hasAttribute("data-loops")).toBe(false);
+    expect(document.querySelector(".loop-spin,.loop-ripple,.loop-shine")).toBeNull();
   });
 });

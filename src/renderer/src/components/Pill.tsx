@@ -1,3 +1,4 @@
+import { useContext } from "react";
 import { AnimatePresence, motion } from "motion/react";
 import type { AgentsView } from "../../../shared/agents";
 import type { Layout, NotchLayout } from "../../../shared/layout";
@@ -5,7 +6,8 @@ import { FADE_IN, FADE_OUT } from "../../../shared/motion";
 import { Mascot } from "@/components/Mascot";
 import { StateMark } from "@/components/StateMark";
 import { Button } from "@/components/ui/button";
-import { type Mood, moodOf } from "@/lib/mood";
+import { SkimContext } from "@/hooks/useSkim";
+import type { Mood } from "@/lib/summary";
 import { type PillSummary, summarize } from "@/lib/summary";
 
 function Ring({ color, dim }: { color: string; dim?: boolean }) {
@@ -47,7 +49,8 @@ function PillIcon({ view, pill }: { view: AgentsView; pill: PillSummary }) {
   if (pill.needCount !== undefined) return null;
   if (view.status === "orca-not-running") return <PowerMark />;
   if (view.status === "loading") return <Ring color="var(--color-done)" dim />;
-  if (view.status === "error") return <Ring color="var(--color-needs)" />;
+  if (view.status === "error" || pill.tone === "failed")
+    return <StateMark kind="failed" className="size-3.5" />;
   if (pill.tone === "blue") return <StateMark kind="working" className="size-3.5" />;
   if (view.status === "ready" && view.agents.length > 0) {
     return (
@@ -102,6 +105,7 @@ function NotchPill({
   "aria-label": string;
   "aria-expanded": boolean;
   onClick: () => void;
+  onPointerEnter: () => void;
 }) {
   return (
     <Button
@@ -120,7 +124,7 @@ function NotchPill({
         style={{ height: notch.chin }}
         className="flex items-center gap-1.5 px-2"
       >
-        <Mascot mood={mood} />
+        <Mascot mood={mood} surface="pill" />
         <PillIcon view={view} pill={pill} />
         <Counter pill={pill} className="flex min-w-0 items-center gap-1.5" />
         {pill.needCount === undefined && <span className="truncate">{pill.text}</span>}
@@ -140,8 +144,8 @@ export function Pill({
   onToggle: () => void;
   layout: Layout;
 }) {
-  const { sentence, pill } = summarize(view);
-  const mood = moodOf(pill.tone);
+  const { sentence, pill, mood } = summarize(view);
+  const { greet } = useContext(SkimContext);
   const dimmed = pill.tone === "dim";
   const label = `Dorsal: ${sentence}. ${expanded ? "Hide" : "Show"} agents`;
   if (layout.shape === "notch" && layout.notch) {
@@ -154,6 +158,7 @@ export function Pill({
         aria-label={label}
         aria-expanded={expanded}
         onClick={onToggle}
+        onPointerEnter={greet}
       />
     );
   }
@@ -162,9 +167,10 @@ export function Pill({
       aria-label={label}
       aria-expanded={expanded}
       onClick={onToggle}
+      onPointerEnter={greet}
       className={`${BASE} mx-auto h-[34px] min-w-[176px] max-w-[288px] justify-center gap-2 pr-3 pl-2.5 ${dimmed ? "text-text-3" : ""}`}
     >
-      <Mascot mood={mood} />
+      <Mascot mood={mood} surface="pill" />
       <PillIcon view={view} pill={pill} />
       <Counter pill={pill} className="flex min-w-0 items-center gap-2" />
       {pill.needCount === undefined && <span className="truncate">{pill.text}</span>}

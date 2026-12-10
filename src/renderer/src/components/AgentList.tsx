@@ -1,5 +1,5 @@
 import { ArrowUpRight, ChevronUp, Pencil, Settings2, X } from "lucide-react";
-import { LayoutGroup, motion } from "motion/react";
+import { motion } from "motion/react";
 import {
   memo,
   useCallback,
@@ -38,7 +38,8 @@ import { ScrollArea } from "@/components/ui/scroll-area";
 import { MessagePreview } from "@/components/MessagePreview";
 import { relativeTime } from "@/lib/relativeTime";
 import { plainText } from "@/lib/plainText";
-import { countStates } from "@/lib/summary";
+import { Mascot } from "./Mascot";
+import { countStates, summarize } from "@/lib/summary";
 
 const FADE =
   "opacity-0 group-hover:opacity-100 group-focus-within:opacity-100 transition-opacity duration-150 ease-out motion-reduce:transition-none";
@@ -326,8 +327,7 @@ const Row = memo(function Row({
   return (
     <motion.li
       ref={itemRef}
-      layoutId={agent.key}
-      layout="position"
+      data-agent-key={agent.key}
       transition={reduceMotion ? INSTANT : OPEN_SPRING}
       initial={enter ? entrance : false}
       animate={
@@ -372,21 +372,17 @@ const Row = memo(function Row({
             {time}
           </span>
         </div>
-        {preview && (
-          <MessagePreview
-            id={`${id}-message`}
-            text={preview}
-            needsYou={agent.state === "needs-you"}
-            clamp="line-clamp-2"
-            className={`relative text-[12.5px] select-text leading-[17px] ${done ? "text-text-3" : "text-text-2"}`}
-          >
-            {agent.state === "working" && (
-              <span aria-hidden="true" data-slot="shine" className="loop-shine select-none">
-                <span className="loop-shine-text line-clamp-2 text-text-1">{preview}</span>
-              </span>
-            )}
-          </MessagePreview>
-        )}
+        <div className={agent.state === "working" ? "h-[17px] overflow-hidden" : undefined}>
+          {preview && (
+            <MessagePreview
+              id={`${id}-message`}
+              text={preview}
+              needsYou={agent.state === "needs-you"}
+              clamp={agent.state === "working" ? "line-clamp-1" : "line-clamp-2"}
+              className={`relative text-[12.5px] select-text leading-[17px] ${done ? "text-text-3" : "text-text-2"}`}
+            />
+          )}
+        </div>
         {opening.error && terminal && (
           <p role="alert" className="m-0 flex items-center gap-2 text-[12px] text-amber">
             <span className="line-clamp-2">Couldn't open in Orca: {opening.error}</span>
@@ -623,9 +619,15 @@ function Body({
     case "error":
       return <Message heading="Can't read Orca" detail={view.message} />;
     case "ready":
-      if (view.agents.length === 0) return <Message heading="No agents running in Orca" />;
+      if (view.agents.length === 0)
+        return (
+          <div className="flex items-center gap-3 px-4 py-4 text-[13px] text-text-2">
+            <Mascot mood="sleeping" size={52} surface="empty" />
+            No agents running in Orca
+          </div>
+        );
       return (
-        <LayoutGroup>
+        <>
           {GROUP_ORDER.map((state, position) => (
             <Group
               key={state}
@@ -650,7 +652,7 @@ function Body({
               onStartRename={onStartRename}
             />
           ))}
-        </LayoutGroup>
+        </>
       );
   }
 }
@@ -758,6 +760,9 @@ export function AgentList({
       className="relative mx-auto w-[400px] text-text-1 outline-hidden"
     >
       <header className="flex h-11 items-center gap-2 px-3 text-[12.5px] font-medium text-text-2">
+        {(view.status !== "ready" || view.agents.length > 0) && (
+          <Mascot mood={summarize(view).mood} surface="header" />
+        )}
         {needs > 0 ? (
           <>
             <span className="min-w-[18px] rounded-full bg-amber-counter px-1.5 text-center text-[11px] leading-[18px] font-semibold text-amber-counter-bg tabular-nums">

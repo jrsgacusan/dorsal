@@ -1,5 +1,4 @@
 @import "tailwindcss";
-@import "./loops.css";
 
 @theme {
   --color-tab: #0a0a0b;

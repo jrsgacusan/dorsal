@@ -1,10 +1,15 @@
+import { Switch } from "@base-ui/react/switch";
+import { Mascot } from "./Mascot";
+import { StateMark } from "./StateMark";
+import { SkimContext } from "@/hooks/useSkim";
 import { Radio } from "@base-ui/react/radio";
 import { RadioGroup } from "@base-ui/react/radio-group";
 import { Check, ChevronRight, Monitor, Moon, Sun } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
-import { useState } from "react";
+import { useContext, useState } from "react";
 import {
   ACCENTS,
+  SKIM_FINISHES,
   CUSTOM_ID,
   resolveAccent,
   resolvePalette,
@@ -94,6 +99,7 @@ export function AppearanceSettings({
   onChange: (next: Appearance) => Promise<unknown>;
   onDraft: (palette: Palette | null) => void;
 }) {
+  const { mood } = useContext(SkimContext);
   const [editing, setEditing] = useState(false);
   const [saveError, setSaveError] = useState<string | null>(null);
   const variant = resolveVariant(appearance.mode, system);
@@ -213,6 +219,63 @@ export function AppearanceSettings({
         <span>Customize…</span>
         <ChevronRight aria-hidden="true" className="size-3.5 text-text-3" />
       </button>
+      <div className="mt-2 flex flex-col gap-2 border-t border-field-line pt-3">
+        <h3 className="m-0 text-[11px] font-semibold tracking-wide text-text-3 uppercase">
+          Mascot
+        </h3>
+        <div className="flex items-center gap-3 rounded-[10px] border border-field-line bg-field px-3 py-2">
+          {appearance.skim.enabled ? (
+            <Mascot mood={mood} size={42} finish={appearance.skim.finish} />
+          ) : (
+            <StateMark kind="done" />
+          )}
+          <span className="text-[13px] font-semibold text-text-1">Skim</span>
+        </div>
+        {(
+          [
+            ["enabled", "Show Skim"],
+            ["still", "Keep Skim still"],
+          ] as const
+        ).map(([key, label]) => (
+          <label key={key} className="flex items-center justify-between text-[13px] text-text-1">
+            {label}
+            <Switch.Root
+              aria-label={label}
+              checked={appearance.skim[key]}
+              onCheckedChange={(checked) =>
+                change({ ...appearance, skim: { ...appearance.skim, [key]: checked } })
+              }
+              className={`relative h-5 w-9 rounded-full bg-field-line data-checked:bg-accent ${FOCUS}`}
+            >
+              <Switch.Thumb className="block size-4 translate-x-0.5 rounded-full bg-text-1 data-checked:translate-x-[18px] data-checked:bg-tab" />
+            </Switch.Root>
+          </label>
+        ))}
+        <Label id="skim-finish">Finish</Label>
+        <RadioGroup
+          aria-labelledby="skim-finish"
+          value={appearance.skim.finish}
+          disabled={!appearance.skim.enabled}
+          onValueChange={(value) => {
+            const finish = SKIM_FINISHES.find((name) => name === value);
+            if (finish) change({ ...appearance, skim: { ...appearance.skim, finish } });
+          }}
+          className="flex flex-wrap gap-1"
+        >
+          {SKIM_FINISHES.map((name) => (
+            <Radio.Root
+              key={name}
+              value={name}
+              className={`rounded-md border border-field-line bg-field px-2 py-1 text-[11.5px] text-text-2 data-checked:border-accent data-checked:text-text-1 data-disabled:opacity-50 ${FOCUS}`}
+            >
+              {name}
+            </Radio.Root>
+          ))}
+        </RadioGroup>
+        <p className="m-0 text-[11px] text-text-3">
+          Skim follows macOS Reduce Motion in every finish.
+        </p>
+      </div>
     </div>
   );
 }

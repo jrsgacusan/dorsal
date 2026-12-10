@@ -162,7 +162,7 @@ describe("Pill", () => {
     expect(mascot?.getAttribute("data-mood")).toBe("needs-you");
   });
 
-  it("gives the mascot the needs-you mood when Orca can't be read", () => {
+  it("distinguishes a read error from a question", () => {
     render(
       <Pill
         layout={TAB}
@@ -172,7 +172,7 @@ describe("Pill", () => {
       />,
     );
     const mascot = screen.getByRole("button").querySelector('[data-slot="mascot"]');
-    expect(mascot?.getAttribute("data-mood")).toBe("needs-you");
+    expect(mascot?.getAttribute("data-mood")).toBe("error");
   });
 
   it("gives the notch mascot the pill's mood", () => {
@@ -240,13 +240,13 @@ describe("Pill", () => {
     expect(screen.getByRole("button").className.split(" ")).toContain("h-[34px]");
   });
 
-  it("spins the working mark and moves the mascot while an agent works", () => {
+  it("keeps the blue working mark and fin still between events", () => {
     const { container } = render(
       <Pill layout={TAB} view={ready("working")} expanded={false} onToggle={() => undefined} />,
     );
-    expect(container.querySelector(".loop-spin")).not.toBeNull();
-    expect(container.querySelector(".loop-bob")).not.toBeNull();
-    expect(container.querySelector(".loop-ripple")).not.toBeNull();
+    expect(container.querySelector(".loop-spin")).toBeNull();
+    expect(container.querySelector(".loop-bob")).toBeNull();
+    expect(container.querySelector(".loop-ripple")).toBeNull();
   });
 
   it("is still when no agent works", () => {

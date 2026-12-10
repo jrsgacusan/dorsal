@@ -1,13 +1,15 @@
 import type { AgentsView } from "../../../shared/agents";
 
 export type PillSummary = {
-  tone: "amber" | "blue" | "grey" | "dim";
+  tone: "amber" | "blue" | "grey" | "dim" | "failed";
   text: string;
   needCount?: number;
   workingText?: string;
 };
 
-export type Summary = { sentence: string; pill: PillSummary };
+export type Mood = "busy" | "needs-you" | "done" | "off" | "idle" | "sleeping" | "error";
+
+export type Summary = { mood: Mood; sentence: string; pill: PillSummary };
 
 function plural(count: number, singular: string, many: string): string {
   return count === 1 ? singular : many;
@@ -33,11 +35,19 @@ export function countStates(view: AgentsView): {
 export function summarize(view: AgentsView): Summary {
   switch (view.status) {
     case "loading":
-      return { sentence: "Loading agents", pill: { tone: "dim", text: "Loading" } };
+      return { mood: "idle", sentence: "Loading agents", pill: { tone: "dim", text: "Loading" } };
     case "orca-not-running":
-      return { sentence: "Orca isn't running", pill: { tone: "dim", text: "Orca not running" } };
+      return {
+        mood: "off",
+        sentence: "Orca isn't running",
+        pill: { tone: "dim", text: "Orca not running" },
+      };
     case "error":
-      return { sentence: "Can't read Orca", pill: { tone: "amber", text: "Orca error" } };
+      return {
+        mood: "error",
+        sentence: "Can't read Orca",
+        pill: { tone: "amber", text: "Orca error" },
+      };
     case "ready":
       break;
   }
@@ -47,27 +57,38 @@ export function summarize(view: AgentsView): Summary {
     const sentence = working > 0 ? `${needs} ${verb}, ${working} working` : `${needs} ${verb}`;
     const pill: PillSummary = { tone: "amber", text: "need you", needCount: needs };
     if (working > 0) pill.workingText = `${working} working`;
-    return { sentence, pill };
+    return { mood: "needs-you", sentence, pill };
   }
   if (working > 0) {
     return {
+      mood: "busy",
       sentence: `${working} ${plural(working, "agent working", "agents working")}`,
       pill: { tone: "blue", text: `${working} working` },
     };
   }
+  if (view.agents.some((agent) => agent.failed)) {
+    return {
+      mood: "error",
+      sentence: "An agent run failed",
+      pill: { tone: "failed", text: "Run failed" },
+    };
+  }
   if (yourTurn > 0) {
     return {
+      mood: "idle",
       sentence: `${yourTurn} ${plural(yourTurn, "agent", "agents")} ended a turn`,
       pill: { tone: "grey", text: "Your turn" },
     };
   }
   if (done > 0) {
     return {
+      mood: "done",
       sentence: done === 1 ? "1 agent done" : `All ${done} agents done`,
       pill: { tone: "grey", text: "All done" },
     };
   }
   return {
+    mood: "sleeping",
     sentence: "No agents running in Orca",
     pill: { tone: "grey", text: "No agents" },
   };

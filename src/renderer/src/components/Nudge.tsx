@@ -59,7 +59,7 @@ export function Nudge({
   return (
     <section aria-label="Dorsal nudge" className="relative mx-auto w-[380px] text-text-1">
       <header className="flex h-11 items-center gap-2 px-3 text-[12.5px] font-medium">
-        <Mascot mood="needs-you" />
+        <Mascot mood="needs-you" surface="nudge" />
         <Badge count={count} />
         <span className="text-amber">{count === 1 ? "needs you" : "need you"}</span>
         <Button

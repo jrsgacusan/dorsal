@@ -1,7 +1,6 @@
-import { readFileSync } from "node:fs";
-import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import {
+  SKIM_MOTION,
   CLOSE_MS,
   COLLAPSE_CONTENT_MS,
   COLLAPSE_LAND_MS,
@@ -12,18 +11,11 @@ import {
   FADE_OUT,
   FILLET_FADE_IN,
   INSTANT,
-  LOOP_BOB_S,
-  LOOP_RIPPLE_S,
-  LOOP_SHIMMER_S,
-  LOOP_SPIN_S,
-  LOOP_VARS,
   OPENING_MS,
   OPEN_MS,
   OPEN_SPRING,
   PILL_FADE_IN,
   ROW_STAGGER_S,
-  STATE_POP,
-  STATE_POPOUT,
   rowDelay,
 } from "./motion";
 
@@ -82,28 +74,14 @@ describe("motion settings", () => {
   });
 });
 
-describe("loop settings", () => {
-  it("matches the mockup timings", () => {
-    expect([LOOP_SPIN_S, LOOP_BOB_S, LOOP_RIPPLE_S, LOOP_SHIMMER_S]).toEqual([1, 2.4, 1.6, 2.4]);
-    expect(LOOP_VARS["--loop-spin"]).toBe("1s");
-    expect(LOOP_VARS["--loop-bob"]).toBe("2.4s");
-    expect(LOOP_VARS["--loop-ripple"]).toBe("1.6s");
-    expect(LOOP_VARS["--loop-shimmer"]).toBe("2.4s");
+describe("finite motion settings", () => {
+  it("gives a new question one bounded double breach", () => {
+    expect(SKIM_MOTION.breach.duration).toBe(1.08);
+    expect(
+      SKIM_MOTION.breach.transform.filter((frame) => frame.includes("translateY(-")),
+    ).toHaveLength(2);
+    expect(SKIM_MOTION.breach.transform.at(-1)).toBe("none");
   });
-
-  it("pops in with a slight bounce and out faster", () => {
-    expect(STATE_POP.bounce).toBeGreaterThan(0);
-    expect(STATE_POP.bounce).toBeLessThan(0.3);
-    expect(STATE_POPOUT.duration).toBeLessThan(STATE_POP.visualDuration);
-  });
-
-  it("sets every loop variable loops.css reads", () => {
-    const css = readFileSync(join(import.meta.dirname, "../renderer/src/loops.css"), "utf8");
-    const names = new Set([...css.matchAll(/var\((--loop-[a-z-]+)/g)].map((match) => match[1]));
-    expect(names.size).toBeGreaterThan(0);
-    for (const name of names) expect(Object.keys(LOOP_VARS)).toContain(name);
-  });
-
   it("lands the collapse at 60 to 70% of the open", () => {
     const ratio = COLLAPSE_LAND_MS / OPENING_MS;
     expect(ratio).toBeGreaterThanOrEqual(0.6);
