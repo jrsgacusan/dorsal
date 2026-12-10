@@ -72,13 +72,16 @@ export function parseMenu(rows: readonly string[]): ParsedMenu | null {
   if (question === "") return null;
 
   let start = 0;
+  let separated = false;
   for (let index = stop - 1; index >= 0; index -= 1) {
     if (SEPARATOR.test(rows[index] ?? "")) {
       start = index + 1;
+      separated = true;
       break;
     }
   }
-  for (let index = start; index <= footer; index += 1) {
+  const headerFrom = separated ? start : Math.max(0, stop - 3);
+  for (let index = headerFrom; index <= stop; index += 1) {
     const row = rows[index] ?? "";
     if (TAB_MARK.test(row) || (row.includes("←") && row.includes("→"))) return null;
   }

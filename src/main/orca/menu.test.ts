@@ -175,6 +175,61 @@ describe("parseMenu", () => {
     expect(parseMenu(fixture("screen-ask-long.json"))).not.toBeNull();
   });
 
+  it("parses a menu whose option text has a tick mark", () => {
+    const rows = tail.map((row) =>
+      row === "       Choose green." ? "       Keep the ✔ badge." : row,
+    );
+    expect(parseMenu(rows)?.options[0]).toEqual({
+      key: "1",
+      label: "Green",
+      detail: "Keep the ✔ badge.",
+    });
+  });
+
+  it("parses a menu with arrows in an option label", () => {
+    const rows = tail.map((row) => (row === "    2. Amber" ? "    2. Amber → Red ← Green" : row));
+    expect(parseMenu(rows)).not.toBeNull();
+  });
+
+  it("parses a menu with no separator below an earlier tick mark", () => {
+    const menu = parseMenu([
+      "✔ Tests pass",
+      "",
+      "  Some output",
+      "  More output",
+      "  Which colour?",
+      "  ❯ 1. Green",
+      "    2. Amber",
+      "  ↑/↓ to navigate · enter to select · esc to cancel",
+    ]);
+    expect(menu?.question).toBe("Which colour?");
+    expect(menu?.options).toHaveLength(2);
+  });
+
+  it("returns null for a tab row with arrows and no marks", () => {
+    const rows = [...tail];
+    rows.splice(3, 0, "  ←  Colour  Size  Submit  →");
+    expect(parseMenu(rows)).toBeNull();
+  });
+
+  it("returns null for a Submit review with a plain footer", () => {
+    const rows = [...fixture("screen-ask-submit.json")];
+    rows[rows.length - 1] = "Enter to select · ↑/↓ to navigate · Esc to cancel";
+    expect(parseMenu(rows)).toBeNull();
+  });
+
+  it("returns null for a preview pane in a detail row", () => {
+    const rows = tail.map((row) =>
+      row === "       Choose amber." ? "       Choose amber.   │ preview" : row,
+    );
+    expect(parseMenu(rows)).toBeNull();
+  });
+
+  it("drops separator rows from the block", () => {
+    const block = parseMenu(fixture("screen-ask-long.json"))?.block ?? [];
+    expect(block.some((row) => /^\s*─+\s*$/.test(row))).toBe(false);
+  });
+
   it("returns null when only free-text options are left", () => {
     const rows = [
       "  Which colour?",
