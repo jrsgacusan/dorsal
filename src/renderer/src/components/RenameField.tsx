@@ -12,10 +12,18 @@ export function RenameField({
   className?: string;
 }) {
   const input = useRef<HTMLInputElement>(null);
+  const untouched = useRef(rename.draft === current);
 
   useEffect(() => {
-    input.current?.focus();
-    input.current?.select();
+    const field = input.current;
+    if (!field) return;
+    field.focus();
+    if (untouched.current) {
+      field.select();
+      return;
+    }
+    const end = field.value.length;
+    field.setSelectionRange(end, end);
   }, []);
 
   function onKeyDown(event: KeyboardEvent<HTMLInputElement>) {

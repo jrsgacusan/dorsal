@@ -1179,24 +1179,77 @@ describe("AgentList", () => {
       await waitFor(() => expect(keyboard).toHaveBeenLastCalledWith(false));
     });
 
-    it("gives the keyboard back when the editing row moves to another group", () => {
-      const keyboard = vi.fn();
-      const props = {
+    function groupMoveProps(keyboard = vi.fn(), onCollapse = vi.fn()) {
+      return {
         onSeen: noSeen,
         onOpen: noOpen,
         onChat: noChat,
         layout: TAB,
-        onCollapse: () => undefined,
+        onCollapse,
         onOpenSettings: () => undefined,
         onRename: async () => ({ ok: true as const }),
         keyboard,
       };
+    }
+
+    it("keeps the rename field and typed text when the row moves to another group", () => {
+      const keyboard = vi.fn();
+      const props = groupMoveProps(keyboard);
+      const { rerender } = render(
+        <AgentList {...props} view={ready(row({ key: "a", state: "working" }))} />,
+      );
+      fireEvent.click(screen.getByRole("button", { name: "Rename session: title a" }));
+      fireEvent.change(screen.getByLabelText("Session title"), { target: { value: "Half typed" } });
+      rerender(<AgentList {...props} view={ready(row({ key: "a", state: "done" }))} />);
+      const input = screen.getByLabelText("Session title") as HTMLInputElement;
+      expect(input.value).toBe("Half typed");
+      expect(document.activeElement).toBe(input);
+      expect(input.selectionStart).toBe("Half typed".length);
+      expect(input.selectionEnd).toBe("Half typed".length);
+      expect(keyboard).not.toHaveBeenCalledWith(false);
+    });
+
+    it("Escape after a group move cancels the rename and keeps the list open", () => {
+      const onCollapse = vi.fn();
+      const keyboard = vi.fn();
+      const props = groupMoveProps(keyboard, onCollapse);
+      const { rerender } = render(
+        <AgentList {...props} view={ready(row({ key: "a", state: "working" }))} />,
+      );
+      fireEvent.click(screen.getByRole("button", { name: "Rename session: title a" }));
+      rerender(<AgentList {...props} view={ready(row({ key: "a", state: "done" }))} />);
+      fireEvent.keyDown(screen.getByLabelText("Session title"), { key: "Escape" });
+      expect(onCollapse).not.toHaveBeenCalled();
+      expect(screen.queryByLabelText("Session title")).toBeNull();
+      expect(keyboard).toHaveBeenLastCalledWith(false);
+    });
+
+    it("keeps the keyboard taken when the editing row moves to another group", () => {
+      const keyboard = vi.fn();
+      const props = groupMoveProps(keyboard);
       const { rerender } = render(
         <AgentList {...props} view={ready(row({ key: "a", state: "working" }))} />,
       );
       fireEvent.click(screen.getByRole("button", { name: "Rename session: title a" }));
       expect(keyboard).toHaveBeenLastCalledWith(true);
       rerender(<AgentList {...props} view={ready(row({ key: "a", state: "done" }))} />);
+      expect(keyboard).toHaveBeenLastCalledWith(true);
+      expect(keyboard).not.toHaveBeenCalledWith(false);
+    });
+
+    it("gives the keyboard back when the editing row leaves the view", () => {
+      const keyboard = vi.fn();
+      const props = groupMoveProps(keyboard);
+      const { rerender } = render(
+        <AgentList
+          {...props}
+          view={ready(row({ key: "a", state: "working" }), row({ key: "b", state: "working" }))}
+        />,
+      );
+      fireEvent.click(screen.getByRole("button", { name: "Rename session: title a" }));
+      expect(keyboard).toHaveBeenLastCalledWith(true);
+      rerender(<AgentList {...props} view={ready(row({ key: "b", state: "working" }))} />);
+      expect(screen.queryByLabelText("Session title")).toBeNull();
       expect(keyboard).toHaveBeenLastCalledWith(false);
     });
 

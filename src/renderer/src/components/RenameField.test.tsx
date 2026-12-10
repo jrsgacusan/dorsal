@@ -40,6 +40,32 @@ describe("RenameField", () => {
     expect(input.selectionEnd).toBe("Fix the tax".length);
   });
 
+  it("does not select a draft that differs from the title on mount", () => {
+    function Resumed() {
+      const rename = useRename(accepted, vi.fn());
+      return (
+        <div>
+          <button type="button" onClick={() => rename.start("Fix the tax")}>
+            begin
+          </button>
+          <button type="button" onClick={() => rename.setDraft("Half typed")}>
+            type
+          </button>
+          {rename.editing && rename.draft === "Half typed" && (
+            <RenameField rename={rename} current="Fix the tax" />
+          )}
+        </div>
+      );
+    }
+    render(<Resumed />);
+    fireEvent.click(screen.getByRole("button", { name: "begin" }));
+    fireEvent.click(screen.getByRole("button", { name: "type" }));
+    const input = screen.getByLabelText("Session title") as HTMLInputElement;
+    expect(document.activeElement).toBe(input);
+    expect(input.selectionStart).toBe("Half typed".length);
+    expect(input.selectionEnd).toBe("Half typed".length);
+  });
+
   it("shows the hint", () => {
     open(accepted);
     expect(screen.getByText("Leave it empty to go back to Orca's automatic title.")).not.toBeNull();

@@ -1,6 +1,6 @@
 import { ArrowUpRight, ChevronUp, Pencil, Settings2 } from "lucide-react";
 import { LayoutGroup, motion } from "motion/react";
-import { memo, useEffect, useId, useLayoutEffect, useRef, useState } from "react";
+import { memo, useCallback, useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 import type { KeyboardEvent as ReactKeyboardEvent, MouseEvent } from "react";
 import {
   GROUP_ORDER,
@@ -13,7 +13,7 @@ import {
 import type { Layout } from "../../../shared/layout";
 import { FADE_IN, INSTANT, OPEN_SPRING, rowDelay } from "../../../shared/motion";
 import { usePrefersReducedMotion } from "@/hooks/usePrefersReducedMotion";
-import { useRename } from "@/hooks/useRename";
+import { useRename, type RenameControl } from "@/hooks/useRename";
 import { markKind, StateMark } from "@/components/StateMark";
 import { RenameField } from "@/components/RenameField";
 import { Button } from "@/components/ui/button";
@@ -59,8 +59,8 @@ type RowProps = {
   onOpen: (terminal: string) => Promise<OpenResult>;
   onChat: (key: string) => void;
   onSeen: (agent: AgentRow) => void;
-  onRename?: (key: string, title: string) => Promise<RenameResult>;
-  keyboard?: (take: boolean) => void;
+  rename: RenameControl | null;
+  onStartRename?: (key: string, title: string) => void;
 };
 
 const noKeyboard = () => undefined;
@@ -89,8 +89,8 @@ function sameRow(previous: RowProps, next: RowProps): boolean {
     previous.onOpen === next.onOpen &&
     previous.onChat === next.onChat &&
     previous.onSeen === next.onSeen &&
-    previous.onRename === next.onRename &&
-    previous.keyboard === next.keyboard &&
+    previous.rename === next.rename &&
+    previous.onStartRename === next.onStartRename &&
     previous.focused === next.focused
   );
 }
@@ -104,8 +104,8 @@ const Row = memo(function Row({
   onOpen,
   onChat,
   onSeen,
-  onRename,
-  keyboard = noKeyboard,
+  rename,
+  onStartRename,
 }: RowProps) {
   const id = useId();
   const reduceMotion = usePrefersReducedMotion();
@@ -113,16 +113,7 @@ const Row = memo(function Row({
     pending: false,
     error: null,
   });
-  const rename = useRename(
-    (title) =>
-      onRename
-        ? onRename(agent.key, title)
-        : Promise.resolve({
-            ok: false as const,
-            message: "Renaming isn't available here",
-          }),
-    keyboard,
-  );
+  const editing = rename?.editing ?? false;
   const chatTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   const inFlight = useRef(false);
   const itemRef = useRef<HTMLLIElement>(null);
@@ -157,11 +148,11 @@ const Row = memo(function Row({
   }
 
   function onClick(event: MouseEvent<HTMLLIElement>) {
-    if (rename.editing) return;
+    if (editing) return;
     if (event.target instanceof Element && event.target.closest("button, input")) return;
     if (window.getSelection()?.toString()) return;
     const onTitle =
-      onRename !== undefined &&
+      onStartRename !== undefined &&
       event.target instanceof Element &&
       event.target.closest('[data-slot="row-title"]') !== null;
     if (!onTitle) {
@@ -178,8 +169,8 @@ const Row = memo(function Row({
 
   function startRename() {
     clearTimeout(chatTimer.current);
-    if (!terminal || !onRename) return;
-    rename.start(agent.title);
+    if (!terminal || !onStartRename) return;
+    onStartRename(agent.key, agent.title);
   }
 
   function onKeyDown(event: ReactKeyboardEvent<HTMLLIElement>) {
@@ -215,7 +206,7 @@ const Row = memo(function Row({
       <StateMark kind={markKind(agent.state, agent.failed)} className="mt-px shrink-0" />
       <div className="min-w-0 flex-1">
         <div className="flex items-baseline gap-2">
-          {rename.editing ? (
+          {rename && editing ? (
             <RenameField rename={rename} current={agent.title} className="min-w-0 flex-1" />
           ) : (
             <span
@@ -266,14 +257,14 @@ const Row = memo(function Row({
           </p>
         )}
       </div>
-      {!rename.editing && (
+      {!editing && (
         <div className={`absolute top-2 right-2.5 flex items-center gap-2 ${FADE}`}>
           {!terminal && (
             <span id={`${id}-no-terminal`} className="text-[11px] text-text-3">
               No terminal yet
             </span>
           )}
-          {onRename && (
+          {onStartRename && (
             <Button
               variant="ghost"
               size="icon-xs"
@@ -317,8 +308,9 @@ function Group({
   onOpen,
   onChat,
   onSeen,
-  onRename,
-  keyboard,
+  renaming,
+  rename,
+  onStartRename,
 }: {
   state: AgentState;
   agents: AgentRow[];
@@ -329,8 +321,9 @@ function Group({
   onOpen: (terminal: string) => Promise<OpenResult>;
   onChat: (key: string) => void;
   onSeen: (agent: AgentRow) => void;
-  onRename?: (key: string, title: string) => Promise<RenameResult>;
-  keyboard?: (take: boolean) => void;
+  renaming: string | null;
+  rename: RenameControl;
+  onStartRename?: (key: string, title: string) => void;
 }) {
   if (agents.length === 0) return null;
   return (
@@ -352,8 +345,8 @@ function Group({
             onOpen={onOpen}
             onChat={onChat}
             onSeen={onSeen}
-            onRename={onRename}
-            keyboard={keyboard}
+            rename={agent.key === renaming ? rename : null}
+            onStartRename={onStartRename}
           />
         ))}
       </ul>
@@ -377,8 +370,9 @@ function Body({
   onOpen,
   onChat,
   onSeen,
-  onRename,
-  keyboard,
+  renaming,
+  rename,
+  onStartRename,
 }: {
   view: AgentsView;
   stagger: boolean;
@@ -386,8 +380,9 @@ function Body({
   onOpen: (terminal: string) => Promise<OpenResult>;
   onChat: (key: string) => void;
   onSeen: (agent: AgentRow) => void;
-  onRename?: (key: string, title: string) => Promise<RenameResult>;
-  keyboard?: (take: boolean) => void;
+  renaming: string | null;
+  rename: RenameControl;
+  onStartRename?: (key: string, title: string) => void;
 }) {
   switch (view.status) {
     case "loading":
@@ -421,8 +416,9 @@ function Body({
               onOpen={onOpen}
               onChat={onChat}
               onSeen={onSeen}
-              onRename={onRename}
-              keyboard={keyboard}
+              renaming={renaming}
+              rename={rename}
+              onStartRename={onStartRename}
             />
           ))}
         </LayoutGroup>
@@ -462,6 +458,37 @@ export function AgentList({
   const ref = useRef<HTMLElement>(null);
   const viewport = useRef<HTMLDivElement>(null);
   const restoreTop = useRef(initialScrollTop);
+  const [renaming, setRenaming] = useState<string | null>(null);
+  const renamingKey = useRef<string | null>(null);
+  const onRenameRef = useRef(onRename);
+  onRenameRef.current = onRename;
+  const rename = useRename(
+    (title) =>
+      onRenameRef.current && renamingKey.current !== null
+        ? onRenameRef.current(renamingKey.current, title)
+        : Promise.resolve({
+            ok: false as const,
+            message: "Renaming isn't available here",
+          }),
+    keyboard ?? noKeyboard,
+  );
+  const renameRef = useRef(rename);
+  renameRef.current = rename;
+  const startRename = useCallback((key: string, title: string) => {
+    renamingKey.current = key;
+    setRenaming(key);
+    renameRef.current.start(title);
+  }, []);
+
+  useEffect(() => {
+    if (renaming === null) return;
+    if (!rename.editing) {
+      setRenaming(null);
+      return;
+    }
+    const present = view.status === "ready" && view.agents.some((agent) => agent.key === renaming);
+    if (!present) rename.cancel();
+  });
 
   useLayoutEffect(() => {
     if (restoreTop.current > 0 && viewport.current) viewport.current.scrollTop = restoreTop.current;
@@ -545,8 +572,9 @@ export function AgentList({
           onOpen={onOpen}
           onChat={onChat}
           onSeen={onSeen}
-          onRename={onRename}
-          keyboard={keyboard}
+          renaming={renaming}
+          rename={rename}
+          onStartRename={onRename ? startRename : undefined}
         />
       </ScrollArea>
     </section>
