@@ -68,6 +68,7 @@ const ROW_FIELDS: Record<keyof AgentRow, true> = {
   terminal: true,
   sessionId: true,
   menu: true,
+  agent: true,
 };
 
 const ROW_FIELD_NAMES = Object.keys(ROW_FIELDS) as (keyof AgentRow)[];

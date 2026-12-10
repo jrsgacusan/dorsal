@@ -15,6 +15,7 @@ function agent(state: AgentState, index: number): AgentRow {
     terminal: null,
     sessionId: null,
     menu: false,
+    agent: "claude",
   };
 }
 

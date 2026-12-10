@@ -20,6 +20,7 @@ function row(
     terminal: null,
     sessionId: null,
     menu: false,
+    agent: "claude",
   };
 }
 

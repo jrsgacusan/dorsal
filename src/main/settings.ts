@@ -13,7 +13,12 @@ export const DEFAULT_PLACEMENT: Placement = {
   displayLabel: null,
 };
 
-export type Settings = { placement: Placement; shortcut: string; seen: SeenRecord };
+export type Settings = {
+  placement: Placement;
+  shortcut: string;
+  seen: SeenRecord;
+  menuAnswers: boolean;
+};
 
 export type StoreLike = {
   get<K extends keyof Settings>(key: K): Settings[K];
@@ -30,6 +35,7 @@ const DEFAULTS: Settings = {
   placement: DEFAULT_PLACEMENT,
   shortcut: DEFAULT_SHORTCUT,
   seen: DEFAULT_SEEN,
+  menuAnswers: false,
 };
 
 export function createShortcutSettings(store: StoreLike) {
@@ -38,6 +44,15 @@ export function createShortcutSettings(store: StoreLike) {
     set: (value: string) => store.set("shortcut", value),
     onChange: (listener: (value: string) => void) =>
       store.onDidChange("shortcut", (value) => listener(value ?? DEFAULT_SHORTCUT)),
+  };
+}
+
+export function createMenuSettings(store: StoreLike) {
+  return {
+    get: () => store.get("menuAnswers"),
+    set: (value: boolean) => store.set("menuAnswers", value),
+    onChange: (listener: (value: boolean) => void) =>
+      store.onDidChange("menuAnswers", (value) => listener(value ?? false)),
   };
 }
 
@@ -100,6 +115,7 @@ export function openSettingsStore(): StoreLike {
           required: ["since", "turns"],
           default: DEFAULT_SEEN,
         },
+        menuAnswers: { type: "boolean", default: false },
       },
       watch: true,
       clearInvalidConfig: true,

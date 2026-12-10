@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import {
   createMemoryStore,
+  createMenuSettings,
   createPlacementSettings,
   createShortcutSettings,
   DEFAULT_PLACEMENT,
@@ -24,6 +25,7 @@ function fakeStore(initial: Partial<Settings> = {}) {
     placement: DEFAULT_PLACEMENT,
     shortcut: DEFAULT_SHORTCUT,
     seen: { since: null, turns: {} },
+    menuAnswers: false,
     ...initial,
   };
   const listeners = new Map<keyof Settings, Set<(value?: never) => void>>();
@@ -50,6 +52,21 @@ function fakeStore(initial: Partial<Settings> = {}) {
     },
   };
 }
+
+describe("createMenuSettings", () => {
+  it("menuAnswers defaults to off", () => {
+    expect(createMenuSettings(createMemoryStore()).get()).toBe(false);
+  });
+
+  it("menuAnswers set and onChange", () => {
+    const settings = createMenuSettings(createMemoryStore());
+    const seen: boolean[] = [];
+    settings.onChange((value) => seen.push(value));
+    settings.set(true);
+    expect(settings.get()).toBe(true);
+    expect(seen).toEqual([true]);
+  });
+});
 
 describe("createShortcutSettings", () => {
   it("get returns the stored shortcut", () => {
