@@ -100,7 +100,7 @@ function Turn({
       {turn.role === "user" ? (
         <div
           data-slot="bubble"
-          className="max-w-[300px] rounded-[12px_12px_4px_12px] bg-[#26272D] px-3 py-2 text-[13px]"
+          className="max-w-[300px] rounded-[12px_12px_4px_12px] bg-you px-3 py-2 text-[13px]"
         >
           <ChatMarkdown text={turn.text} onLink={onLink} />
         </div>
@@ -391,7 +391,7 @@ export function ChatView({
       >
         <Body view={view} atBottom={atBottom} instant={reduceMotion} onLink={onLink} sent={sent} />
       </ScrollArea>
-      <div className="border-t border-white/8 px-3 pt-2.5 pb-3">
+      <div className="border-t border-text-1/8 px-3 pt-2.5 pb-3">
         {agent.menu && menu && showsMenu(menu.view) ? (
           <MenuAnswers control={menu} onOpen={() => void open()} opening={opening.pending} />
         ) : agent.menu ? (
@@ -406,7 +406,7 @@ export function ChatView({
               disabled={opening.pending || !terminal}
               aria-busy={opening.pending || undefined}
               onClick={() => void open()}
-              className="bg-[#E9EAEE] text-[12px] text-[#16171B] hover:bg-[#E9EAEE]/85"
+              className="bg-primary text-[12px] text-primary-foreground hover:bg-primary/85"
             >
               <ArrowUpRight aria-hidden="true" />
               Answer in Orca

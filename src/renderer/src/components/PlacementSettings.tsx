@@ -3,7 +3,10 @@ import { Switch } from "@base-ui/react/switch";
 import { Check, ChevronDown, X } from "lucide-react";
 import { useEffect, useRef } from "react";
 import type { Anchor, DisplayOption, Placement } from "../../../shared/layout";
+import type { Appearance, Palette, SystemAppearance } from "../../../shared/theme";
+import { AppearanceSettings } from "@/components/AppearanceSettings";
 import { Button } from "@/components/ui/button";
+import { ScrollArea } from "@/components/ui/scroll-area";
 
 type Change = { anchor: Anchor; displayId: number | null };
 
@@ -101,6 +104,11 @@ export function PlacementSettings({
   onChange,
   menuAnswers,
   onMenuAnswersChange,
+  appearance,
+  system,
+  onAppearanceChange,
+  onDraft,
+  maxHeight,
   onClose,
 }: {
   displays: DisplayOption[];
@@ -108,6 +116,11 @@ export function PlacementSettings({
   onChange: (next: Change) => void;
   menuAnswers: boolean | undefined;
   onMenuAnswersChange: (on: boolean) => void;
+  appearance: Appearance;
+  system: SystemAppearance;
+  onAppearanceChange: (next: Appearance) => void;
+  onDraft: (palette: Palette | null) => void;
+  maxHeight: number;
   onClose: () => void;
 }) {
   const ref = useRef<HTMLElement>(null);
@@ -136,70 +149,81 @@ export function PlacementSettings({
     <section
       ref={ref}
       tabIndex={-1}
-      aria-label="Placement settings"
+      aria-label="Settings"
       className="mx-auto min-h-[300px] w-[400px] text-text-1 outline-hidden"
     >
       <header className="flex h-11 items-center px-3 text-[12.5px] font-medium text-text-2">
-        <h2 className="m-0 text-[12.5px] font-medium">Placement</h2>
+        <h2 className="m-0 text-[12.5px] font-medium">Settings</h2>
         <Button
           variant="ghost"
           size="icon-sm"
-          aria-label="Close placement settings"
+          aria-label="Close settings"
           onClick={onClose}
           className="ml-auto text-text-2"
         >
           <X aria-hidden="true" />
         </Button>
       </header>
-      <div className="flex flex-col gap-4 p-4">
-        <Picker
-          label="Display"
-          items={displayItems(displays)}
-          value={
-            placement ? (placement.displayId === null ? MAIN : String(placement.displayId)) : null
-          }
-          disabled={!placement}
-          onValueChange={(next) => {
-            if (!placement) return;
-            onChange({
-              anchor: placement.anchor,
-              displayId: next === MAIN ? null : Number(next),
-            });
-          }}
-          onOpenChange={track}
-        />
-        <Picker
-          label="Position"
-          items={POSITIONS}
-          value={placement ? placement.anchor : null}
-          disabled={!placement}
-          onValueChange={(next) => {
-            if (!placement) return;
-            onChange({
-              anchor: next === "corner" ? "corner" : "menu-bar",
-              displayId: placement.displayId,
-            });
-          }}
-          onOpenChange={track}
-        />
-        <div className="flex flex-col gap-1.5">
-          <h3 className="m-0 text-[11px] font-semibold tracking-wide text-text-3 uppercase">
-            Menus
+      <ScrollArea style={{ maxHeight }}>
+        <div className="flex flex-col gap-4 p-4">
+          <h3 className="m-0 -mb-2 text-[11px] font-semibold tracking-wide text-text-3 uppercase">
+            Placement
           </h3>
-          <div className="flex items-center justify-between gap-3 text-[13px] text-text-1">
-            <span id="menu-answers-label">Answer Claude menus from Dorsal</span>
-            <Switch.Root
-              aria-labelledby="menu-answers-label"
-              checked={menuAnswers === true}
-              disabled={menuAnswers === undefined}
-              onCheckedChange={(checked) => onMenuAnswersChange(checked)}
-              className="relative h-5 w-9 shrink-0 rounded-full bg-field-line outline-hidden transition-colors focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-offset-2 focus-visible:outline-focus disabled:opacity-50 data-checked:bg-[#E9EAEE]"
-            >
-              <Switch.Thumb className="block size-4 translate-x-0.5 rounded-full bg-text-1 transition-transform data-checked:translate-x-[18px] data-checked:bg-[#16171B]" />
-            </Switch.Root>
+          <Picker
+            label="Display"
+            items={displayItems(displays)}
+            value={
+              placement ? (placement.displayId === null ? MAIN : String(placement.displayId)) : null
+            }
+            disabled={!placement}
+            onValueChange={(next) => {
+              if (!placement) return;
+              onChange({
+                anchor: placement.anchor,
+                displayId: next === MAIN ? null : Number(next),
+              });
+            }}
+            onOpenChange={track}
+          />
+          <Picker
+            label="Position"
+            items={POSITIONS}
+            value={placement ? placement.anchor : null}
+            disabled={!placement}
+            onValueChange={(next) => {
+              if (!placement) return;
+              onChange({
+                anchor: next === "corner" ? "corner" : "menu-bar",
+                displayId: placement.displayId,
+              });
+            }}
+            onOpenChange={track}
+          />
+          <div className="flex flex-col gap-1.5">
+            <h3 className="m-0 text-[11px] font-semibold tracking-wide text-text-3 uppercase">
+              Menus
+            </h3>
+            <div className="flex items-center justify-between gap-3 text-[13px] text-text-1">
+              <span id="menu-answers-label">Answer Claude menus from Dorsal</span>
+              <Switch.Root
+                aria-labelledby="menu-answers-label"
+                checked={menuAnswers === true}
+                disabled={menuAnswers === undefined}
+                onCheckedChange={(checked) => onMenuAnswersChange(checked)}
+                className="relative h-5 w-9 shrink-0 rounded-full bg-field-line outline-hidden transition-colors focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-offset-2 focus-visible:outline-focus disabled:opacity-50 data-checked:bg-accent"
+              >
+                <Switch.Thumb className="block size-4 translate-x-0.5 rounded-full bg-text-1 transition-transform data-checked:translate-x-[18px] data-checked:bg-tab" />
+              </Switch.Root>
+            </div>
           </div>
+          <AppearanceSettings
+            appearance={appearance}
+            system={system}
+            onChange={onAppearanceChange}
+            onDraft={onDraft}
+          />
         </div>
-      </div>
+      </ScrollArea>
     </section>
   );
 }

@@ -1,0 +1,98 @@
+import { act, cleanup, renderHook } from "@testing-library/react";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { DEFAULT_APPEARANCE, PRESETS } from "../../../shared/theme";
+import type { AppearanceState, Palette } from "../../../shared/theme";
+import { useTheme } from "./useTheme";
+
+type Options = { onData: (state: AppearanceState) => void };
+
+const captured = vi.hoisted(() => ({ options: undefined as unknown }));
+
+vi.mock("@/lib/trpc", () => ({
+  useTRPC: () => ({
+    appearance: {
+      onChange: {
+        subscriptionOptions: (_input: unknown, options: unknown) => {
+          captured.options = options;
+          return { options };
+        },
+      },
+    },
+  }),
+}));
+
+vi.mock("@trpc/tanstack-react-query", () => ({
+  useSubscription: () => undefined,
+}));
+
+const DARK: AppearanceState = {
+  appearance: DEFAULT_APPEARANCE,
+  system: { dark: true, accent: null },
+};
+
+function push(state: AppearanceState) {
+  act(() => (captured.options as Options).onData(state));
+}
+
+function token(name: string): string {
+  return document.documentElement.style.getPropertyValue(name);
+}
+
+beforeEach(() => {
+  captured.options = undefined;
+  document.documentElement.removeAttribute("style");
+  vi.spyOn(console, "error").mockImplementation(() => undefined);
+});
+
+afterEach(() => {
+  cleanup();
+  vi.restoreAllMocks();
+});
+
+describe("useTheme", () => {
+  it("returns null until the first state arrives", () => {
+    const { result } = renderHook(() => useTheme(null));
+    expect(result.current).toBeNull();
+    expect(token("--color-tab")).toBe("");
+    push(DARK);
+    expect(result.current).toEqual(DARK);
+  });
+
+  it("writes the preset tokens onto the root", () => {
+    renderHook(() => useTheme(null));
+    push(DARK);
+    expect(token("--color-tab")).toBe("#0a0a0b");
+    push({ ...DARK, appearance: { ...DEFAULT_APPEARANCE, preset: "graphite" } });
+    expect(token("--color-tab")).toBe("#1b1c1f");
+  });
+
+  it("a draft palette wins over the saved theme", () => {
+    const draft: Palette = { ...(PRESETS[0] as (typeof PRESETS)[number]).dark, bg: "#123456" };
+    const { rerender } = renderHook(({ palette }) => useTheme(palette), {
+      initialProps: { palette: null as Palette | null },
+    });
+    push(DARK);
+    expect(token("--color-tab")).toBe("#0a0a0b");
+    rerender({ palette: draft });
+    expect(token("--color-tab")).toBe("#123456");
+    rerender({ palette: null });
+    expect(token("--color-tab")).toBe("#0a0a0b");
+  });
+
+  it("system mode follows system.dark", () => {
+    renderHook(() => useTheme(null));
+    push({
+      appearance: { ...DEFAULT_APPEARANCE, mode: "system" },
+      system: { dark: false, accent: null },
+    });
+    expect(token("--color-tab")).toBe("#f7f7f9");
+  });
+
+  it("sets color-scheme", () => {
+    renderHook(() => useTheme(null));
+    push(DARK);
+    expect(document.documentElement.style.colorScheme).toBe("dark");
+    push({ ...DARK, appearance: { ...DEFAULT_APPEARANCE, mode: "light" } });
+    expect(document.documentElement.style.colorScheme).toBe("light");
+  });
+});

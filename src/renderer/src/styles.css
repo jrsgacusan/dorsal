@@ -17,6 +17,12 @@
   --color-amber-counter-bg: #241803;
   --color-focus: #8fb4ff;
   --color-done: #71747d;
+  --color-working: #6b97f2;
+  --color-needs: #f5b544;
+  --color-turn: #b4b6be;
+  --color-failed: #ee7c73;
+  --color-accent: #8fb4ff;
+  --color-code: #2a2b31;
 
   --color-background: #16171b;
   --color-foreground: #f2f2f5;
