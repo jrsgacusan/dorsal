@@ -15,6 +15,8 @@ import type { VisibilityState } from "../../../shared/visibility";
 import {
   CLOSE_EASING,
   CLOSE_MS,
+  COLLAPSE_CONTENT_FADE,
+  COLLAPSE_CONTENT_MS,
   CLOSE_SPRING,
   FADE_IN,
   FADE_OUT,
@@ -43,6 +45,8 @@ import { PULSE, shouldPulse } from "@/lib/nudge";
 import { countStates } from "@/lib/summary";
 
 const SETTINGS_CHROME = 68;
+const CONTROL =
+  'button, a, input, textarea, select, li, [role="button"], [tabindex]:not([tabindex="-1"])';
 
 type Mode = "pill" | "nudge" | "list" | "settings" | "chat";
 
@@ -160,13 +164,17 @@ export function Overlay({
 }) {
   const [mode, setMode] = useState<Mode>("pill");
   const reduceMotion = usePrefersReducedMotion();
+  const reduceMotionRef = useRef(reduceMotion);
+  reduceMotionRef.current = reduceMotion;
   const [scope, animateScope] = useAnimate<HTMLDivElement>();
   const [pulseScope, animatePulse] = useAnimate<HTMLDivElement>();
   const [focusKey, setFocusKey] = useState<string | null>(null);
   const pulsed = useRef(new Set<string>());
-  const { recheck } = useClickThrough(setInteractive);
+  const { recheck, follow } = useClickThrough(setInteractive);
   const recheckRef = useRef(recheck);
   recheckRef.current = recheck;
+  const followRef = useRef(follow);
+  followRef.current = follow;
 
   const setExpandedRef = useRef(setExpanded);
   setExpandedRef.current = setExpanded;
@@ -199,12 +207,56 @@ export function Overlay({
 
   useEffect(() => () => clearTimeout(openingTimer.current), []);
 
+  const keyboardHeld = useRef(false);
+  const setKeyboardRef = useRef(setKeyboard);
+  setKeyboardRef.current = setKeyboard;
+  const holdKeyboard = useCallback((take: boolean) => {
+    keyboardHeld.current = take;
+    setKeyboardRef.current(take);
+  }, []);
+
+  const [leaving, setLeaving] = useState(false);
+  const leavingRef = useRef(false);
+  const contentTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  const landTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+
+  const releasePending = useRef(false);
+  const landing = useRef(false);
+
+  function cancelCollapse(release: boolean) {
+    clearTimeout(contentTimer.current);
+    clearTimeout(landTimer.current);
+    if (landing.current) {
+      landing.current = false;
+      if (release && keyboardHeld.current) holdKeyboard(false);
+    }
+    if (releasePending.current) {
+      releasePending.current = false;
+      if (release) setExpandedRef.current(false);
+    }
+    if (!leavingRef.current) return;
+    leavingRef.current = false;
+    setLeaving(false);
+  }
+
+  useEffect(
+    () => () => {
+      clearTimeout(contentTimer.current);
+      clearTimeout(landTimer.current);
+      if (releasePending.current) setExpandedRef.current(false);
+    },
+    [],
+  );
+
   function show(next: Mode) {
     if (next === "pill") {
       finishOpening();
       listScrollTop.current = 0;
       returningFromChat.current = false;
-    } else startOpening();
+    } else {
+      cancelCollapse(!takesKeyboard(next));
+      startOpening();
+    }
     setMode(next);
   }
 
@@ -219,16 +271,8 @@ export function Overlay({
   const modeRef = useRef(mode);
   modeRef.current = mode;
 
-  const keyboardHeld = useRef(false);
-  const setKeyboardRef = useRef(setKeyboard);
-  setKeyboardRef.current = setKeyboard;
-  const holdKeyboard = useCallback((take: boolean) => {
-    keyboardHeld.current = take;
-    setKeyboardRef.current(take);
-  }, []);
-
   useEffect(() => {
-    if (mode !== "pill" || !keyboardHeld.current) return;
+    if (mode !== "pill" || !keyboardHeld.current || landing.current) return;
     holdKeyboard(false);
   }, [mode, holdKeyboard]);
 
@@ -263,7 +307,7 @@ export function Overlay({
   }, [chatSession]);
 
   function openChat(key: string) {
-    if (modeRef.current !== "list" || view.status !== "ready") return;
+    if (modeRef.current !== "list" || leavingRef.current || view.status !== "ready") return;
     const target = view.agents.find((agent) => agent.key === key);
     if (!target?.sessionId) return;
     lastChatAgent.current = target;
@@ -277,13 +321,37 @@ export function Overlay({
     setMode("list");
   }
 
+  function collapse() {
+    if (modeRef.current === "pill" || leavingRef.current) return;
+    const wasTaking = takesKeyboard(modeRef.current);
+    leavingRef.current = true;
+    setLeaving(true);
+    contentTimer.current = setTimeout(() => {
+      leavingRef.current = false;
+      setLeaving(false);
+      show("pill");
+      releasePending.current = wasTaking;
+      landing.current = true;
+      landTimer.current = setTimeout(
+        () => {
+          releasePending.current = false;
+          landing.current = false;
+          if (keyboardHeld.current) holdKeyboard(false);
+          if (wasTaking) setExpandedRef.current(false);
+        },
+        reduceMotionRef.current ? 0 : CLOSE_MS,
+      );
+    }, COLLAPSE_CONTENT_MS);
+  }
+
   function collapseList() {
     if (modeRef.current !== "list") return;
-    change("pill");
+    collapse();
   }
 
   const { visible, seq } = visibility;
   useEffect(() => {
+    cancelCollapse(true);
     recheckRef.current();
     if (!visible || modeRef.current === "pill") return;
     const wasTaking = takesKeyboard(modeRef.current);
@@ -291,17 +359,28 @@ export function Overlay({
     if (wasTaking) setExpandedRef.current(false);
   }, [visible, seq]);
 
+  const lastNudge = useRef(nudge);
+  if (nudge) lastNudge.current = nudge;
+  const shownNudge = nudge ?? (leaving ? lastNudge.current : null);
   const nudgeId = nudge?.id ?? null;
   const nudgeIdRef = useRef(nudgeId);
   nudgeIdRef.current = nudgeId;
 
+  const nudgeShownFor = useRef<string | null>(null);
+
   useEffect(() => {
     if (nudgeId === null) {
-      if (modeRef.current === "nudge") show("pill");
+      nudgeShownFor.current = null;
+      if (modeRef.current === "nudge" && !leavingRef.current) show("pill");
       return;
     }
-    if (!visible || modeRef.current !== "pill") return;
+    if (!visible) {
+      nudgeShownFor.current = null;
+      return;
+    }
+    if (modeRef.current !== "pill" || nudgeShownFor.current === nudgeId) return;
     if (!shouldPulse(nudgeId, pulsed.current, reduceMotion) || pulseScope.current === null) {
+      nudgeShownFor.current = nudgeId;
       show("nudge");
       return;
     }
@@ -314,7 +393,10 @@ export function Overlay({
     );
     const finish = () => {
       if (cancelled) return;
-      if (modeRef.current === "pill" && nudgeIdRef.current === nudgeId) show("nudge");
+      if (modeRef.current === "pill" && nudgeIdRef.current === nudgeId) {
+        nudgeShownFor.current = nudgeId;
+        show("nudge");
+      }
     };
     Promise.resolve(controls).then(finish, (error: unknown) => {
       console.error("nudge pulse failed", error);
@@ -324,11 +406,11 @@ export function Overlay({
       cancelled = true;
       controls.cancel();
     };
-  }, [nudgeId, visible, reduceMotion]);
+  }, [nudgeId, visible, reduceMotion, mode]);
 
   useEffect(() => {
-    const timer = setTimeout(() => recheckRef.current(), OPENING_MS);
-    return () => clearTimeout(timer);
+    recheckRef.current();
+    followRef.current(OPENING_MS);
   }, [mode]);
 
   const relocated = useRef(0);
@@ -414,7 +496,7 @@ export function Overlay({
 
   function dismissNudge() {
     onDismissNudge();
-    change("pill");
+    collapse();
   }
 
   function togglePill() {
@@ -449,11 +531,15 @@ export function Overlay({
               className="relative w-fit bg-tab"
               style={shapeStyle(layout, mode)}
               transition={shapeTransition}
+              onLayoutAnimationStart={() => followRef.current(OPENING_MS)}
               onLayoutAnimationComplete={completeLayout}
               onClickCapture={(event) => {
                 if (!opening.current || modeRef.current === "nudge") return;
+                if (event.target instanceof Element && event.target.closest(CONTROL) !== null) {
+                  return;
+                }
                 event.stopPropagation();
-                change("pill");
+                collapse();
               }}
             >
               {layout.shape !== "capsule" && (
@@ -488,19 +574,21 @@ export function Overlay({
                   />
                 </>
               )}
-              <div className="relative overflow-hidden rounded-[inherit]">
+              <div className="relative overflow-clip rounded-[inherit]">
                 <LayoutGroup>
                   <AnimatePresence mode="popLayout" initial={false}>
                     <motion.div
                       key={mode === "chat" ? "list" : mode}
                       data-slot="content"
+                      inert={leaving}
                       layout
                       transition={shapeTransition}
                       initial={{ opacity: 0 }}
-                      animate={{
-                        opacity: 1,
-                        transition: mode === "pill" ? PILL_FADE_IN : FADE_IN,
-                      }}
+                      animate={
+                        leaving
+                          ? { opacity: 0, transition: COLLAPSE_CONTENT_FADE }
+                          : { opacity: 1, transition: mode === "pill" ? PILL_FADE_IN : FADE_IN }
+                      }
                       exit={{ opacity: 0, transition: FADE_OUT }}
                     >
                       {mode === "settings" && (
@@ -515,7 +603,7 @@ export function Overlay({
                           onAppearanceChange={onAppearanceChange}
                           onDraft={onDraft}
                           maxHeight={layout.maxHeight - SETTINGS_CHROME}
-                          onClose={() => change("pill")}
+                          onClose={collapse}
                         />
                       )}
                       {mode === "list" && (
@@ -531,6 +619,7 @@ export function Overlay({
                           onRename={onRename}
                           keyboard={holdKeyboard}
                           focusKey={focusKey}
+                          leaving={leaving}
                           entrance={!returningFromChat.current}
                           initialScrollTop={listScrollTop.current}
                           onScrollTopChange={(top) => {
@@ -553,12 +642,12 @@ export function Overlay({
                           onRename={onRename}
                         />
                       )}
-                      {mode === "nudge" && nudge && (
+                      {mode === "nudge" && shownNudge && (
                         <Nudge
-                          agent={nudge.agent}
+                          agent={shownNudge.agent}
                           count={needs}
                           now={now}
-                          onShow={() => showInList(nudge.agent)}
+                          onShow={() => showInList(shownNudge.agent)}
                           onDismiss={dismissNudge}
                           replies={replies}
                           keyboard={holdKeyboard}

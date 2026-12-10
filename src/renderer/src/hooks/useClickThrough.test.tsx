@@ -5,12 +5,15 @@ import { useClickThrough } from "./useClickThrough";
 function Harness({
   setInteractive,
   onRecheck,
+  onFollow,
 }: {
   setInteractive: (interactive: boolean) => void;
   onRecheck?: (recheck: () => void) => void;
+  onFollow?: (follow: (ms: number) => void) => void;
 }) {
-  const { recheck } = useClickThrough(setInteractive);
+  const { recheck, follow } = useClickThrough(setInteractive);
   onRecheck?.(recheck);
+  onFollow?.(follow);
   return (
     <div>
       <div data-interactive data-testid="shape">
@@ -24,6 +27,8 @@ function Harness({
 afterEach(() => {
   cleanup();
   vi.restoreAllMocks();
+  vi.useRealTimers();
+  Reflect.deleteProperty(document, "elementFromPoint");
 });
 
 describe("useClickThrough", () => {
@@ -126,5 +131,153 @@ describe("useClickThrough", () => {
     document.body.appendChild(shape);
     fireEvent.pointerMove(shape);
     expect(setInteractive).not.toHaveBeenCalled();
+  });
+
+  it("follow rechecks every frame until the window ends", () => {
+    vi.useFakeTimers({
+      toFake: [
+        "setTimeout",
+        "clearTimeout",
+        "requestAnimationFrame",
+        "cancelAnimationFrame",
+        "performance",
+      ],
+    });
+    const elementFromPoint = vi.fn().mockReturnValue(null);
+    Object.defineProperty(document, "elementFromPoint", {
+      value: elementFromPoint,
+      configurable: true,
+    });
+    let follow: (ms: number) => void = () => undefined;
+    render(
+      <Harness
+        setInteractive={vi.fn()}
+        onFollow={(next) => {
+          follow = next;
+        }}
+      />,
+    );
+    fireEvent.pointerMove(document.body, { clientX: 1, clientY: 2 });
+    elementFromPoint.mockClear();
+    act(() => follow(32));
+    expect(elementFromPoint).not.toHaveBeenCalled();
+    act(() => {
+      vi.advanceTimersByTime(16);
+    });
+    expect(elementFromPoint).toHaveBeenCalledTimes(1);
+    act(() => {
+      vi.advanceTimersByTime(16);
+    });
+    expect(elementFromPoint).toHaveBeenCalledTimes(2);
+    act(() => {
+      vi.advanceTimersByTime(700);
+    });
+    expect(elementFromPoint).toHaveBeenCalledTimes(2);
+  });
+
+  it("follow restarts its window when called again", () => {
+    vi.useFakeTimers({
+      toFake: [
+        "setTimeout",
+        "clearTimeout",
+        "requestAnimationFrame",
+        "cancelAnimationFrame",
+        "performance",
+      ],
+    });
+    const elementFromPoint = vi.fn().mockReturnValue(null);
+    Object.defineProperty(document, "elementFromPoint", {
+      value: elementFromPoint,
+      configurable: true,
+    });
+    let follow: (ms: number) => void = () => undefined;
+    render(
+      <Harness
+        setInteractive={vi.fn()}
+        onFollow={(next) => {
+          follow = next;
+        }}
+      />,
+    );
+    fireEvent.pointerMove(document.body, { clientX: 1, clientY: 2 });
+    elementFromPoint.mockClear();
+    act(() => follow(32));
+    act(() => {
+      vi.advanceTimersByTime(32);
+    });
+    act(() => follow(32));
+    act(() => {
+      vi.advanceTimersByTime(700);
+    });
+    expect(elementFromPoint).toHaveBeenCalledTimes(4);
+  });
+
+  it("does not become interactive from a stale point after the pointer leaves", () => {
+    vi.useFakeTimers({
+      toFake: [
+        "setTimeout",
+        "clearTimeout",
+        "requestAnimationFrame",
+        "cancelAnimationFrame",
+        "performance",
+      ],
+    });
+    const setInteractive = vi.fn();
+    let follow: (ms: number) => void = () => undefined;
+    const { container } = render(
+      <Harness
+        setInteractive={setInteractive}
+        onFollow={(next) => {
+          follow = next;
+        }}
+      />,
+    );
+    const shape = container.querySelector("[data-testid='shape']") as HTMLElement;
+    const elementFromPoint = vi.fn().mockReturnValue(shape);
+    Object.defineProperty(document, "elementFromPoint", {
+      value: elementFromPoint,
+      configurable: true,
+    });
+    fireEvent.pointerMove(shape, { clientX: 5, clientY: 6 });
+    fireEvent.mouseLeave(document.documentElement);
+    act(() => follow(100));
+    act(() => {
+      vi.advanceTimersByTime(16);
+    });
+    expect(setInteractive).toHaveBeenLastCalledWith(false);
+  });
+
+  it("follow stops rechecking after unmount", () => {
+    vi.useFakeTimers({
+      toFake: [
+        "setTimeout",
+        "clearTimeout",
+        "requestAnimationFrame",
+        "cancelAnimationFrame",
+        "performance",
+      ],
+    });
+    const elementFromPoint = vi.fn().mockReturnValue(null);
+    Object.defineProperty(document, "elementFromPoint", {
+      value: elementFromPoint,
+      configurable: true,
+    });
+    let follow: (ms: number) => void = () => undefined;
+    const { unmount } = render(
+      <Harness
+        setInteractive={vi.fn()}
+        onFollow={(next) => {
+          follow = next;
+        }}
+      />,
+    );
+    fireEvent.pointerMove(document.body, { clientX: 1, clientY: 2 });
+    elementFromPoint.mockClear();
+    act(() => follow(640));
+    unmount();
+    act(() => {
+      vi.advanceTimersByTime(700);
+    });
+    expect(elementFromPoint).not.toHaveBeenCalled();
   });
 });

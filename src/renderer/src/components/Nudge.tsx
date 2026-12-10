@@ -1,11 +1,12 @@
 import { ArrowUpRight, ChevronUp } from "lucide-react";
-import { useRef, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 import type { AgentRow, OpenResult } from "../../../shared/agents";
 import { Mascot } from "@/components/Mascot";
 import { Badge } from "@/components/Pill";
 import { ReplyBox } from "@/components/ReplyBox";
 import { StateMark } from "@/components/StateMark";
 import { Button } from "@/components/ui/button";
+import { plainText } from "@/lib/plainText";
 import { relativeTime } from "@/lib/relativeTime";
 import type { ReplyStore } from "@/lib/replies";
 
@@ -33,6 +34,7 @@ export function Nudge({
     error: null,
   });
   const inFlight = useRef(false);
+  const preview = useMemo(() => plainText(agent.lastMessage), [agent.lastMessage]);
   const terminal = agent.terminal;
   const menu = agent.menu;
 
@@ -79,9 +81,9 @@ export function Nudge({
               <span className="ml-auto shrink-0 text-[11px] text-text-3 tabular-nums">{time}</span>
             )}
           </div>
-          {agent.lastMessage && (
+          {preview && (
             <p className="m-0 line-clamp-3 text-[12.5px] leading-[17px] text-text-2 select-text">
-              {agent.lastMessage}
+              {preview}
             </p>
           )}
           <div className="mt-2.5">

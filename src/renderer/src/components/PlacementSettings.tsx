@@ -129,7 +129,7 @@ export function PlacementSettings({
   closeRef.current = onClose;
 
   useEffect(() => {
-    ref.current?.focus();
+    ref.current?.focus({ preventScroll: true });
   }, []);
 
   useEffect(() => {

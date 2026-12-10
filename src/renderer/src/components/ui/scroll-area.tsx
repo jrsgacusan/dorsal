@@ -22,6 +22,7 @@ export function ScrollArea({
   return (
     <ScrollAreaPrimitive.Root data-slot="scroll-area" className={cn("relative", className)}>
       <ScrollAreaPrimitive.Viewport
+        data-slot="scroll-viewport"
         ref={viewportRef}
         onScroll={onViewportScroll}
         style={style}
