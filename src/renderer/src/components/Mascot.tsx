@@ -1,10 +1,9 @@
 import { AnimatePresence, motion } from "motion/react";
-import type { ReactNode } from "react";
-import { FADE_OUT } from "../../../shared/motion";
+import type { ReactElement } from "react";
+import { FADE_OUT, MASCOT_ENTER } from "../../../shared/motion";
+import { MARK_COLOR } from "./StateMark";
 import { usePrefersReducedMotion } from "@/hooks/usePrefersReducedMotion";
 import type { Mood } from "@/lib/mood";
-
-export const MASCOT_ENTER = { duration: 0.3, ease: "easeOut" } as const;
 
 const FIN = "M6 17.5C7.6 12.4 10.6 6.9 16.6 5.2c-1.2 4.2-.6 8.7 2.4 12.3Z";
 const FIN_LOW = "M8.4 19.5c1-2.8 3-5.6 6.4-6.6-.6 2.3-.2 4.5 1.6 6.6Z";
@@ -12,23 +11,33 @@ const WAVE = "M2.5 19.5c1.6-1.2 3.2-1.2 4.8 0s3.2 1.2 4.8 0 3.2-1.2 4.8 0 3.2 1.
 const WAKE = "M1.8 13.4h2.6M1.4 10.4h2.2";
 
 const COLORS: Record<Mood, string> = {
-  busy: "#6B97F2",
-  "needs-you": "#F5B544",
-  done: "#B4B6BE",
-  off: "#71747D",
+  busy: MARK_COLOR.working,
+  "needs-you": MARK_COLOR["needs-you"],
+  done: MARK_COLOR["your-turn"],
+  off: MARK_COLOR.done,
 };
 
 function Wave({ color }: { color: string }) {
-  return <path d={WAVE} stroke={color} strokeWidth="1.5" strokeLinecap="round" fill="none" />;
+  return (
+    <path
+      data-part="wave"
+      d={WAVE}
+      stroke={color}
+      strokeWidth="1.5"
+      strokeLinecap="round"
+      fill="none"
+    />
+  );
 }
 
-function drawing(mood: Mood): ReactNode {
+function drawing(mood: Mood): ReactElement {
   const color = COLORS[mood];
   switch (mood) {
     case "busy":
       return (
         <>
           <path data-part="fin" d={FIN} fill={color} transform="rotate(-8 12 17)" />
+          <Wave color={color} />
           <path
             data-part="wake"
             d={WAKE}

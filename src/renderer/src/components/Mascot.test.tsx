@@ -3,7 +3,10 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import type { Mood } from "@/lib/mood";
 import { Mascot } from "./Mascot";
 
+let savedAnimate: PropertyDescriptor | undefined;
+
 function withoutWebAnimations() {
+  savedAnimate = Object.getOwnPropertyDescriptor(Element.prototype, "animate");
   vi.stubGlobal("Animation", undefined);
   Object.defineProperty(Element.prototype, "animate", { value: undefined, configurable: true });
 }
@@ -18,10 +21,17 @@ function stubMatchMedia(matches: boolean) {
     "matchMedia",
     vi.fn(() => query),
   );
+  return (next: boolean) => {
+    query.matches = next;
+    for (const [, listener] of query.addEventListener.mock.calls) listener({ matches: next });
+  };
 }
 
 afterEach(() => {
   cleanup();
+  if (savedAnimate) Object.defineProperty(Element.prototype, "animate", savedAnimate);
+  else Reflect.deleteProperty(Element.prototype, "animate");
+  savedAnimate = undefined;
   vi.unstubAllGlobals();
 });
 
@@ -33,15 +43,18 @@ const PARTS: Array<[Mood, string | null]> = [
 ];
 
 describe("Mascot", () => {
-  it("renders the mood it is given", () => {
+  it.each(PARTS)("renders the %s drawing", (mood, part) => {
     stubMatchMedia(false);
-    for (const [mood, part] of PARTS) {
-      const { container, unmount } = render(<Mascot mood={mood} />);
-      const slot = container.querySelector('[data-slot="mascot"]');
-      expect(slot?.getAttribute("data-mood")).toBe(mood);
-      if (part) expect(container.querySelector(`[data-part="${part}"]`)).not.toBeNull();
-      unmount();
-    }
+    const { container } = render(<Mascot mood={mood} />);
+    const slot = container.querySelector('[data-slot="mascot"]');
+    expect(slot?.getAttribute("data-mood")).toBe(mood);
+    if (part) expect(container.querySelector(`[data-part="${part}"]`)).not.toBeNull();
+  });
+
+  it.each(["busy", "needs-you", "done", "off"] as const)("draws the wave for %s", (mood) => {
+    stubMatchMedia(false);
+    const { container } = render(<Mascot mood={mood} />);
+    expect(container.querySelector('[data-part="wave"]')).not.toBeNull();
   });
 
   it("does not animate on first mount", () => {
@@ -76,5 +89,17 @@ describe("Mascot", () => {
     const slot = container.querySelector('[data-slot="mascot"]') as HTMLElement;
     expect(slot.querySelectorAll("svg")).toHaveLength(1);
     expect(slot.querySelector('[data-part="alert"]')).not.toBeNull();
+    expect(slot.querySelector("svg")?.getAttribute("style")).toBeNull();
+  });
+
+  it("swaps instantly after Reduce Motion turns on while running", () => {
+    const change = stubMatchMedia(false);
+    const { container, rerender } = render(<Mascot mood="busy" />);
+    act(() => change(true));
+    rerender(<Mascot mood="needs-you" />);
+    const slot = container.querySelector('[data-slot="mascot"]') as HTMLElement;
+    expect(slot.querySelectorAll("svg")).toHaveLength(1);
+    expect(slot.querySelector('[data-part="alert"]')).not.toBeNull();
+    expect(slot.querySelector("svg")?.getAttribute("style")).toBeNull();
   });
 });
