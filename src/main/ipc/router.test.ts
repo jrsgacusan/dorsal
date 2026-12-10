@@ -87,6 +87,13 @@ function setup(
     events: layoutEvents,
   };
   const orca = {
+    closeTerminal: vi.fn(
+      async (
+        _handle: string,
+      ): Promise<{ ok: true } | { ok: false; kind: "spawn"; message: string }> => ({
+        ok: true,
+      }),
+    ),
     openTerminal: vi.fn(
       async (): Promise<{ ok: true } | { ok: false; kind: "orca"; message: string }> => ({
         ok: true,
@@ -277,6 +284,68 @@ describe("app router", () => {
     expect(await createCaller({}).agents.open({ terminal: "term_a" })).toEqual({
       ok: false,
       message: "terminal_handle_stale",
+    });
+  });
+
+  describe("close", () => {
+    const withRow = (overrides: Partial<AgentRow> = {}): AgentsView => ({
+      status: "ready",
+      agents: [{ ...agent("term_a"), key: "a", ...overrides }],
+      at: 1,
+    });
+
+    it("closes the row's own terminal and refreshes", async () => {
+      const { createCaller, orca, refresh } = setup(withRow());
+      expect(await createCaller({}).agents.close({ key: "a" })).toEqual({ ok: true });
+      expect(orca.closeTerminal).toHaveBeenCalledTimes(1);
+      expect(orca.closeTerminal).toHaveBeenCalledWith("term_a");
+      expect(refresh).toHaveBeenCalled();
+    });
+
+    it("refuses an unknown key", async () => {
+      const { createCaller, orca } = setup(withRow());
+      expect(await createCaller({}).agents.close({ key: "zzz" })).toEqual({
+        ok: false,
+        message: "That agent is no longer in Orca",
+      });
+      expect(orca.closeTerminal).not.toHaveBeenCalled();
+    });
+
+    it("refuses a row with no terminal", async () => {
+      const { createCaller, orca } = setup(withRow({ terminal: null }));
+      expect(await createCaller({}).agents.close({ key: "a" })).toEqual({
+        ok: false,
+        message: "That agent has no terminal yet",
+      });
+      expect(orca.closeTerminal).not.toHaveBeenCalled();
+    });
+
+    it("refuses when Orca is not ready", async () => {
+      const { createCaller, orca } = setup({ status: "loading" });
+      expect(await createCaller({}).agents.close({ key: "a" })).toEqual({
+        ok: false,
+        message: "Orca isn't ready yet. Try again in a moment",
+      });
+      expect(orca.closeTerminal).not.toHaveBeenCalled();
+    });
+
+    it("passes Orca's failure through and still refreshes", async () => {
+      const { createCaller, orca, refresh } = setup(withRow());
+      orca.closeTerminal.mockResolvedValueOnce({
+        ok: false,
+        kind: "spawn",
+        message: "Orca CLI failed",
+      });
+      expect(await createCaller({}).agents.close({ key: "a" })).toEqual({
+        ok: false,
+        message: "Orca CLI failed",
+      });
+      expect(refresh).toHaveBeenCalled();
+    });
+
+    it("rejects an empty key", async () => {
+      const { createCaller } = setup(withRow());
+      await expect(createCaller({}).agents.close({ key: "" })).rejects.toThrow();
     });
   });
 
