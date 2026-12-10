@@ -6,7 +6,8 @@ coverage/
 test-results/
 playwright-report/
 .worktrees/
-docs/
+/docs/*
+!/docs/assets/
 /.superpowers/
 *.log
 .DS_Store
