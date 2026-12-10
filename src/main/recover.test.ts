@@ -1,8 +1,12 @@
+import type { RenderProcessGoneDetails } from "electron";
 import { EventEmitter } from "node:events";
 import { describe, expect, it, vi } from "vitest";
-import { watchRenderer } from "./recover";
+import { MAX_QUICK_CRASHES, watchRenderer } from "./recover";
 
-type Listener = (event: unknown, details: { reason: string; exitCode: number }) => void;
+type Listener = (
+  event: unknown,
+  details: { reason: RenderProcessGoneDetails["reason"]; exitCode: number },
+) => void;
 
 function setup() {
   const emitter = new EventEmitter();
@@ -31,7 +35,7 @@ function setup() {
       return { cancel };
     },
   });
-  const crash = (reason = "crashed") =>
+  const crash = (reason: RenderProcessGoneDetails["reason"] = "crashed") =>
     emitter.emit("render-process-gone", {}, { reason, exitCode: 1 });
   return { emitter, state, reload, onReload, log, scheduled, dispose, crash };
 }
@@ -94,5 +98,70 @@ describe("watchRenderer", () => {
     expect(emitter.listenerCount("render-process-gone")).toBe(0);
     crash();
     expect(scheduled).toHaveLength(1);
+  });
+
+  it("logs and keeps watching when reload throws", () => {
+    const { crash, scheduled, reload, log, state } = setup();
+    reload.mockImplementationOnce(() => {
+      throw new Error("gone");
+    });
+    crash();
+    expect(() => scheduled[0]?.fn()).not.toThrow();
+    expect(log).toHaveBeenCalledWith(expect.stringContaining("renderer reload failed: gone"));
+    state.clock = 60000;
+    crash();
+    expect(scheduled).toHaveLength(2);
+  });
+
+  it("logs when onReload throws", () => {
+    const { crash, scheduled, onReload, log } = setup();
+    onReload.mockImplementationOnce(() => {
+      throw new Error("hook");
+    });
+    crash();
+    expect(() => scheduled[0]?.fn()).not.toThrow();
+    expect(log).toHaveBeenCalledWith(expect.stringContaining("renderer reload failed"));
+  });
+
+  it("stops after five quick crashes", () => {
+    const { crash, scheduled, reload, log, state } = setup();
+    for (let i = 0; i < MAX_QUICK_CRASHES; i += 1) {
+      crash();
+      scheduled[i]?.fn();
+      state.clock += 1000;
+    }
+    expect(reload).toHaveBeenCalledTimes(5);
+    crash();
+    expect(scheduled).toHaveLength(5);
+    expect(log).toHaveBeenCalledWith(
+      expect.stringContaining("renderer keeps crashing, giving up after 5 reloads"),
+    );
+  });
+
+  it("a crash after a quiet window resets the count", () => {
+    const { crash, scheduled, state } = setup();
+    for (let i = 0; i < 4; i += 1) {
+      crash();
+      scheduled[i]?.fn();
+      state.clock += 1000;
+    }
+    state.clock += 20000;
+    crash();
+    expect(scheduled[4]?.ms).toBe(500);
+    scheduled[4]?.fn();
+    state.clock += 1000;
+    for (let i = 5; i < 9; i += 1) {
+      crash();
+      expect(scheduled).toHaveLength(i + 1);
+      scheduled[i]?.fn();
+      state.clock += 1000;
+    }
+  });
+
+  it("logs a crash that arrives while a reload is pending", () => {
+    const { crash, log } = setup();
+    crash();
+    crash();
+    expect(log).toHaveBeenCalledWith(expect.stringContaining("already reloading"));
   });
 });
