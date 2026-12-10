@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { ORCA_COMMANDS } from "./commands";
+import { menuEnterArgs, menuKeyArgs, ORCA_COMMANDS, screenReadArgs } from "./commands";
 import { createOrcaRunner, type ExecFileLike } from "./run";
 
 function fixture(name: string): string {
@@ -425,5 +425,91 @@ describe("readAgent", () => {
       message: "Orca CLI not found",
     });
     expect(exec.calls).toHaveLength(0);
+  });
+});
+
+describe("menu terminal calls", () => {
+  const sent =
+    '{"ok":true,"result":{"send":{"handle":"term_menu","accepted":true,"bytesWritten":1}}}';
+
+  it("readScreen returns the rendered rows", async () => {
+    const exec = queueExec([{ stdout: fixture("screen-ask-menu.json") }]);
+    const runner = createOrcaRunner({ execFile: exec.execFile, findBinary: () => "/bin/orca" });
+    const result = await runner.readScreen("term_menu");
+    expect(exec.calls[0]?.args).toEqual(screenReadArgs("term_menu"));
+    expect(result).toMatchObject({ ok: true });
+    expect(result.ok && result.result).toContain("  Which colour?");
+  });
+
+  it("readScreen refuses a stream fallback", async () => {
+    vi.spyOn(console, "error").mockImplementation(() => undefined);
+    const stdout = JSON.stringify({
+      ok: true,
+      result: {
+        terminal: {
+          handle: "term_menu",
+          status: "running",
+          tail: ["x"],
+          source: "screen-unavailable",
+        },
+      },
+    });
+    const exec = queueExec([{ stdout }]);
+    const runner = createOrcaRunner({ execFile: exec.execFile, findBinary: () => "/bin/orca" });
+    expect(await runner.readScreen("term_menu")).toMatchObject({ ok: false, kind: "schema" });
+  });
+
+  it("sendKey sends the digit without Enter", async () => {
+    const exec = queueExec([{ stdout: sent }]);
+    const runner = createOrcaRunner({ execFile: exec.execFile, findBinary: () => "/bin/orca" });
+    expect(await runner.sendKey("term_menu", "2")).toEqual({ ok: true });
+    expect(exec.calls[0]?.args).toEqual([
+      "terminal",
+      "send",
+      "--terminal",
+      "term_menu",
+      "--text",
+      "2",
+      "--json",
+    ]);
+    expect(exec.calls[0]?.args).toEqual(menuKeyArgs("term_menu", "2"));
+  });
+
+  it("sendKey refuses a non-digit without spawning", async () => {
+    const exec = queueExec([{ stdout: sent }]);
+    const runner = createOrcaRunner({ execFile: exec.execFile, findBinary: () => "/bin/orca" });
+    for (const key of ["10", "a", "0"]) {
+      expect(await runner.sendKey("term_menu", key)).toEqual({
+        ok: false,
+        kind: "orca",
+        message: "That option can't be sent",
+      });
+    }
+    expect(exec.calls).toHaveLength(0);
+  });
+
+  it("sendEnter sends Enter alone", async () => {
+    const exec = queueExec([{ stdout: sent }]);
+    const runner = createOrcaRunner({ execFile: exec.execFile, findBinary: () => "/bin/orca" });
+    expect(await runner.sendEnter("term_menu")).toEqual({ ok: true });
+    expect(exec.calls[0]?.args).toEqual(menuEnterArgs("term_menu"));
+    expect(exec.calls[0]?.args).toEqual([
+      "terminal",
+      "send",
+      "--terminal",
+      "term_menu",
+      "--enter",
+      "--json",
+    ]);
+  });
+
+  it("sendKey reports a refused key", async () => {
+    const exec = queueExec([{ stdout: '{"ok":true,"result":{"send":{"accepted":false}}}' }]);
+    const runner = createOrcaRunner({ execFile: exec.execFile, findBinary: () => "/bin/orca" });
+    expect(await runner.sendKey("term_menu", "2")).toEqual({
+      ok: false,
+      kind: "orca",
+      message: "Orca didn't take the key",
+    });
   });
 });
