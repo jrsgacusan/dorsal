@@ -119,6 +119,7 @@ start({
         commands,
         orca,
         menuSettings,
+        wait: (ms) => new Promise((resolve) => setTimeout(resolve, ms)),
         conversation: {
           watch: (id, signal) =>
             watchConversation(

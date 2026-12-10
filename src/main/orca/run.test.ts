@@ -512,4 +512,45 @@ describe("menu terminal calls", () => {
       message: "Orca didn't take the key",
     });
   });
+
+  it("sendKey treats a missing accepted flag as refused", async () => {
+    const exec = queueExec([{ stdout: '{"ok":true,"result":{"send":{"handle":"term_menu"}}}' }]);
+    const runner = createOrcaRunner({ execFile: exec.execFile, findBinary: () => "/bin/orca" });
+    expect(await runner.sendKey("term_menu", "2")).toEqual({
+      ok: false,
+      kind: "orca",
+      message: "Orca didn't take the key",
+    });
+  });
+
+  it("sendEnter reports a refused Enter", async () => {
+    const exec = queueExec([{ stdout: '{"ok":true,"result":{"send":{"accepted":false}}}' }]);
+    const runner = createOrcaRunner({ execFile: exec.execFile, findBinary: () => "/bin/orca" });
+    expect(await runner.sendEnter("term_menu")).toEqual({
+      ok: false,
+      kind: "orca",
+      message: "Orca didn't take Enter",
+    });
+  });
+
+  it("readScreen returns schema when the terminal is missing", async () => {
+    vi.spyOn(console, "error").mockImplementation(() => undefined);
+    const exec = queueExec([{ stdout: '{"ok":true,"result":{}}' }]);
+    const runner = createOrcaRunner({ execFile: exec.execFile, findBinary: () => "/bin/orca" });
+    expect(await runner.readScreen("term_menu")).toEqual({
+      ok: false,
+      kind: "schema",
+      message: "Orca returned an unexpected reply",
+    });
+  });
+
+  it("sendKey reports a timeout with check-the-terminal advice", async () => {
+    const exec = queueExec([{ error: Object.assign(new Error("killed"), { killed: true }) }]);
+    const runner = createOrcaRunner({ execFile: exec.execFile, findBinary: () => "/bin/orca" });
+    expect(await runner.sendKey("term_menu", "2")).toEqual({
+      ok: false,
+      kind: "timeout",
+      message: "Orca didn't confirm in time. Check the agent's terminal before you retry",
+    });
+  });
 });

@@ -182,7 +182,9 @@ export function createOrcaRunner(
       TerminalReadResultSchema,
     );
     if (!read.ok) return read;
-    const { terminal } = TerminalReadResultSchema.parse(read.result);
+    const parsed = TerminalReadResultSchema.safeParse(read.result);
+    if (!parsed.success) return failure("schema", "Orca returned an unexpected reply");
+    const { terminal } = parsed.data;
     if (terminal.source !== "screen") {
       return failure("schema", "Orca couldn't render that terminal");
     }
@@ -197,10 +199,18 @@ export function createOrcaRunner(
     const binary = findBinary();
     if (!binary) return failure("not-installed", "Orca CLI not found");
     const sent = await invoke(label, binary, args, MenuSendResultSchema);
-    if (!sent.ok) return sent;
+    if (!sent.ok) {
+      if (sent.kind === "timeout") {
+        return failure(
+          "timeout",
+          "Orca didn't confirm in time. Check the agent's terminal before you retry",
+        );
+      }
+      return sent;
+    }
     const parsed = MenuSendResultSchema.safeParse(sent.result);
     const accepted = parsed.success ? (parsed.data.send?.accepted ?? parsed.data.accepted) : null;
-    if (accepted === false) return failure("orca", refused);
+    if (accepted !== true) return failure("orca", refused);
     return { ok: true };
   }
 

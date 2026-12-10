@@ -3,6 +3,7 @@ import { initTRPC } from "@trpc/server";
 import { z } from "zod";
 import type { EventEmitter } from "node:events";
 import type {
+  AgentRow,
   AgentsView,
   ChatView,
   GroupChange,
@@ -38,6 +39,7 @@ export type RouterDeps = {
   commands: EventEmitter;
   orca: Pick<OrcaRunner, "openTerminal" | "sendReply" | "readScreen" | "sendKey" | "sendEnter">;
   menuSettings: { get(): boolean; set(value: boolean): void };
+  wait: (ms: number) => Promise<void>;
   conversation: { watch(sessionId: string, signal: AbortSignal): AsyncGenerator<ChatView> };
   links: { open(url: string): Promise<void> };
   displays(): DisplayOption[];
@@ -94,7 +96,15 @@ const pickInput = z.object({
 const menuAnswersInput = z.object({ on: z.boolean() });
 
 const MENU_CHANGED = "This menu changed in Orca. Nothing was sent.";
-const MENU_MOVED = "The menu moved after the key. Check Orca";
+const MENU_NO_KEY = "The menu didn't take the key. Check Orca";
+const MENU_UNCONFIRMED =
+  "The key was sent, but Dorsal couldn't confirm it. Check Orca before you retry";
+const SETTLE_READS = 5;
+const SETTLE_MS = 150;
+
+function menuTerminal(row: AgentRow | undefined): string | null {
+  return row && row.menu && row.agent === "claude" && row.terminal ? row.terminal : null;
+}
 
 const keyboardInput = z.object({ take: z.boolean() });
 
@@ -201,10 +211,9 @@ export function createAppRouter(deps: RouterDeps) {
         const view = deps.poller.current();
         if (view.status !== "ready") return { status: "none" };
         const known = view.agents.find((agent) => agent.key === input.key);
-        if (!known || !known.menu || known.agent !== "claude" || !known.terminal) {
-          return { status: "none" };
-        }
-        const screen = await deps.orca.readScreen(known.terminal);
+        const terminal = menuTerminal(known);
+        if (!terminal) return { status: "none" };
+        const screen = await deps.orca.readScreen(terminal);
         if (!screen.ok) return { status: "error", message: screen.message };
         const parsed = parseMenu(screen.result);
         if (!parsed) return { status: "none" };
@@ -223,8 +232,8 @@ export function createAppRouter(deps: RouterDeps) {
           const view = deps.poller.current();
           if (view.status !== "ready") return changed;
           const known = view.agents.find((agent) => agent.key === input.key);
-          if (!known || !known.menu || known.agent !== "claude" || !known.terminal) return changed;
-          const terminal = known.terminal;
+          const terminal = menuTerminal(known);
+          if (!terminal) return changed;
           const before = await deps.orca.readScreen(terminal);
           if (!before.ok) return { ok: false, reason: "failed", message: before.message };
           const menu = parseMenu(before.result);
@@ -238,15 +247,26 @@ export function createAppRouter(deps: RouterDeps) {
           try {
             const keyed = await deps.orca.sendKey(terminal, input.option);
             if (!keyed.ok) return { ok: false, reason: "failed", message: keyed.message };
-            const after = await deps.orca.readScreen(terminal);
-            if (!after.ok) return { ok: false, reason: "failed", message: after.message };
-            const next = parseMenu(after.result);
-            if (!next || next.signature !== menu.signature) return { ok: true };
-            if (next.cursor !== input.option) {
-              return { ok: false, reason: "changed", message: MENU_MOVED };
+            const unconfirmed: MenuPickResult = {
+              ok: false,
+              reason: "failed",
+              message: MENU_UNCONFIRMED,
+            };
+            let latest = menu.cursor;
+            for (let attempt = 0; attempt < SETTLE_READS; attempt += 1) {
+              await deps.wait(SETTLE_MS);
+              const after = await deps.orca.readScreen(terminal);
+              if (!after.ok) return unconfirmed;
+              const next = parseMenu(after.result);
+              if (!next || next.signature !== menu.signature) return { ok: true };
+              latest = next.cursor;
+              if (latest !== menu.cursor) break;
+            }
+            if (menu.cursor === input.option || latest !== input.option) {
+              return { ok: false, reason: "changed", message: MENU_NO_KEY };
             }
             const entered = await deps.orca.sendEnter(terminal);
-            if (!entered.ok) return { ok: false, reason: "failed", message: entered.message };
+            if (!entered.ok) return unconfirmed;
             return { ok: true };
           } finally {
             deps.poller.refresh();
