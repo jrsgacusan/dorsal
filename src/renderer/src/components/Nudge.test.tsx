@@ -66,6 +66,16 @@ describe("Nudge", () => {
     expect(screen.getByText("Which migration should I keep?")).not.toBeNull();
   });
 
+  it("shows a Markdown question as plain text", () => {
+    mount(1, undefined, undefined, {
+      agent: { ...agent, lastMessage: "**Which** `migration`?" },
+    });
+    const region = screen.getByRole("region", { name: "Dorsal nudge" });
+    expect(region.textContent).toContain("Which migration?");
+    expect(region.textContent).not.toContain("**");
+    expect(region.textContent).not.toContain("`");
+  });
+
   it("shows the needs-you mascot", () => {
     mount(1);
     const mascot = screen

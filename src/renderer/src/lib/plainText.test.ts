@@ -34,6 +34,22 @@ describe("plainText", () => {
     expect(plainText("![diagram](https://x.y/a.png) here")).toBe("diagram here");
   });
 
+  it("keeps inline HTML text", () => {
+    expect(plainText("Use Array<string> here")).toBe("Use Array<string> here");
+  });
+
+  it("drops pipes from a table fragment without a delimiter row", () => {
+    expect(plainText("| Agent | State |")).toBe("Agent State");
+  });
+
+  it("drops a pipe after a bold mark", () => {
+    expect(plainText("**#21 keeps going:** | Agent")).toBe("#21 keeps going: Agent");
+  });
+
+  it("keeps pipes inside inline code", () => {
+    expect(plainText("`a | b`")).toBe("a | b");
+  });
+
   it("gives an empty string for an empty message", () => {
     expect(plainText("")).toBe("");
   });
