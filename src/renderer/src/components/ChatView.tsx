@@ -9,7 +9,7 @@ import type {
   RenameResult,
 } from "../../../shared/agents";
 import type { Layout } from "../../../shared/layout";
-import { FADE_IN, INSTANT, OPEN_SPRING } from "../../../shared/motion";
+import { FADE_IN, INSTANT } from "../../../shared/motion";
 import { bodyMaxHeight, GROUP_LABEL } from "@/components/AgentList";
 import { ChatMarkdown } from "@/components/ChatMarkdown";
 import { RenameField } from "@/components/RenameField";
@@ -255,7 +255,6 @@ export function ChatView({
   agent,
   view,
   layout,
-  layoutId,
   onBack,
   onOpen,
   onLink,
@@ -267,7 +266,6 @@ export function ChatView({
   agent: AgentRow;
   view: ChatViewState;
   layout: Layout;
-  layoutId: string;
   onBack: () => void;
   onOpen: (terminal: string) => Promise<OpenResult>;
   onLink: (url: string) => void;
@@ -338,10 +336,8 @@ export function ChatView({
   const stateWord = agent.failed ? "Failed" : GROUP_LABEL[agent.state];
 
   return (
-    <motion.section
+    <section
       ref={ref}
-      layoutId={layoutId}
-      transition={reduceMotion ? INSTANT : OPEN_SPRING}
       tabIndex={-1}
       aria-label={`Chat with ${agent.title}`}
       className="relative mx-auto w-[400px] text-text-1 outline-hidden"
@@ -449,6 +445,6 @@ export function ChatView({
           />
         )}
       </div>
-    </motion.section>
+    </section>
   );
 }

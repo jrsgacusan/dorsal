@@ -13,6 +13,7 @@ import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vite
 import type { AgentRow, AgentsView } from "../../../shared/agents";
 import type { Layout } from "../../../shared/layout";
 import {
+  CHAT_WAIT_MS,
   CLOSE_SPRING,
   COLLAPSE_CONTENT_FADE,
   COLLAPSE_CONTENT_MS,
@@ -241,6 +242,12 @@ function sessionView(): AgentsView {
 function landCollapse(ms: number = COLLAPSE_LAND_MS) {
   act(() => {
     vi.advanceTimersByTime(ms);
+  });
+}
+
+function settleSwitch() {
+  act(() => {
+    vi.advanceTimersByTime(COLLAPSE_CONTENT_MS + CHAT_WAIT_MS);
   });
 }
 
@@ -713,6 +720,59 @@ describe("Overlay", () => {
     expect(setExpanded).toHaveBeenLastCalledWith(false);
   });
 
+  it("fades the list out and holds its place until the conversation is ready", () => {
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+    const onChatOpen = vi.fn();
+    const { rerender } = renderOverlay({ view: sessionView(), onChatOpen });
+    fireEvent.click(screen.getByRole("button", { name: /Show agents/ }));
+    act(() => {
+      vi.advanceTimersByTime(OPENED_MS);
+    });
+    fireEvent.click(screen.getByRole("listitem"));
+    expect(onChatOpen).toHaveBeenLastCalledWith("session-k");
+    expect(last("content").animate).toEqual({ opacity: 0, transition: COLLAPSE_CONTENT_FADE });
+    act(() => {
+      vi.advanceTimersByTime(COLLAPSE_CONTENT_MS);
+    });
+    expect(screen.queryByRole("region", { name: "Chat with checkout fix" })).toBeNull();
+    expect(screen.getByRole("region", { name: "Dorsal agents" })).not.toBeNull();
+    rerender(
+      <Overlay
+        {...BASE}
+        layout={TAB}
+        view={sessionView()}
+        setExpanded={() => undefined}
+        onChatOpen={onChatOpen}
+        conversation={{
+          status: "ready",
+          turns: [{ role: "agent", text: "on it" }],
+          limited: false,
+          at: 1,
+        }}
+      />,
+    );
+    expect(screen.getByRole("region", { name: "Chat with checkout fix" })).not.toBeNull();
+    expect(screen.getByText("on it")).not.toBeNull();
+  });
+
+  it("shows the chat anyway once the wait for the conversation runs out", () => {
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+    renderOverlay({ view: sessionView() });
+    fireEvent.click(screen.getByRole("button", { name: /Show agents/ }));
+    act(() => {
+      vi.advanceTimersByTime(OPENED_MS);
+    });
+    fireEvent.click(screen.getByRole("listitem"));
+    act(() => {
+      vi.advanceTimersByTime(COLLAPSE_CONTENT_MS + CHAT_WAIT_MS - 1);
+    });
+    expect(screen.queryByRole("region", { name: "Chat with checkout fix" })).toBeNull();
+    act(() => {
+      vi.advanceTimersByTime(1);
+    });
+    expect(screen.getByRole("region", { name: "Chat with checkout fix" })).not.toBeNull();
+  });
+
   it("opens a row's chat when clicked right after the overlay opens", () => {
     vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
     const setExpanded = vi.fn();
@@ -722,6 +782,7 @@ describe("Overlay", () => {
       vi.advanceTimersByTime(100);
     });
     fireEvent.click(screen.getByRole("listitem"));
+    settleSwitch();
     expect(screen.getByRole("region", { name: "Chat with checkout fix" })).not.toBeNull();
     expect(setExpanded).not.toHaveBeenCalledWith(false);
   });
@@ -796,8 +857,9 @@ describe("Overlay", () => {
       configurable: true,
     });
     try {
-      clickedAt = performance.now();
       fireEvent.click(screen.getByRole("listitem"));
+      settleSwitch();
+      clickedAt = performance.now();
       act(() => {
         vi.advanceTimersByTime(32);
       });
@@ -1273,6 +1335,7 @@ describe("Overlay", () => {
         await new Promise((resolve) => setTimeout(resolve, OPENED_MS));
       });
       fireEvent.click(screen.getByRole("listitem"));
+      await screen.findByRole("region", { name: /^Chat with / });
       return utils;
     }
 
@@ -1293,6 +1356,7 @@ describe("Overlay", () => {
       viewport.scrollTop = top;
       fireEvent.scroll(viewport);
       fireEvent.click(screen.getByRole("listitem"));
+      await screen.findByRole("region", { name: /^Chat with / });
       return utils;
     }
 
@@ -1343,7 +1407,8 @@ describe("Overlay", () => {
       const onChatOpen = vi.fn();
       await openChat({ onChatOpen });
       fireEvent.click(screen.getByRole("button", { name: "Back to all agents" }));
-      expect(onChatOpen).toHaveBeenLastCalledWith(null);
+      expect(onChatOpen).toHaveBeenLastCalledWith("session-k");
+      await waitFor(() => expect(onChatOpen).toHaveBeenLastCalledWith(null));
       await waitFor(() =>
         expect(screen.queryByRole("region", { name: "Chat with checkout fix" })).toBeNull(),
       );
@@ -1408,8 +1473,10 @@ describe("Overlay", () => {
       vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
       for (let round = 0; round < 20; round += 1) {
         fireEvent.click(screen.getByRole("listitem"));
+        settleSwitch();
         if (round % 2 === 1) landCollapse(100);
         fireEvent.click(screen.getByRole("button", { name: "Back to all agents" }));
+        settleSwitch();
         expect(screen.getByRole("region", { name: "Dorsal agents" })).not.toBeNull();
       }
       expect(setExpanded).not.toHaveBeenCalledWith(false);
@@ -1421,7 +1488,7 @@ describe("Overlay", () => {
       fireEvent.keyDown(screen.getByRole("region", { name: "Chat with checkout fix" }), {
         key: "Escape",
       });
-      expect(screen.getByRole("region", { name: "Dorsal agents" })).not.toBeNull();
+      await screen.findByRole("region", { name: "Dorsal agents" });
       expect(setExpanded).not.toHaveBeenCalledWith(false);
     });
 
@@ -1440,6 +1507,7 @@ describe("Overlay", () => {
       const [preview] = screen.getAllByText("Rounding the checkout total");
       if (!preview) throw new Error("no preview");
       fireEvent.click(preview);
+      settleSwitch();
       expect(screen.getByRole("region", { name: "Chat with checkout fix" })).not.toBeNull();
     });
 

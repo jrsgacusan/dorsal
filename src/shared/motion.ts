@@ -25,6 +25,7 @@ export const PILL_FADE_IN = {
 } as const;
 export const OPENING_MS = OPEN_MS + FADE_IN.delay * 1000;
 export const COLLAPSE_CONTENT_MS = 160;
+export const CHAT_WAIT_MS = 600;
 export const COLLAPSE_LAND_MS = COLLAPSE_CONTENT_MS + CLOSE_MS;
 export const COLLAPSE_ROW_FADE = { duration: 0.09, ease: "easeIn" } as const;
 export const COLLAPSE_CONTENT_FADE = {

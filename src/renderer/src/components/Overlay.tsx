@@ -15,6 +15,7 @@ import type { VisibilityState } from "../../../shared/visibility";
 import {
   CLOSE_EASING,
   CLOSE_MS,
+  CHAT_WAIT_MS,
   COLLAPSE_CONTENT_FADE,
   COLLAPSE_CONTENT_MS,
   CLOSE_SPRING,
@@ -49,6 +50,7 @@ const CONTROL =
   'button, a, input, textarea, select, li, [role="button"], [tabindex]:not([tabindex="-1"])';
 
 type Mode = "pill" | "nudge" | "list" | "settings" | "chat";
+type SwitchTarget = "chat" | "list";
 
 function takesKeyboard(mode: Mode): boolean {
   return mode === "list" || mode === "settings" || mode === "chat";
@@ -223,7 +225,17 @@ export function Overlay({
   const releasePending = useRef(false);
   const landing = useRef(false);
 
+  const [switching, setSwitching] = useState<{ to: SwitchTarget; ready: boolean } | null>(null);
+  const switchTimers = useRef<ReturnType<typeof setTimeout>[]>([]);
+
+  function clearSwitch() {
+    for (const timer of switchTimers.current) clearTimeout(timer);
+    switchTimers.current = [];
+    setSwitching(null);
+  }
+
   function cancelCollapse(release: boolean) {
+    clearSwitch();
     clearTimeout(contentTimer.current);
     clearTimeout(landTimer.current);
     if (landing.current) {
@@ -243,6 +255,7 @@ export function Overlay({
     () => () => {
       clearTimeout(contentTimer.current);
       clearTimeout(landTimer.current);
+      for (const timer of switchTimers.current) clearTimeout(timer);
       if (releasePending.current) setExpandedRef.current(false);
     },
     [],
@@ -295,7 +308,8 @@ export function Overlay({
       : undefined;
   if (liveChatAgent) lastChatAgent.current = liveChatAgent;
   const chatAgent = chatKey === null ? null : (liveChatAgent ?? lastChatAgent.current);
-  const chatSession = mode === "chat" ? (chatAgent?.sessionId ?? null) : null;
+  const chatSession =
+    mode === "chat" || switching?.to === "chat" ? (chatAgent?.sessionId ?? null) : null;
 
   const onChatOpenRef = useRef(onChatOpen);
   onChatOpenRef.current = onChatOpen;
@@ -312,16 +326,47 @@ export function Overlay({
     if (!target?.sessionId) return;
     lastChatAgent.current = target;
     setChatKey(key);
-    setMode("chat");
+    startSwitch("chat");
   }
 
   function backToList() {
-    if (modeRef.current !== "chat") return;
+    if (modeRef.current !== "chat" || leavingRef.current) return;
     returningFromChat.current = true;
-    setMode("list");
+    startSwitch("list");
   }
 
+  function startSwitch(to: SwitchTarget) {
+    leavingRef.current = true;
+    setLeaving(true);
+    setSwitching({ to, ready: false });
+    switchTimers.current = [
+      setTimeout(
+        () => setSwitching((current) => (current ? { ...current, ready: true } : current)),
+        reduceMotionRef.current ? 0 : COLLAPSE_CONTENT_MS,
+      ),
+      setTimeout(() => finishSwitch(to), COLLAPSE_CONTENT_MS + CHAT_WAIT_MS),
+    ];
+  }
+
+  function finishSwitch(to: SwitchTarget) {
+    clearSwitch();
+    leavingRef.current = false;
+    setLeaving(false);
+    setMode(to);
+  }
+
+  const conversationLoading = conversation.status === "loading";
+  useEffect(() => {
+    if (!switching?.ready) return;
+    if (switching.to === "chat" && conversationLoading) return;
+    finishSwitch(switching.to);
+  }, [switching, conversationLoading]);
+
   function collapse() {
+    if (switching) {
+      clearSwitch();
+      leavingRef.current = false;
+    }
     if (modeRef.current === "pill" || leavingRef.current) return;
     const wasTaking = takesKeyboard(modeRef.current);
     leavingRef.current = true;
@@ -632,7 +677,6 @@ export function Overlay({
                           agent={chatAgent}
                           view={conversation}
                           layout={layout}
-                          layoutId={chatAgent.key}
                           onBack={backToList}
                           onOpen={onOpen}
                           onLink={onLink}
