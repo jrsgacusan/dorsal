@@ -200,14 +200,12 @@ function summary(steps: ChatStep[]): string {
 }
 
 function Work({ entry, live }: { entry: Extract<ChatEntry, { kind: "work" }>; live: boolean }) {
-  const working = entry.steps.some((step) => step.kind === "tool" && step.pending);
   const failed = entry.steps.some((step) => step.kind === "tool" && step.error);
-  const lead =
-    working && live ? "Working" : entry.ms ? `Worked for ${duration(entry.ms)}` : "Worked";
+  const lead = live ? "Working" : entry.ms ? `Worked for ${duration(entry.ms)}` : "Worked";
   return (
-    <details data-slot="work" open={live || undefined} className="group/work">
+    <details data-slot="work" data-live={live || undefined} className="group/work">
       <summary className="flex w-fit list-none items-center gap-1 text-[12.5px] text-text-3 hover:text-text-2 [&::-webkit-details-marker]:hidden">
-        {working && live ? (
+        {live ? (
           <CircleDashed aria-hidden="true" className="size-3 text-amber" />
         ) : failed ? (
           <span aria-hidden="true" className="mr-0.5 size-1.5 rounded-full bg-failed" />
@@ -215,7 +213,7 @@ function Work({ entry, live }: { entry: Extract<ChatEntry, { kind: "work" }>; li
           <Check aria-hidden="true" className="size-3" />
         )}
         <span>{lead}</span>
-        <span className="text-text-3/80">· {summary(entry.steps)}</span>
+        {!live && <span className="text-text-3/80">· {summary(entry.steps)}</span>}
         <ChevronRight aria-hidden="true" className="size-3 group-open/work:hidden" />
         <ChevronDown aria-hidden="true" className="hidden size-3 group-open/work:block" />
       </summary>
