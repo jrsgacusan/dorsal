@@ -1,14 +1,19 @@
 import { describe, expect, it } from "vitest";
 import {
   ACCENTS,
+  ACCENT_IDS,
   CUSTOM_ID,
   DEFAULT_APPEARANCE,
+  HEX_PATTERN,
   MIN_CONTRAST,
+  PALETTE_KEYS,
   PRESETS,
+  PRESET_IDS,
   accentFromSystem,
   contrastRatio,
   isHex,
   mix,
+  resolveAccent,
   resolvePalette,
   resolveVariant,
   themeList,
@@ -40,7 +45,30 @@ describe("presets", () => {
       expect(contrastRatio(p.text, against)).toBeGreaterThanOrEqual(MIN_CONTRAST);
       expect(contrastRatio(p.text2, against)).toBeGreaterThanOrEqual(MIN_CONTRAST);
       expect(contrastRatio(text3, against)).toBeGreaterThanOrEqual(MIN_CONTRAST);
+      expect(contrastRatio(p.needs, against)).toBeGreaterThanOrEqual(MIN_CONTRAST);
+      expect(contrastRatio(p.failed, against)).toBeGreaterThanOrEqual(MIN_CONTRAST);
     }
+    expect(
+      contrastRatio(
+        tokens["--color-amber-counter-bg"] ?? "",
+        tokens["--color-amber-counter"] ?? "",
+      ),
+    ).toBeGreaterThanOrEqual(MIN_CONTRAST);
+  });
+
+  it("every preset has all palette keys as hex", () => {
+    for (const preset of PRESETS) {
+      for (const variant of ["dark", "light"] as const) {
+        for (const key of PALETTE_KEYS) {
+          expect(isHex(preset[variant][key]), `${preset.id} ${variant} ${key}`).toBe(true);
+        }
+      }
+    }
+  });
+
+  it("PRESET_IDS and ACCENT_IDS list every id", () => {
+    expect(PRESET_IDS).toEqual(PRESETS.map((p) => p.id));
+    expect(ACCENT_IDS).toEqual(ACCENTS.map((a) => a.id));
   });
 
   it("preset ids are midnight, graphite, ocean, solarized, contrast", () => {
@@ -103,6 +131,13 @@ describe("colour maths", () => {
     expect(mix("#A0B1C2", "#ffffff", 0)).toBe("#a0b1c2");
   });
 
+  it("HEX_PATTERN matches isHex", () => {
+    const pattern = new RegExp(HEX_PATTERN);
+    for (const value of ["#A0b1C2", "#abc", "a0b1c2", "#12", "#gggggg", "#a0b1c2ff", ""]) {
+      expect(pattern.test(value)).toBe(isHex(value));
+    }
+  });
+
   it("isHex", () => {
     expect(isHex("#A0b1C2")).toBe(true);
     for (const bad of ["#abc", "a0b1c2", "#12", "#gggggg"]) {
@@ -134,6 +169,18 @@ describe("resolving", () => {
     expect(resolvePalette(appearance({ accent: "system", mode: "light" }), SYSTEM).accent).toBe(
       "#007aff",
     );
+  });
+
+  it("resolveAccent", () => {
+    const system: SystemAppearance = { dark: true, accent: null };
+    expect(resolveAccent("theme", "#123456", "dark", system)).toBe("#123456");
+    expect(resolveAccent("nope", "#123456", "dark", system)).toBe("#123456");
+    expect(resolveAccent("system", "#123456", "dark", { dark: true, accent: "#112233" })).toBe(
+      "#112233",
+    );
+    expect(resolveAccent("system", "#123456", "dark", system)).toBe("#0a84ff");
+    expect(resolveAccent("system", "#123456", "light", system)).toBe("#007aff");
+    expect(resolveAccent("teal", "#123456", "light", system)).toBe("#0f8a7e");
   });
 
   it("resolvePalette uses the custom theme", () => {

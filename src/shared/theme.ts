@@ -108,10 +108,10 @@ export const PRESETS: readonly Preset[] = [
     id: "solarized",
     name: "Solarized",
     dark: palette(
-      "#002b36 #073642 #eee8d5 #93a1a1 #268bd2 #b58900 #93a1a1 #657b83 #dc322f #2aa198",
+      "#002b36 #073642 #eee8d5 #93a1a1 #268bd2 #bc951a #93a1a1 #657b83 #e87a78 #2aa198",
     ),
     light: palette(
-      "#fdf6e3 #eee8d5 #073642 #4a5d63 #268bd2 #b58900 #657b83 #93a1a1 #dc322f #2aa198",
+      "#fdf6e3 #eee8d5 #073642 #4a5d63 #268bd2 #7f6000 #657b83 #93a1a1 #bb2b28 #2aa198",
     ),
   },
   {
@@ -136,9 +136,15 @@ export const ACCENTS: readonly AccentChoice[] = [
   { id: "violet", name: "Violet", dark: "#b49cff", light: "#6a4fd1" },
 ];
 
-const HEX = /^#[0-9a-fA-F]{6}$/;
+export const HEX_PATTERN = "^#[0-9a-fA-F]{6}$";
+
+const HEX = new RegExp(HEX_PATTERN);
 
 export const isHex = (value: string): boolean => HEX.test(value);
+
+export const PRESET_IDS: readonly string[] = PRESETS.map((preset) => preset.id);
+
+export const ACCENT_IDS: readonly string[] = ACCENTS.map((accent) => accent.id);
 
 const toChannels = (hex: string): [number, number, number] => [
   Number.parseInt(hex.slice(1, 3), 16),
@@ -187,14 +193,23 @@ export const resolveVariant = (mode: ThemeMode, system: SystemAppearance): Varia
 
 const MIDNIGHT = PRESETS[0] as Preset;
 
+export const resolveAccent = (
+  choice: string,
+  base: string,
+  variant: Variant,
+  system: SystemAppearance,
+): string => {
+  const accent = ACCENTS.find((entry) => entry.id === choice);
+  if (!accent || accent.id === "theme") return base;
+  const chosen = accent.id === "system" ? (system.accent ?? accent[variant]) : accent[variant];
+  return chosen ?? base;
+};
+
 export const resolvePalette = (appearance: Appearance, system: SystemAppearance): Palette => {
   const variant = resolveVariant(appearance.mode, system);
   const preset = themeList(appearance).find((theme) => theme.id === appearance.preset) ?? MIDNIGHT;
   const base = preset[variant];
-  const accent = ACCENTS.find((choice) => choice.id === appearance.accent);
-  if (!accent || accent.id === "theme") return { ...base };
-  const chosen = accent.id === "system" ? (system.accent ?? accent[variant]) : accent[variant];
-  return { ...base, accent: chosen ?? base.accent };
+  return { ...base, accent: resolveAccent(appearance.accent, base.accent, variant, system) };
 };
 
 const readableText3 = (p: Palette): string => {
@@ -212,6 +227,13 @@ const readableText3 = (p: Palette): string => {
 };
 
 export const themeTokens = (p: Palette): Record<string, string> => {
+  const mixedCounter = mix(p.needs, p.bg, 0.85);
+  const counterBg =
+    contrastRatio(mixedCounter, p.needs) >= MIN_CONTRAST
+      ? mixedCounter
+      : contrastRatio(p.bg, p.needs) >= contrastRatio(p.text, p.needs)
+        ? p.bg
+        : p.text;
   const rowHover = mix(p.panel, p.text, 0.041);
   const fieldLine = mix(p.panel, p.text, 0.132);
   const quiet = mix(p.panel, p.text, 0.064);
@@ -230,7 +252,7 @@ export const themeTokens = (p: Palette): Record<string, string> => {
     "--color-text-3": readableText3(p),
     "--color-amber": p.needs,
     "--color-amber-counter": p.needs,
-    "--color-amber-counter-bg": mix(p.needs, p.bg, 0.85),
+    "--color-amber-counter-bg": counterBg,
     "--color-focus": p.accent,
     "--color-working": p.working,
     "--color-needs": p.needs,
