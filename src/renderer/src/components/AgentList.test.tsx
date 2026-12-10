@@ -161,6 +161,39 @@ describe("AgentList", () => {
     expect(delayOf("n1")).toBeCloseTo(0.04, 10);
   });
 
+  it("fades already-mounted rows when leaving starts", () => {
+    rowProps.length = 0;
+    const view = ready(
+      row({ key: "n1", state: "needs-you" }),
+      row({ key: "w1", state: "working" }),
+      row({ key: "d1", state: "done" }),
+    );
+    const list = (leaving: boolean) => (
+      <AgentList
+        onSeen={noSeen}
+        onOpen={noOpen}
+        onClose={noClose}
+        onChat={noChat}
+        layout={TAB}
+        view={view}
+        onCollapse={() => undefined}
+        onOpenSettings={() => undefined}
+        leaving={leaving}
+      />
+    );
+    const { rerender } = render(list(false));
+    rerender(list(true));
+    const delayOf = (key: string) => {
+      const props = rowProps.findLast((entry) => entry.layoutId === key);
+      const animate = props?.animate as { opacity: number; transition: { delay: number } };
+      expect(animate.opacity).toBe(0);
+      return animate.transition.delay;
+    };
+    expect(delayOf("d1")).toBe(0);
+    expect(delayOf("w1")).toBeCloseTo(0.02, 10);
+    expect(delayOf("n1")).toBeCloseTo(0.04, 10);
+  });
+
   describe("with eleven agents", () => {
     const eleven = ready(
       row({ key: "n1", state: "needs-you" }),
@@ -235,6 +268,30 @@ describe("AgentList", () => {
       } finally {
         Reflect.deleteProperty(Element.prototype, "scrollIntoView");
         for (const name of Object.keys(sizes)) {
+          Reflect.deleteProperty(HTMLElement.prototype, name);
+        }
+      }
+    });
+
+    it("does not scroll when the focused row has no offset parent", () => {
+      const sizes = { offsetTop: 500, offsetHeight: 40, clientHeight: 100 };
+      for (const [name, value] of Object.entries(sizes)) {
+        Object.defineProperty(HTMLElement.prototype, name, {
+          get(this: HTMLElement) {
+            return this.tagName === "LI" || name === "clientHeight" ? value : 0;
+          },
+          configurable: true,
+        });
+      }
+      Object.defineProperty(HTMLElement.prototype, "offsetParent", {
+        get: () => null,
+        configurable: true,
+      });
+      try {
+        const { container } = renderEleven("d7");
+        expect(scrollViewport(container).scrollTop).toBe(0);
+      } finally {
+        for (const name of [...Object.keys(sizes), "offsetParent"]) {
           Reflect.deleteProperty(HTMLElement.prototype, name);
         }
       }

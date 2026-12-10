@@ -73,9 +73,9 @@ export function bodyMaxHeight(layout: Layout): number {
 
 function reveal(item: HTMLElement) {
   const viewport = item.closest('[data-slot="scroll-viewport"]');
-  if (!(viewport instanceof HTMLElement)) return;
+  if (!(viewport instanceof HTMLElement) || item.offsetParent === null) return;
   let top = item.offsetTop;
-  let parent = item.offsetParent;
+  let parent: Element | null = item.offsetParent;
   while (parent instanceof HTMLElement && parent !== viewport && viewport.contains(parent)) {
     top += parent.offsetTop;
     parent = parent.offsetParent;

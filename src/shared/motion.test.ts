@@ -5,6 +5,7 @@ import {
   CLOSE_MS,
   COLLAPSE_CONTENT_MS,
   COLLAPSE_LAND_MS,
+  COLLAPSE_ROW_FADE,
   collapseRowDelay,
   CLOSE_SPRING,
   FADE_IN,
@@ -111,9 +112,9 @@ describe("loop settings", () => {
 
   it("fades every row out by the content time", () => {
     for (const count of [1, 5, 30]) {
-      expect(collapseRowDelay(count - 1, count) * 1000 + 90).toBeLessThanOrEqual(
-        COLLAPSE_CONTENT_MS,
-      );
+      expect(
+        collapseRowDelay(count - 1, count) * 1000 + COLLAPSE_ROW_FADE.duration * 1000,
+      ).toBeLessThanOrEqual(COLLAPSE_CONTENT_MS);
       expect(collapseRowDelay(0, count)).toBe(0);
     }
   });
