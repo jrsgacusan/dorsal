@@ -19,6 +19,7 @@ import {
   FADE_OUT,
   FILLET_FADE_IN,
   INSTANT,
+  LOOP_VARS,
   OPEN_EASING,
   OPEN_MS,
   OPEN_SPRING,
@@ -87,6 +88,7 @@ const MOTION_STYLE = {
   "--motion-close-ms": `${CLOSE_MS}ms`,
   "--motion-open-easing": OPEN_EASING,
   "--motion-close-easing": CLOSE_EASING,
+  ...LOOP_VARS,
 } as CSSProperties;
 
 export function Overlay({
@@ -423,6 +425,7 @@ export function Overlay({
       data-slot="frame"
       className="dorsal-shape w-full"
       data-visible={visibility.visible ? "true" : "false"}
+      data-loops={visibility.visible && !reduceMotion ? "" : undefined}
       style={MOTION_STYLE}
       onTransitionEnd={handleTransitionEnd}
     >

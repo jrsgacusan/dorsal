@@ -286,9 +286,16 @@ const Row = memo(function Row({
         {agent.lastMessage && (
           <p
             id={`${id}-message`}
-            className={`line-clamp-2 text-[12.5px] select-text leading-[17px] ${done ? "text-text-3" : "text-text-2"}`}
+            className={`relative line-clamp-2 text-[12.5px] select-text leading-[17px] ${done ? "text-text-3" : "text-text-2"}`}
           >
             {agent.lastMessage}
+            {agent.state === "working" && (
+              <span aria-hidden="true" data-slot="shine" className="loop-shine select-none">
+                <span className="loop-shine-text line-clamp-2 text-text-1">
+                  {agent.lastMessage}
+                </span>
+              </span>
+            )}
           </p>
         )}
         {opening.error && terminal && (

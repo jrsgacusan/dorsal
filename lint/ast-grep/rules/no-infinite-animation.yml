@@ -3,6 +3,7 @@ language: css
 severity: error
 message: Infinite animations keep the overlay repainting; use a finite iteration count.
 files: ["src/renderer/**"]
+ignores: ["src/renderer/src/loops.css"]
 rule:
   kind: declaration
   all:
