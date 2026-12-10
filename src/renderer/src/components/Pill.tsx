@@ -16,7 +16,7 @@ function Ring({ color, dim }: { color: string; dim?: boolean }) {
       viewBox="0 0 16 16"
       fill="none"
       aria-hidden="true"
-      className={dim ? "opacity-50" : undefined}
+      className={dim ? "size-3.5 opacity-50" : "size-3.5"}
     >
       <circle cx="8" cy="8" r="6.25" stroke={color} strokeWidth="1.5" />
     </svg>
@@ -31,7 +31,7 @@ function PowerMark() {
       viewBox="0 0 16 16"
       fill="none"
       aria-hidden="true"
-      className="opacity-50"
+      className="size-3.5 opacity-50"
     >
       <path
         d="M5 3.9a5.5 5.5 0 1 0 6 0M8 1.75v5"

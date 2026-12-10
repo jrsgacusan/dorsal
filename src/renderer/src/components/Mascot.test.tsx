@@ -57,6 +57,25 @@ describe("Mascot", () => {
     expect(container.querySelector('[data-part="wave"]')).not.toBeNull();
   });
 
+  it.each([
+    ["busy", false],
+    ["needs-you", false],
+    ["done", false],
+    ["off", false],
+    ["busy", true],
+    ["off", true],
+  ] as const)(
+    "keeps every %s layer at its own size inside a button (reduce motion %s)",
+    (mood, reduce) => {
+      stubMatchMedia(reduce);
+      const { container } = render(<Mascot mood={mood} />);
+      const svgs = [...container.querySelectorAll("svg")];
+      expect(svgs.length).toBeGreaterThan(0);
+      for (const svg of svgs)
+        expect(svg.getAttribute("class") ?? "").toMatch(/(^|\s)size-\[22px\]/);
+    },
+  );
+
   it("does not animate on first mount", () => {
     stubMatchMedia(false);
     const { container } = render(<Mascot mood="busy" />);

@@ -37,14 +37,14 @@ const SVG_PROPS = {
   viewBox: "0 0 24 24",
   fill: "none",
   "aria-hidden": true,
-  className: "absolute inset-0",
+  className: "absolute inset-0 size-[22px]",
 } as const;
 
 function busyLayers(): ReactElement {
   const color = COLORS.busy;
   return (
     <>
-      <svg data-part="fin" {...SVG_PROPS} className="loop-bob absolute inset-0">
+      <svg data-part="fin" {...SVG_PROPS} className="loop-bob absolute inset-0 size-[22px]">
         <path d={FIN} fill={color} transform="rotate(-8 12 17)" />
       </svg>
       <span
@@ -55,7 +55,7 @@ function busyLayers(): ReactElement {
         <svg
           data-part="wave"
           {...SVG_PROPS}
-          className="loop-ripple absolute overflow-visible"
+          className="loop-ripple absolute size-[22px] overflow-visible"
           style={{ left: "-1.47px", top: "-13.75px" }}
         >
           <path d={LONG_WAVE} stroke={color} strokeWidth="1.5" strokeLinecap="round" fill="none" />
