@@ -3,10 +3,12 @@ import { accentFromSystem } from "../shared/theme";
 import type { Appearance, AppearanceState, SystemAppearance } from "../shared/theme";
 
 const ACCENT_NOTIFICATION = "AppleColorPreferencesChangedNotification";
+const ACCESSIBILITY_NOTIFICATION = "NSWorkspaceAccessibilityDisplayOptionsDidChangeNotification";
 
 export type SystemAppearanceDeps = {
   nativeTheme: {
     shouldUseDarkColors: boolean;
+    prefersReducedTransparency: boolean;
     on(event: "updated", listener: () => void): unknown;
     off(event: "updated", listener: () => void): unknown;
   };
@@ -14,6 +16,8 @@ export type SystemAppearanceDeps = {
     getAccentColor(): string;
     subscribeNotification(event: string, callback: () => void): number;
     unsubscribeNotification(id: number): void;
+    subscribeWorkspaceNotification(event: string, callback: () => void): number;
+    unsubscribeWorkspaceNotification(id: number): void;
   };
 };
 
@@ -22,6 +26,7 @@ export function createSystemAppearance(deps: SystemAppearanceDeps) {
   const current = (): SystemAppearance => ({
     dark: deps.nativeTheme.shouldUseDarkColors,
     accent: accentFromSystem(deps.systemPreferences.getAccentColor()),
+    reduceTransparency: deps.nativeTheme.prefersReducedTransparency,
   });
   const notify = () => {
     const value = current();
@@ -35,6 +40,10 @@ export function createSystemAppearance(deps: SystemAppearanceDeps) {
   };
   deps.nativeTheme.on("updated", notify);
   const subscription = deps.systemPreferences.subscribeNotification(ACCENT_NOTIFICATION, notify);
+  const accessibilitySubscription = deps.systemPreferences.subscribeWorkspaceNotification(
+    ACCESSIBILITY_NOTIFICATION,
+    notify,
+  );
   return {
     current,
     onChange(listener: (value: SystemAppearance) => void): () => void {
@@ -46,6 +55,7 @@ export function createSystemAppearance(deps: SystemAppearanceDeps) {
     dispose(): void {
       deps.nativeTheme.off("updated", notify);
       deps.systemPreferences.unsubscribeNotification(subscription);
+      deps.systemPreferences.unsubscribeWorkspaceNotification(accessibilitySubscription);
       listeners.clear();
     },
   };
