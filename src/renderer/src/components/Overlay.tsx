@@ -9,7 +9,12 @@ import type {
   OpenResult,
   RenameResult,
 } from "../../../shared/agents";
-import type { DisplayOption, Layout, Placement } from "../../../shared/layout";
+import {
+  expandedNotchInset,
+  type DisplayOption,
+  type Layout,
+  type Placement,
+} from "../../../shared/layout";
 import type { Appearance, Palette, SystemAppearance } from "../../../shared/theme";
 import type { VisibilityState } from "../../../shared/visibility";
 import {
@@ -572,6 +577,7 @@ export function Overlay({
     change("list");
   }
   const fillets = layout.shape !== "capsule" && !(layout.shape === "notch" && mode === "pill");
+  const contentInset = mode === "pill" ? 0 : expandedNotchInset(layout);
 
   const frame = (
     <div
@@ -647,6 +653,7 @@ export function Overlay({
                     <motion.div
                       key={mode === "chat" ? "list" : mode}
                       data-slot="content"
+                      style={{ paddingTop: contentInset }}
                       inert={leaving}
                       layout
                       transition={shapeTransition}
@@ -669,7 +676,7 @@ export function Overlay({
                           system={system}
                           onAppearanceChange={onAppearanceChange}
                           onDraft={onDraft}
-                          maxHeight={layout.maxHeight - SETTINGS_CHROME}
+                          maxHeight={Math.max(0, layout.maxHeight - SETTINGS_CHROME - contentInset)}
                           onClose={collapse}
                         />
                       )}

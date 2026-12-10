@@ -13,6 +13,10 @@ export type Layout = {
   notch: NotchLayout | null;
 };
 
+export function expandedNotchInset(layout: Layout): number {
+  return layout.shape === "notch" ? (layout.notch?.height ?? 0) : 0;
+}
+
 export type Placement = { anchor: Anchor; displayId: number | null; displayLabel: string | null };
 
 export type DisplayOption = { id: number; label: string; main: boolean; connected: boolean };

@@ -20,7 +20,7 @@ import {
   type OpenResult,
   type RenameResult,
 } from "../../../shared/agents";
-import type { Layout } from "../../../shared/layout";
+import { expandedNotchInset, type Layout } from "../../../shared/layout";
 import {
   COLLAPSE_ROW_FADE,
   FADE_IN,
@@ -69,7 +69,7 @@ const STATE_WORDS: Record<AgentState, string> = {
 };
 
 export function bodyMaxHeight(layout: Layout): number {
-  const inset = layout.anchor === "corner" ? CAPSULE_INSET : 0;
+  const inset = layout.anchor === "corner" ? CAPSULE_INSET : expandedNotchInset(layout);
   return Math.max(0, layout.maxHeight - HEADER_HEIGHT - SCROLL_PADDING - SHADOW_ROOM - inset);
 }
 

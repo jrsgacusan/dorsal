@@ -11,6 +11,7 @@ import {
 import { MotionGlobalConfig } from "motion/react";
 import type { ComponentProps, ElementType, ReactElement } from "react";
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
+import { collapsedLayout } from "../../../main/overlay/placement";
 import type { AgentRow, AgentsView } from "../../../shared/agents";
 import type { Layout } from "../../../shared/layout";
 import {
@@ -239,6 +240,16 @@ function content() {
   const element = document.querySelector('[data-slot="content"]');
   if (!(element instanceof HTMLElement)) throw new Error("no content");
   return element;
+}
+
+function contentInset(element: Element) {
+  const wrapper = element.closest<HTMLElement>('[data-slot="content"]');
+  return Number.parseFloat(wrapper?.style.paddingTop ?? "");
+}
+
+function scrollHeightLimit(region: HTMLElement) {
+  const viewport = region.querySelector<HTMLElement>('[data-slot="scroll-viewport"]');
+  return Number.parseFloat(viewport?.style.maxHeight ?? "");
 }
 
 function sessionView(): AgentsView {
@@ -615,6 +626,43 @@ describe("Overlay", () => {
     fireEvent.click(screen.getByRole("button", { name: /Show agents/ }));
     const inset = container.querySelector('[data-slot="inset"]') as HTMLElement;
     expect(inset.className.split(" ")).toContain("px-2.5");
+  });
+
+  it.each([
+    { left: 540, right: 730, height: 24 },
+    { left: 670, right: 888, height: 42 },
+  ])("keeps the agent count below an off-center camera with a $height pt safe area", (notch) => {
+    const bounds = { x: 0, y: 0, width: 1440, height: 980 };
+    const layout = collapsedLayout(
+      { id: 1, label: "Built-in", bounds, workArea: bounds, notch },
+      "menu-bar",
+    );
+    renderOverlay({ layout });
+    const pill = screen.getByRole("button", { name: /Show agents/ });
+    expect(contentInset(pill)).toBe(0);
+    expect(pill.querySelector<HTMLElement>('[data-slot="housing"]')?.style.height).toBe(
+      `${notch.height}px`,
+    );
+    expect(pill.querySelector<HTMLElement>('[data-slot="chin"]')?.style.height).toBe("26px");
+    fireEvent.click(pill);
+    const count = screen.getByText("1 agent", { selector: "header span" });
+    expect(contentInset(count)).toBe(notch.height);
+    expect(scrollHeightLimit(screen.getByRole("region", { name: "Dorsal agents" }))).toBe(
+      layout.maxHeight - notch.height - 80,
+    );
+  });
+
+  it.each([TAB, CAPSULE])("keeps the expanded $shape header at its normal height", (layout) => {
+    renderOverlay({ layout });
+    openListAndSettle();
+    expect(contentInset(screen.getByText("1 agent", { selector: "header span" }))).toBe(0);
+  });
+
+  it("keeps settings below the camera and reserves the same space from its viewport", () => {
+    renderOverlay({ layout: NOTCH, settingsRequest: 1 });
+    const settings = screen.getByRole("region", { name: "Settings" });
+    expect(contentInset(settings)).toBe(32);
+    expect(scrollHeightLimit(settings)).toBe(489);
   });
 
   it("open-settings shows the settings view and takes the keyboard", () => {
@@ -1390,6 +1438,13 @@ describe("Overlay", () => {
       expect(screen.getByRole("textbox", { name: "Reply to checkout fix" })).not.toBeNull();
     });
 
+    it("keeps chat below the camera and reserves the same space from the conversation viewport", async () => {
+      await openChat({ layout: NOTCH });
+      const chat = screen.getByRole("region", { name: "Chat with checkout fix" });
+      expect(contentInset(chat)).toBe(32);
+      expect(scrollHeightLimit(chat)).toBe(317);
+    });
+
     it("a draft survives going back to the list and into the chat again", async () => {
       const replies = createReplyStore(async () => ({ ok: true as const }));
       await openChat({ replies });
@@ -1600,10 +1655,11 @@ describe("Overlay", () => {
 
     const nudgeRegion = () => screen.queryByRole("region", { name: "Dorsal nudge" });
 
-    it("shows the nudge with the question when an agent needs you", async () => {
-      nudged();
-      await waitFor(() => expect(nudgeRegion()).not.toBeNull());
-      expect(screen.getByText("Which migration should I keep?")).not.toBeNull();
+    it("shows the nudge and question below the camera when an agent needs you", async () => {
+      nudged({ layout: NOTCH });
+      const region = await screen.findByRole("region", { name: "Dorsal nudge" });
+      expect(contentInset(region)).toBe(32);
+      expect(region.contains(screen.getByText("Which migration should I keep?"))).toBe(true);
     });
 
     it("shows the same nudge again after the overlay hides and reappears", async () => {
