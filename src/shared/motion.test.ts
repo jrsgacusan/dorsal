@@ -24,6 +24,10 @@ describe("motion settings", () => {
     expect(msRatio).toBeLessThanOrEqual(0.7);
   });
 
+  it("closes in 225 ms", () => {
+    expect(CLOSE_MS).toBe(225);
+  });
+
   it("opens with a slight bounce and closes with none", () => {
     expect(OPEN_SPRING.bounce).toBeGreaterThan(0);
     expect(OPEN_SPRING.bounce).toBeLessThan(0.3);

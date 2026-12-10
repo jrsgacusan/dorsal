@@ -380,7 +380,7 @@ describe("Overlay", () => {
   it("sets the motion settings as custom properties", () => {
     renderOverlay();
     expect(shape().style.getPropertyValue("--motion-open-ms")).toBe("360ms");
-    expect(shape().style.getPropertyValue("--motion-close-ms")).toBe("240ms");
+    expect(shape().style.getPropertyValue("--motion-close-ms")).toBe("225ms");
   });
 
   it("the capsule root has an 8 pt inset", () => {
@@ -722,18 +722,31 @@ describe("Overlay", () => {
     expect(fade()).toEqual(PILL_FADE_IN);
   });
 
-  it("notch fillets fade in and out", async () => {
+  it("notch fillets stay mounted and only fade", () => {
     renderOverlay({ layout: NOTCH });
+    expect(document.querySelectorAll('[data-slot="fillet"]').length).toBe(2);
+    for (const fillet of lastTwo("fillet")) {
+      expect((fillet.animate as { opacity: number }).opacity).toBe(0);
+      expect(fillet.initial).toBe(false);
+    }
     fireEvent.click(screen.getByRole("button", { name: /Show agents/ }));
     for (const fillet of lastTwo("fillet")) {
-      expect(fillet.initial).toEqual({ opacity: 0 });
-      expect((fillet.exit as { opacity: number }).opacity).toBe(0);
-      expect((fillet.exit as { transition: unknown }).transition).toEqual(FADE_OUT);
       expect((fillet.animate as { opacity: number }).opacity).toBe(1);
       expect((fillet.animate as { transition: unknown }).transition).toEqual(FILLET_FADE_IN);
+      expect(fillet.exit).toBeUndefined();
     }
     fireEvent.click(screen.getByRole("button", { name: "Collapse to the tab" }));
-    await waitFor(() => expect(document.querySelectorAll('[data-slot="fillet"]').length).toBe(0));
+    for (const fillet of lastTwo("fillet")) {
+      expect((fillet.animate as { opacity: number }).opacity).toBe(0);
+      expect((fillet.animate as { transition: unknown }).transition).toEqual(FADE_OUT);
+    }
+    expect(document.querySelectorAll('[data-slot="fillet"]').length).toBe(2);
+  });
+
+  it("the corner capsule has no fillets", () => {
+    renderOverlay({ layout: CAPSULE });
+    fireEvent.click(screen.getByRole("button", { name: /Show agents/ }));
+    expect(document.querySelectorAll('[data-slot="fillet"]').length).toBe(0);
   });
 
   it("does not report a relocation after unmounting", async () => {

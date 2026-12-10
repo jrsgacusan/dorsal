@@ -433,36 +433,38 @@ export function Overlay({
                 change("pill");
               }}
             >
-              <AnimatePresence initial={false}>
-                {fillets && (
+              {layout.shape !== "capsule" && (
+                <>
                   <motion.span
                     key="fillet-left"
                     data-slot="fillet"
                     layout
-                    initial={{ opacity: 0 }}
-                    animate={{ opacity: 1, transition: FILLET_FADE_IN }}
-                    exit={{ opacity: 0, transition: FADE_OUT }}
+                    initial={false}
+                    animate={{
+                      opacity: fillets ? 1 : 0,
+                      transition: fillets ? FILLET_FADE_IN : FADE_OUT,
+                    }}
                     transition={shapeTransition}
                     aria-hidden="true"
                     className="absolute top-0 -left-2.5 size-2.5"
                     style={{ backgroundImage: FILLET_LEFT }}
                   />
-                )}
-                {fillets && (
                   <motion.span
                     key="fillet-right"
                     data-slot="fillet"
                     layout
-                    initial={{ opacity: 0 }}
-                    animate={{ opacity: 1, transition: FILLET_FADE_IN }}
-                    exit={{ opacity: 0, transition: FADE_OUT }}
+                    initial={false}
+                    animate={{
+                      opacity: fillets ? 1 : 0,
+                      transition: fillets ? FILLET_FADE_IN : FADE_OUT,
+                    }}
                     transition={shapeTransition}
                     aria-hidden="true"
                     className="absolute top-0 -right-2.5 size-2.5"
                     style={{ backgroundImage: FILLET_RIGHT }}
                   />
-                )}
-              </AnimatePresence>
+                </>
+              )}
               <div className="relative overflow-hidden rounded-[inherit]">
                 <LayoutGroup>
                   <AnimatePresence mode="popLayout" initial={false}>
