@@ -8,6 +8,7 @@ import {
   OPENING_MS,
   OPEN_MS,
   OPEN_SPRING,
+  PILL_FADE_IN,
   ROW_STAGGER_S,
   rowDelay,
 } from "./motion";
@@ -45,5 +46,14 @@ describe("motion settings", () => {
   it("fades content in after most of the open", () => {
     expect(FADE_IN.delay).toBeGreaterThanOrEqual(0.25);
     expect(OPENING_MS).toBe(OPEN_MS + FADE_IN.delay * 1000);
+  });
+
+  it("fades the pill in by the end of the collapse", () => {
+    expect(PILL_FADE_IN.delay + PILL_FADE_IN.duration).toBeCloseTo(CLOSE_MS / 1000, 10);
+    expect(PILL_FADE_IN.delay).toBeGreaterThanOrEqual(FADE_OUT.duration);
+  });
+
+  it("has no delay on the close spring", () => {
+    expect(CLOSE_SPRING).not.toHaveProperty("delay");
   });
 });

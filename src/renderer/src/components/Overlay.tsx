@@ -19,6 +19,7 @@ import {
   OPEN_EASING,
   OPEN_MS,
   OPEN_SPRING,
+  PILL_FADE_IN,
   OPENING_MS,
   RELOCATE_DEADLINE_MS,
   RELOCATE_FADE,
@@ -366,12 +367,6 @@ export function Overlay({
     committedLayout.current = layout;
   }, [layout]);
 
-  const renderedMode = useRef(mode);
-  const closing = renderedMode.current !== "pill" && mode === "pill";
-  useEffect(() => {
-    renderedMode.current = mode;
-  }, [mode]);
-
   function handleTransitionEnd(event: TransitionEvent<HTMLDivElement>) {
     if (event.target !== event.currentTarget) return;
     if (event.propertyName !== "opacity" || visibility.visible) return;
@@ -379,10 +374,9 @@ export function Overlay({
     onSettled(visibility.seq);
   }
 
-  let shapeTransition: Transition = CLOSE_SPRING;
+  let shapeTransition: Transition = OPEN_SPRING;
   if (reduceMotion) shapeTransition = INSTANT;
-  else if (mode !== "pill") shapeTransition = OPEN_SPRING;
-  else if (closing) shapeTransition = { ...CLOSE_SPRING, delay: FADE_OUT.duration };
+  else if (mode === "pill") shapeTransition = CLOSE_SPRING;
 
   const corner = layout.anchor === "corner";
   const needs = countStates(view).needs;
@@ -438,32 +432,49 @@ export function Overlay({
                 change("pill");
               }}
             >
-              {fillets && (
-                <>
+              <AnimatePresence initial={false}>
+                {fillets && (
                   <motion.span
+                    key="fillet-left"
+                    data-slot="fillet"
                     layout
-                    transition={reduceMotion ? INSTANT : undefined}
+                    initial={{ opacity: 0 }}
+                    animate={{ opacity: 1, transition: FADE_IN }}
+                    exit={{ opacity: 0, transition: FADE_OUT }}
+                    transition={shapeTransition}
                     aria-hidden="true"
                     className="absolute top-0 -left-2.5 size-2.5"
                     style={{ backgroundImage: FILLET_LEFT }}
                   />
+                )}
+                {fillets && (
                   <motion.span
+                    key="fillet-right"
+                    data-slot="fillet"
                     layout
-                    transition={reduceMotion ? INSTANT : undefined}
+                    initial={{ opacity: 0 }}
+                    animate={{ opacity: 1, transition: FADE_IN }}
+                    exit={{ opacity: 0, transition: FADE_OUT }}
+                    transition={shapeTransition}
                     aria-hidden="true"
                     className="absolute top-0 -right-2.5 size-2.5"
                     style={{ backgroundImage: FILLET_RIGHT }}
                   />
-                </>
-              )}
+                )}
+              </AnimatePresence>
               <div className="relative overflow-hidden rounded-[inherit]">
                 <LayoutGroup>
                   <AnimatePresence mode="popLayout" initial={false}>
                     <motion.div
                       key={mode === "chat" ? "list" : mode}
+                      data-slot="content"
                       layout
+                      transition={shapeTransition}
                       initial={{ opacity: 0 }}
-                      animate={{ opacity: 1, transition: FADE_IN }}
+                      animate={{
+                        opacity: 1,
+                        transition: mode === "pill" ? PILL_FADE_IN : FADE_IN,
+                      }}
                       exit={{ opacity: 0, transition: FADE_OUT }}
                     >
                       {mode === "settings" && (

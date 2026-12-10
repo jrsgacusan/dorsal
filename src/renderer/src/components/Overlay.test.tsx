@@ -13,17 +13,19 @@ import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vite
 import type { AgentRow, AgentsView } from "../../../shared/agents";
 import type { Layout } from "../../../shared/layout";
 import {
+  CLOSE_SPRING,
   FADE_IN,
-  FADE_OUT,
   INSTANT,
   OPEN_MS,
   OPEN_SPRING,
+  PILL_FADE_IN,
   RELOCATE_DEADLINE_MS,
 } from "../../../shared/motion";
 import { createReplyStore } from "@/lib/replies";
 import { Overlay } from "./Overlay";
 
 const shapeTransitions = vi.hoisted(() => [] as unknown[]);
+const slotProps = vi.hoisted(() => new Map<string, Record<string, unknown>[]>());
 
 const pulseGate = vi.hoisted(() => ({
   hold: false,
@@ -34,13 +36,23 @@ const pulseGate = vi.hoisted(() => ({
 vi.mock("motion/react", async (importOriginal) => {
   const actual = await importOriginal<typeof import("motion/react")>();
   const { createElement, forwardRef, useMemo } = await import("react");
-  const Div = actual.motion.div as ElementType;
-  const Recording = forwardRef<HTMLDivElement, Record<string, unknown>>((props, ref) => {
-    if (props["data-slot"] === "shape") shapeTransitions.push(props.transition);
-    return createElement(Div, { ...props, ref });
-  });
+  const record = (Base: ElementType) =>
+    forwardRef<HTMLElement, Record<string, unknown>>((props, ref) => {
+      const slot = props["data-slot"];
+      if (typeof slot === "string") {
+        slotProps.set(slot, [...(slotProps.get(slot) ?? []), props]);
+        if (slot === "shape") shapeTransitions.push(props.transition);
+      }
+      return createElement(Base, { ...props, ref });
+    });
+  const Recording = record(actual.motion.div as ElementType);
+  const RecordingSpan = record(actual.motion.span as ElementType);
   const motion = new Proxy(actual.motion, {
-    get: (target, key) => (key === "div" ? Recording : Reflect.get(target, key)),
+    get: (target, key) => {
+      if (key === "div") return Recording;
+      if (key === "span") return RecordingSpan;
+      return Reflect.get(target, key);
+    },
   });
   const useAnimate = () => {
     const [scope, animate] = actual.useAnimate();
@@ -100,6 +112,11 @@ const CAPSULE: Layout = { anchor: "corner", shape: "capsule", maxHeight: 944, no
 
 beforeAll(() => {
   MotionGlobalConfig.skipAnimations = true;
+});
+
+beforeEach(() => {
+  slotProps.clear();
+  shapeTransitions.length = 0;
 });
 
 afterEach(() => {
@@ -166,6 +183,12 @@ function openListAndSettle() {
     vi.advanceTimersByTime(OPENED_MS);
   });
   vi.useRealTimers();
+}
+
+function last(slot: string) {
+  const props = slotProps.get(slot)?.at(-1);
+  if (!props) throw new Error(`no ${slot}`);
+  return props;
 }
 
 function relocating() {
@@ -600,20 +623,68 @@ describe("Overlay", () => {
     expect(relocating().style.opacity).toBe("1");
   });
 
-  it("closes with a delayed spring and does not delay pill-only layout changes", () => {
-    const { rerender } = renderOverlay();
+  it("closes with the undelayed close spring", () => {
+    renderOverlay();
     fireEvent.click(screen.getByRole("button", { name: /Show agents/ }));
     fireEvent.click(screen.getByRole("button", { name: "Collapse to the tab" }));
-    expect(shapeTransitions.at(-1)).toHaveProperty("delay", FADE_OUT.duration);
-    rerender(
-      <Overlay
-        {...BASE}
-        layout={{ ...TAB, maxHeight: 500 }}
-        view={view}
-        setExpanded={() => undefined}
-      />,
+    expect(shapeTransitions.at(-1)).toEqual(CLOSE_SPRING);
+  });
+
+  it("reverses an open with no delay", () => {
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+    renderOverlay();
+    fireEvent.click(screen.getByRole("button", { name: /Show agents/ }));
+    fireEvent.click(screen.getByRole("region", { name: "Dorsal agents" }));
+    expect(shapeTransitions.at(-1)).toEqual(CLOSE_SPRING);
+  });
+
+  it("layout children use the shape's transition", async () => {
+    renderOverlay({ layout: TAB });
+    fireEvent.click(screen.getByRole("button", { name: /Show agents/ }));
+    expect(last("fillet").transition).toEqual(OPEN_SPRING);
+    expect(last("content").transition).toEqual(OPEN_SPRING);
+    fireEvent.click(screen.getByRole("button", { name: "Collapse to the tab" }));
+    await waitFor(() => expect(screen.queryByRole("region", { name: "Dorsal agents" })).toBeNull());
+    expect(last("fillet").transition).toEqual(CLOSE_SPRING);
+    expect(last("content").transition).toEqual(CLOSE_SPRING);
+  });
+
+  it("Reduce Motion makes every layout child instant", () => {
+    vi.stubGlobal(
+      "matchMedia",
+      vi.fn(() => ({
+        matches: true,
+        addEventListener: () => undefined,
+        removeEventListener: () => undefined,
+      })),
     );
-    expect(shapeTransitions.at(-1)).not.toHaveProperty("delay");
+    try {
+      renderOverlay({ layout: TAB });
+      fireEvent.click(screen.getByRole("button", { name: /Show agents/ }));
+      expect(last("fillet").transition).toEqual(INSTANT);
+      expect(last("content").transition).toEqual(INSTANT);
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
+  it("the pill content fades in with the collapse", async () => {
+    renderOverlay();
+    fireEvent.click(screen.getByRole("button", { name: /Show agents/ }));
+    const fade = () => (last("content").animate as { transition: unknown }).transition;
+    expect(fade()).toEqual(FADE_IN);
+    fireEvent.click(screen.getByRole("button", { name: "Collapse to the tab" }));
+    await waitFor(() => expect(screen.queryByRole("region", { name: "Dorsal agents" })).toBeNull());
+    expect(fade()).toEqual(PILL_FADE_IN);
+  });
+
+  it("notch fillets fade in and out", () => {
+    renderOverlay({ layout: NOTCH });
+    fireEvent.click(screen.getByRole("button", { name: /Show agents/ }));
+    const fillet = last("fillet");
+    expect(fillet.initial).toEqual({ opacity: 0 });
+    expect((fillet.exit as { opacity: number }).opacity).toBe(0);
+    expect((fillet.animate as { opacity: number }).opacity).toBe(1);
   });
 
   it("does not report a relocation after unmounting", async () => {
@@ -1014,6 +1085,13 @@ describe("Overlay", () => {
       await waitFor(() => expect(nudgeRegion()).toBeNull());
       expect(screen.getByRole("button", { name: /Show agents/ })).not.toBeNull();
       expect(setExpanded).not.toHaveBeenCalled();
+    });
+
+    it("dismissing the nudge closes with the undelayed spring", async () => {
+      nudged();
+      await waitFor(() => expect(nudgeRegion()).not.toBeNull());
+      fireEvent.click(screen.getByRole("button", { name: "Dismiss" }));
+      expect(shapeTransitions.at(-1)).toEqual(CLOSE_SPRING);
     });
 
     it("Show in list marks the agent seen, opens the list and focuses that row", async () => {
