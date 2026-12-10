@@ -238,7 +238,9 @@ describe("AgentList", () => {
     const item = screen.getByRole("listitem");
     const describedBy = item.getAttribute("aria-describedby");
     expect(describedBy).not.toBeNull();
-    expect(document.getElementById(describedBy ?? "")?.textContent).toBe("message a");
+    const target = document.getElementById(describedBy ?? "")?.cloneNode(true) as HTMLElement;
+    for (const hidden of target.querySelectorAll('[aria-hidden="true"]')) hidden.remove();
+    expect(target.textContent).toBe("message a");
     expect(item.hasAttribute("aria-label")).toBe(false);
     expect(item.getAttribute("aria-labelledby")?.split(" ")).not.toContain(describedBy);
   });
@@ -558,7 +560,7 @@ describe("AgentList", () => {
       true,
       true,
     ]);
-    expect(items.map((item) => item.querySelector("span")?.textContent)).toEqual([
+    expect(items.map((item) => item.querySelector('[id$="-title"]')?.textContent)).toEqual([
       "title n1",
       "title n2",
       "title w1",
@@ -675,7 +677,7 @@ describe("AgentList", () => {
         onOpenSettings={() => undefined}
       />,
     );
-    expect(screen.getByText("message a").classList.contains("select-text")).toBe(true);
+    expect(screen.getAllByText("message a")[0]?.classList.contains("select-text")).toBe(true);
   });
 
   describe("row updates", () => {
@@ -714,7 +716,7 @@ describe("AgentList", () => {
       );
       rerender(renderView(changed));
       expect(stateMarkSpy.mock.calls.length).toBe(before + 1);
-      expect(screen.getByText("new words")).not.toBeNull();
+      expect(screen.getAllByText("new words")[0]).toBeDefined();
     });
 
     it("re-renders a row when any agent field changes", () => {
@@ -1090,5 +1092,48 @@ describe("AgentList", () => {
       fireEvent.scroll(viewport);
       expect(onScrollTopChange).toHaveBeenLastCalledWith(64);
     });
+  });
+});
+
+describe("activity shimmer", () => {
+  function renderList(...agents: AgentRow[]) {
+    return render(
+      <AgentList
+        onSeen={noSeen}
+        onOpen={noOpen}
+        onChat={noChat}
+        layout={TAB}
+        view={ready(...agents)}
+        onCollapse={() => undefined}
+        onOpenSettings={() => undefined}
+      />,
+    );
+  }
+
+  it("shimmers a working row's activity line", () => {
+    const { container } = renderList(row({ key: "w1", state: "working" }));
+    const shines = container.querySelectorAll('[data-slot="shine"]');
+    expect(shines).toHaveLength(1);
+    expect(shines[0]?.getAttribute("aria-hidden")).toBe("true");
+    expect(shines[0]?.querySelector(".loop-shine-text")?.textContent).toBe("message w1");
+  });
+
+  it.each(["needs-you", "done", "your-turn"] as const)("does not shimmer a %s row", (state) => {
+    const { container } = renderList(row({ key: "r1", state }));
+    expect(container.querySelector('[data-slot="shine"]')).toBeNull();
+  });
+
+  it("renders no shimmer when a working row has no activity line", () => {
+    const { container } = renderList(row({ key: "w1", state: "working", lastMessage: "" }));
+    expect(container.querySelector('[data-slot="shine"]')).toBeNull();
+  });
+
+  it("names the message once for assistive tech", () => {
+    const { container } = renderList(row({ key: "w1", state: "working" }));
+    const message = container.querySelector('p[id$="-message"]') as HTMLElement;
+    const clone = message.cloneNode(true) as HTMLElement;
+    for (const hidden of clone.querySelectorAll('[aria-hidden="true"]')) hidden.remove();
+    expect(clone.textContent).toBe("message w1");
+    expect(message.querySelector('[data-slot="shine"]')?.getAttribute("aria-hidden")).toBe("true");
   });
 });
