@@ -2,7 +2,14 @@ import Store from "electron-store";
 import { z } from "zod";
 import { ANCHORS } from "../shared/layout";
 import type { Placement } from "../shared/layout";
-import { DEFAULT_APPEARANCE, PALETTE_KEYS } from "../shared/theme";
+import {
+  ACCENT_IDS,
+  CUSTOM_ID,
+  DEFAULT_APPEARANCE,
+  HEX_PATTERN,
+  PALETTE_KEYS,
+  PRESET_IDS,
+} from "../shared/theme";
 import type { Appearance, PaletteKey } from "../shared/theme";
 import type { SeenRecord } from "./seen";
 
@@ -16,26 +23,29 @@ export const DEFAULT_PLACEMENT: Placement = {
   displayLabel: null,
 };
 
-const HEX_PATTERN = "^#[0-9a-fA-F]{6}$";
-
 const hexColour = z.string().regex(new RegExp(HEX_PATTERN));
 
-export const appearanceSchema = z.object({
-  mode: z.enum(["system", "light", "dark"]),
-  preset: z.string().min(1),
-  accent: z.string().min(1),
-  custom: z
-    .object({
-      name: z.string().trim().min(1).max(40),
-      colors: z.object(
-        Object.fromEntries(PALETTE_KEYS.map((key) => [key, hexColour])) as Record<
-          PaletteKey,
-          typeof hexColour
-        >,
-      ),
-    })
-    .nullable(),
-});
+export const appearanceSchema = z
+  .object({
+    mode: z.enum(["system", "light", "dark"]),
+    preset: z.enum([...PRESET_IDS, CUSTOM_ID]),
+    accent: z.enum(ACCENT_IDS),
+    custom: z
+      .object({
+        name: z.string().trim().min(1).max(40),
+        colors: z.object(
+          Object.fromEntries(PALETTE_KEYS.map((key) => [key, hexColour])) as Record<
+            PaletteKey,
+            typeof hexColour
+          >,
+        ),
+      })
+      .nullable(),
+  })
+  .refine((value) => value.preset !== CUSTOM_ID || value.custom !== null, {
+    message: "custom preset needs a custom theme",
+    path: ["custom"],
+  });
 
 export type Settings = {
   placement: Placement;
@@ -85,7 +95,11 @@ export function createMenuSettings(store: StoreLike) {
 export function createAppearanceSettings(store: StoreLike) {
   const read = (value: unknown): Appearance => {
     const parsed = appearanceSchema.safeParse(value);
-    return parsed.success ? parsed.data : DEFAULT_APPEARANCE;
+    if (parsed.success) return parsed.data;
+    if (value !== undefined) {
+      console.warn("stored appearance is invalid, using defaults", parsed.error.issues);
+    }
+    return DEFAULT_APPEARANCE;
   };
   return {
     get: (): Appearance => read(store.get("appearance")),
@@ -155,30 +169,7 @@ export function openSettingsStore(): StoreLike {
           default: DEFAULT_SEEN,
         },
         menuAnswers: { type: "boolean", default: false },
-        appearance: {
-          type: "object",
-          properties: {
-            mode: { enum: ["system", "light", "dark"] },
-            preset: { type: "string", minLength: 1 },
-            accent: { type: "string", minLength: 1 },
-            custom: {
-              type: ["object", "null"],
-              properties: {
-                name: { type: "string", minLength: 1, maxLength: 40 },
-                colors: {
-                  type: "object",
-                  properties: Object.fromEntries(
-                    PALETTE_KEYS.map((key) => [key, { type: "string", pattern: HEX_PATTERN }]),
-                  ),
-                  required: [...PALETTE_KEYS],
-                },
-              },
-              required: ["name", "colors"],
-            },
-          },
-          required: ["mode", "preset", "accent", "custom"],
-          default: DEFAULT_APPEARANCE,
-        },
+        appearance: { type: "object", default: DEFAULT_APPEARANCE },
       },
       watch: true,
       clearInvalidConfig: true,

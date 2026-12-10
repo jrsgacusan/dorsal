@@ -3,9 +3,12 @@ import { initTRPC } from "@trpc/server";
 import { describe, expect, it, vi } from "vitest";
 import type { AgentRow, AgentsView, ChatView } from "../../shared/agents";
 import type { DisplayOption, Layout, Placement } from "../../shared/layout";
-import { DEFAULT_APPEARANCE } from "../../shared/theme";
-import type { Appearance, AppearanceState } from "../../shared/theme";
+import { DEFAULT_APPEARANCE, PRESETS } from "../../shared/theme";
+import type { Appearance, AppearanceState, Palette } from "../../shared/theme";
+import { createAppearanceSource, createSystemAppearance } from "../appearance";
+import { createAppearanceSettings, createMemoryStore } from "../settings";
 import { createAppRouter } from "./router";
+import type { RouterDeps } from "./router";
 
 const ready: AgentsView = { status: "ready", agents: [], at: 1 };
 
@@ -55,7 +58,12 @@ const SIGNATURE =
 
 function setup(
   view: AgentsView = ready,
-  options: { placement?: Placement; displays?: DisplayOption[]; menuAnswers?: boolean } = {},
+  options: {
+    placement?: Placement;
+    displays?: DisplayOption[];
+    menuAnswers?: boolean;
+    appearance?: RouterDeps["appearance"];
+  } = {},
 ) {
   const events = new EventEmitter();
   const layoutEvents = new EventEmitter();
@@ -170,7 +178,7 @@ function setup(
     links,
     displays: () => options.displays ?? connected,
     settings,
-    appearance,
+    appearance: options.appearance ?? appearance,
   });
   const createCaller = initTRPC.create().createCallerFactory(router);
   return {
@@ -1059,5 +1067,44 @@ describe("menus", () => {
     controller.abort();
     expect((await last).done).toBe(true);
     expect(appearanceEvents.listenerCount("change")).toBe(0);
+  });
+
+  it("a macOS dark mode switch reaches appearance.onChange", async () => {
+    const nativeTheme = Object.assign(new EventEmitter(), { shouldUseDarkColors: true });
+    const system = createSystemAppearance({
+      nativeTheme,
+      systemPreferences: {
+        getAccentColor: () => "0a84ffff",
+        subscribeNotification: () => 1,
+        unsubscribeNotification: () => undefined,
+      },
+    });
+    const source = createAppearanceSource(createAppearanceSettings(createMemoryStore()), system);
+    const { createCaller } = setup(ready, { appearance: source });
+    const controller = new AbortController();
+    const stream = await createCaller({}, { signal: controller.signal }).appearance.onChange();
+    const iterator = stream[Symbol.asyncIterator]();
+    expect((await iterator.next()).value?.system.dark).toBe(true);
+    const next = iterator.next();
+    nativeTheme.shouldUseDarkColors = false;
+    nativeTheme.emit("updated");
+    expect((await next).value?.system.dark).toBe(false);
+    const last = iterator.next();
+    controller.abort();
+    await last;
+    source.dispose();
+  });
+
+  it("appearance.set rejects mode sepia and an empty name", async () => {
+    const { createCaller, appearance } = setup();
+    const caller = createCaller({});
+    await expect(
+      caller.appearance.set({ ...DEFAULT_APPEARANCE, mode: "sepia" } as unknown as Appearance),
+    ).rejects.toThrow();
+    const custom = { name: "", colors: { ...(PRESETS[0] as { dark: Palette }).dark } };
+    await expect(
+      caller.appearance.set({ ...DEFAULT_APPEARANCE, preset: "custom", custom }),
+    ).rejects.toThrow();
+    expect(appearance.set).not.toHaveBeenCalled();
   });
 });

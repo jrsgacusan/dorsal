@@ -25,7 +25,13 @@ export function createSystemAppearance(deps: SystemAppearanceDeps) {
   });
   const notify = () => {
     const value = current();
-    for (const listener of listeners) listener(value);
+    for (const listener of listeners) {
+      try {
+        listener(value);
+      } catch (error) {
+        console.error("system appearance listener failed", error);
+      }
+    }
   };
   deps.nativeTheme.on("updated", notify);
   const subscription = deps.systemPreferences.subscribeNotification(ACCENT_NOTIFICATION, notify);

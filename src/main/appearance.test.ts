@@ -64,6 +64,22 @@ describe("createSystemAppearance", () => {
     system.dispose();
   });
 
+  it("a throwing listener does not stop the others", () => {
+    const f = fakes();
+    const system = createSystemAppearance(f);
+    const error = vi.spyOn(console, "error").mockImplementation(() => undefined);
+    const later = vi.fn();
+    system.onChange(() => {
+      throw new Error("boom");
+    });
+    system.onChange(later);
+    f.nativeTheme.emit("updated");
+    expect(later).toHaveBeenCalledWith({ dark: true, accent: "#0a84ff" });
+    expect(error).toHaveBeenCalledWith("system appearance listener failed", expect.any(Error));
+    error.mockRestore();
+    system.dispose();
+  });
+
   it("onChange unsubscribe stops notifications", () => {
     const f = fakes();
     const system = createSystemAppearance(f);

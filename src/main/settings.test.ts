@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { DEFAULT_APPEARANCE } from "../shared/theme";
-import type { Appearance } from "../shared/theme";
+import type { Appearance, Palette } from "../shared/theme";
 import {
   createAppearanceSettings,
   createMemoryStore,
@@ -13,11 +13,15 @@ import {
 } from "./settings";
 import type { Placement, Settings, StoreLike } from "./settings";
 
-const storeState = vi.hoisted(() => ({ failToOpen: false }));
+const storeState = vi.hoisted(() => ({
+  failToOpen: false,
+  options: undefined as { schema?: Record<string, unknown> } | undefined,
+}));
 
 vi.mock("electron-store", () => ({
   default: class {
-    constructor() {
+    constructor(options?: { schema?: Record<string, unknown> }) {
+      storeState.options = options;
       if (storeState.failToOpen) throw new Error("corrupt store");
     }
   },
@@ -72,7 +76,24 @@ describe("createMenuSettings", () => {
   });
 });
 
+const FULL: Palette = {
+  bg: "#101010",
+  panel: "#16171b",
+  text: "#f2f2f5",
+  text2: "#b4b6be",
+  working: "#6b97f2",
+  needs: "#f5b544",
+  turn: "#b4b6be",
+  done: "#71747d",
+  failed: "#ee7c73",
+  accent: "#8fb4ff",
+};
+
 describe("createAppearanceSettings", () => {
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
   const graphite: Appearance = { ...DEFAULT_APPEARANCE, preset: "graphite", mode: "light" };
 
   it("appearance defaults to midnight dark", () => {
@@ -96,9 +117,54 @@ describe("createAppearanceSettings", () => {
   });
 
   it("the store schema rejects a custom colour that is not hex", () => {
-    const colors = { ...DEFAULT_APPEARANCE, custom: { name: "x", colors: { bg: "#12" } } };
-    const { store } = fakeStore({ appearance: colors as unknown as Appearance });
+    const stored = { ...DEFAULT_APPEARANCE, custom: { name: "x", colors: { ...FULL, bg: "#12" } } };
+    const { store } = fakeStore({ appearance: stored as unknown as Appearance });
     expect(createAppearanceSettings(store).get()).toEqual(DEFAULT_APPEARANCE);
+  });
+
+  it("a valid custom theme survives get", () => {
+    const stored: Appearance = {
+      ...DEFAULT_APPEARANCE,
+      preset: "custom",
+      custom: { name: "Mine", colors: FULL },
+    };
+    const { store } = fakeStore({ appearance: stored });
+    expect(createAppearanceSettings(store).get()).toEqual(stored);
+  });
+
+  it("an unknown preset id is rejected", () => {
+    const { store } = fakeStore({ appearance: { ...DEFAULT_APPEARANCE, preset: "gone" } });
+    expect(createAppearanceSettings(store).get()).toEqual(DEFAULT_APPEARANCE);
+  });
+
+  it("an unknown accent id is rejected", () => {
+    const { store } = fakeStore({ appearance: { ...DEFAULT_APPEARANCE, accent: "nope" } });
+    expect(createAppearanceSettings(store).get()).toEqual(DEFAULT_APPEARANCE);
+  });
+
+  it("custom preset without a custom theme is rejected", () => {
+    const { store } = fakeStore({
+      appearance: { ...DEFAULT_APPEARANCE, preset: "custom", custom: null },
+    });
+    expect(createAppearanceSettings(store).get()).toEqual(DEFAULT_APPEARANCE);
+  });
+
+  it("an invalid stored appearance logs a warning", () => {
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => undefined);
+    const { store } = fakeStore({ appearance: { mode: "sepia" } as unknown as Appearance });
+    createAppearanceSettings(store).get();
+    expect(warn).toHaveBeenCalledWith(
+      "stored appearance is invalid, using defaults",
+      expect.anything(),
+    );
+  });
+
+  it("a missing stored appearance does not warn", () => {
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => undefined);
+    const { store, emit } = fakeStore();
+    createAppearanceSettings(store).onChange(() => undefined);
+    emit("appearance");
+    expect(warn).not.toHaveBeenCalled();
   });
 
   it("onChange reports appearance changes", () => {
@@ -201,6 +267,14 @@ describe("createMemoryStore", () => {
 });
 
 describe("openSettingsStore", () => {
+  it("the store schema for appearance is a plain object with the default", () => {
+    openSettingsStore();
+    expect(storeState.options?.schema?.appearance).toEqual({
+      type: "object",
+      default: DEFAULT_APPEARANCE,
+    });
+  });
+
   afterEach(() => {
     storeState.failToOpen = false;
     vi.restoreAllMocks();
