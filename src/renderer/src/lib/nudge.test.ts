@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { AgentRow, AgentState, AgentsView, GroupChange } from "../../../shared/agents";
-import { nudgeAgent, nudgeFromChanges, nudgeId } from "./nudge";
+import { nudgeAgent, nudgeFromChanges, nudgeId, PULSE, shouldPulse } from "./nudge";
 
 function change(
   key: string,
@@ -89,9 +89,28 @@ describe("nudgeAgent", () => {
   });
 });
 
-describe("nudgeId", () => {
+describe("shouldPulse", () => {
+  it("is true for a new id", () => {
+    expect(shouldPulse("a:1", new Set(), false)).toBe(true);
+  });
+
+  it("is false for an id already pulsed", () => {
+    expect(shouldPulse("a:1", new Set(["a:1"]), false)).toBe(false);
+  });
+
+  it("is false with Reduce Motion", () => {
+    expect(shouldPulse("a:1", new Set(), true)).toBe(false);
+  });
+});
+
+describe("nudgeId and PULSE", () => {
   it("joins the key and the turn", () => {
     expect(nudgeId({ key: "a", updatedAt: 7 })).toBe("a:7");
     expect(nudgeId({ key: "a", updatedAt: null })).toBe("a:null");
+  });
+
+  it("pulses three times over 1.8 s", () => {
+    expect(PULSE.scale).toEqual([1, 1.05, 1, 1.05, 1, 1.05, 1]);
+    expect(PULSE.transition.duration).toBe(1.8);
   });
 });

@@ -23,6 +23,7 @@ import {
   FADE_OUT,
   FILLET_FADE_IN,
   INSTANT,
+  LOOP_VARS,
   OPEN_EASING,
   OPEN_MS,
   OPEN_SPRING,
@@ -42,6 +43,7 @@ import type { ReplyStore } from "@/lib/replies";
 import { useClickThrough } from "@/hooks/useClickThrough";
 import { usePrefersReducedMotion } from "@/hooks/usePrefersReducedMotion";
 import { SkimContext, useSkim } from "@/hooks/useSkim";
+import { PULSE, shouldPulse } from "@/lib/nudge";
 import { countStates, summarize } from "@/lib/summary";
 
 const SETTINGS_CHROME = 68;
@@ -95,6 +97,7 @@ const MOTION_STYLE = {
   "--motion-close-ms": `${CLOSE_MS}ms`,
   "--motion-open-easing": OPEN_EASING,
   "--motion-close-easing": CLOSE_EASING,
+  ...LOOP_VARS,
 } as CSSProperties;
 
 export function Overlay({
@@ -167,7 +170,9 @@ export function Overlay({
   const reduceMotionRef = useRef(reduceMotion);
   reduceMotionRef.current = reduceMotion;
   const [scope, animateScope] = useAnimate<HTMLDivElement>();
+  const [pulseScope, animatePulse] = useAnimate<HTMLDivElement>();
   const [focusKey, setFocusKey] = useState<string | null>(null);
+  const pulsed = useRef(new Set<string>());
   const { recheck, follow } = useClickThrough(setInteractive);
   const recheckRef = useRef(recheck);
   recheckRef.current = recheck;
@@ -404,6 +409,8 @@ export function Overlay({
   if (nudge) lastNudge.current = nudge;
   const shownNudge = nudge ?? (leaving ? lastNudge.current : null);
   const nudgeId = nudge?.id ?? null;
+  const nudgeIdRef = useRef(nudgeId);
+  nudgeIdRef.current = nudgeId;
   const { mood } = summarize(view);
   const surface =
     mode === "list"
@@ -438,11 +445,35 @@ export function Overlay({
       nudgeShownFor.current = null;
       return;
     }
-    if (nudgeShownFor.current === nudgeId) return;
-    if (leavingRef.current) return;
-    nudgeShownFor.current = nudgeId;
-    if (modeRef.current === "pill") show("nudge");
-  }, [nudgeId, visible, mode, leaving]);
+    if (modeRef.current !== "pill" || nudgeShownFor.current === nudgeId) return;
+    if (!shouldPulse(nudgeId, pulsed.current, reduceMotion) || pulseScope.current === null) {
+      nudgeShownFor.current = nudgeId;
+      show("nudge");
+      return;
+    }
+    pulsed.current.add(nudgeId);
+    let cancelled = false;
+    const controls = animatePulse(
+      pulseScope.current,
+      { scale: [...PULSE.scale] },
+      PULSE.transition,
+    );
+    const finish = () => {
+      if (cancelled) return;
+      if (modeRef.current === "pill" && nudgeIdRef.current === nudgeId) {
+        nudgeShownFor.current = nudgeId;
+        show("nudge");
+      }
+    };
+    Promise.resolve(controls).then(finish, (error: unknown) => {
+      console.error("nudge pulse failed", error);
+      finish();
+    });
+    return () => {
+      cancelled = true;
+      controls.cancel();
+    };
+  }, [nudgeId, visible, reduceMotion, mode]);
 
   useEffect(() => {
     recheckRef.current();
@@ -542,169 +573,166 @@ export function Overlay({
   }
   const fillets = layout.shape !== "capsule" && !(layout.shape === "notch" && mode === "pill");
 
-  return (
-    <SkimContext.Provider value={skim}>
-      <div
-        data-slot="frame"
-        className="dorsal-shape w-full"
-        data-visible={visibility.visible ? "true" : "false"}
-        style={MOTION_STYLE}
-        onTransitionEnd={handleTransitionEnd}
-      >
-        <div ref={scope} data-slot="relocate">
-          <div data-slot="inset" className={insetFor(layout, mode)}>
-            <div
-              className={`w-fit ${corner ? "ml-auto" : "mx-auto"}`}
-              style={{ transformOrigin: originFor(layout) }}
+  const frame = (
+    <div
+      data-slot="frame"
+      className="dorsal-shape w-full"
+      data-visible={visibility.visible ? "true" : "false"}
+      data-loops={visibility.visible && !reduceMotion ? "" : undefined}
+      style={MOTION_STYLE}
+      onTransitionEnd={handleTransitionEnd}
+    >
+      <div ref={scope} data-slot="relocate">
+        <div data-slot="inset" className={insetFor(layout, mode)}>
+          <div
+            ref={pulseScope}
+            data-slot="pulse"
+            className={`w-fit ${corner ? "ml-auto" : "mx-auto"}`}
+            style={{ transformOrigin: originFor(layout) }}
+          >
+            <motion.div
+              key={`${layout.anchor}-${layout.shape}`}
+              data-slot="shape"
+              data-interactive
+              layout
+              className="relative w-fit bg-tab"
+              style={shapeStyle(layout, mode)}
+              transition={shapeTransition}
+              onLayoutAnimationStart={() => followRef.current(OPENING_MS)}
+              onLayoutAnimationComplete={completeLayout}
+              onClickCapture={(event) => {
+                if (!opening.current || modeRef.current === "nudge") return;
+                if (event.target instanceof Element && event.target.closest(CONTROL) !== null) {
+                  return;
+                }
+                event.stopPropagation();
+                collapse();
+              }}
             >
-              <motion.div
-                key={`${layout.anchor}-${layout.shape}`}
-                data-slot="shape"
-                data-interactive
-                layout
-                className="relative w-fit bg-tab"
-                style={shapeStyle(layout, mode)}
-                transition={shapeTransition}
-                onLayoutAnimationStart={() => followRef.current(OPENING_MS)}
-                onLayoutAnimationComplete={completeLayout}
-                onClickCapture={(event) => {
-                  if (!opening.current || modeRef.current === "nudge") return;
-                  if (event.target instanceof Element && event.target.closest(CONTROL) !== null) {
-                    return;
-                  }
-                  event.stopPropagation();
-                  collapse();
-                }}
-              >
-                {layout.shape !== "capsule" && (
-                  <>
-                    <motion.span
-                      key="fillet-left"
-                      data-slot="fillet"
+              {layout.shape !== "capsule" && (
+                <>
+                  <motion.span
+                    key="fillet-left"
+                    data-slot="fillet"
+                    layout
+                    initial={false}
+                    animate={{
+                      opacity: fillets ? 1 : 0,
+                      transition: fillets ? FILLET_FADE_IN : FADE_OUT,
+                    }}
+                    transition={shapeTransition}
+                    aria-hidden="true"
+                    className="absolute top-0 -left-2.5 size-2.5"
+                    style={{ backgroundImage: FILLET_LEFT }}
+                  />
+                  <motion.span
+                    key="fillet-right"
+                    data-slot="fillet"
+                    layout
+                    initial={false}
+                    animate={{
+                      opacity: fillets ? 1 : 0,
+                      transition: fillets ? FILLET_FADE_IN : FADE_OUT,
+                    }}
+                    transition={shapeTransition}
+                    aria-hidden="true"
+                    className="absolute top-0 -right-2.5 size-2.5"
+                    style={{ backgroundImage: FILLET_RIGHT }}
+                  />
+                </>
+              )}
+              <div className="relative overflow-clip rounded-[inherit]">
+                <LayoutGroup>
+                  <AnimatePresence mode="popLayout" initial={false}>
+                    <motion.div
+                      key={mode === "chat" ? "list" : mode}
+                      data-slot="content"
+                      inert={leaving}
                       layout
-                      initial={false}
-                      animate={{
-                        opacity: fillets ? 1 : 0,
-                        transition: fillets ? FILLET_FADE_IN : FADE_OUT,
-                      }}
                       transition={shapeTransition}
-                      aria-hidden="true"
-                      className="absolute top-0 -left-2.5 size-2.5"
-                      style={{ backgroundImage: FILLET_LEFT }}
-                    />
-                    <motion.span
-                      key="fillet-right"
-                      data-slot="fillet"
-                      layout
-                      initial={false}
-                      animate={{
-                        opacity: fillets ? 1 : 0,
-                        transition: fillets ? FILLET_FADE_IN : FADE_OUT,
-                      }}
-                      transition={shapeTransition}
-                      aria-hidden="true"
-                      className="absolute top-0 -right-2.5 size-2.5"
-                      style={{ backgroundImage: FILLET_RIGHT }}
-                    />
-                  </>
-                )}
-                <div className="relative overflow-clip rounded-[inherit]">
-                  <LayoutGroup>
-                    <AnimatePresence mode="popLayout" initial={false}>
-                      <motion.div
-                        key={mode === "chat" ? "list" : mode}
-                        data-slot="content"
-                        inert={leaving}
-                        layout
-                        transition={shapeTransition}
-                        initial={{ opacity: 0 }}
-                        animate={
-                          leaving
-                            ? { opacity: 0, transition: COLLAPSE_CONTENT_FADE }
-                            : { opacity: 1, transition: mode === "pill" ? PILL_FADE_IN : FADE_IN }
-                        }
-                        exit={{ opacity: 0, transition: FADE_OUT }}
-                      >
-                        {mode === "settings" && (
-                          <PlacementSettings
-                            displays={displays}
-                            placement={placement}
-                            onChange={onPlacementChange}
-                            menuAnswers={menuAnswers}
-                            onMenuAnswersChange={onMenuAnswersChange}
-                            appearance={appearance}
-                            system={system}
-                            onAppearanceChange={onAppearanceChange}
-                            onDraft={onDraft}
-                            maxHeight={layout.maxHeight - SETTINGS_CHROME}
-                            onClose={collapse}
-                          />
-                        )}
-                        {mode === "list" && (
-                          <AgentList
-                            view={view}
-                            layout={layout}
-                            onCollapse={collapseList}
-                            onOpenSettings={openSettings}
-                            onOpen={onOpen}
-                            onClose={onClose}
-                            onChat={openChat}
-                            onSeen={onSeen}
-                            onRename={onRename}
-                            keyboard={holdKeyboard}
-                            focusKey={focusKey}
-                            leaving={leaving}
-                            entrance={!returningFromChat.current}
-                            initialScrollTop={listScrollTop.current}
-                            onScrollTopChange={(top) => {
-                              listScrollTop.current = top;
-                            }}
-                          />
-                        )}
-                        {mode === "chat" && chatAgent && (
-                          <ChatView
-                            agent={chatAgent}
-                            view={conversation}
-                            layout={layout}
-                            onBack={backToList}
-                            onOpen={onOpen}
-                            onLink={onLink}
-                            replies={replies}
-                            keyboard={holdKeyboard}
-                            menu={menu}
-                            onRename={onRename}
-                          />
-                        )}
-                        {mode === "nudge" && shownNudge && (
-                          <Nudge
-                            agent={shownNudge.agent}
-                            count={needs}
-                            now={now}
-                            onShow={() => showInList(shownNudge.agent)}
-                            onDismiss={dismissNudge}
-                            replies={replies}
-                            keyboard={holdKeyboard}
-                            onOpen={onOpen}
-                          />
-                        )}
-                        {mode === "pill" && (
-                          <Pill
-                            view={view}
-                            layout={layout}
-                            expanded={false}
-                            onToggle={togglePill}
-                          />
-                        )}
-                      </motion.div>
-                    </AnimatePresence>
-                  </LayoutGroup>
-                </div>
-              </motion.div>
-            </div>
+                      initial={{ opacity: 0 }}
+                      animate={
+                        leaving
+                          ? { opacity: 0, transition: COLLAPSE_CONTENT_FADE }
+                          : { opacity: 1, transition: mode === "pill" ? PILL_FADE_IN : FADE_IN }
+                      }
+                      exit={{ opacity: 0, transition: FADE_OUT }}
+                    >
+                      {mode === "settings" && (
+                        <PlacementSettings
+                          displays={displays}
+                          placement={placement}
+                          onChange={onPlacementChange}
+                          menuAnswers={menuAnswers}
+                          onMenuAnswersChange={onMenuAnswersChange}
+                          appearance={appearance}
+                          system={system}
+                          onAppearanceChange={onAppearanceChange}
+                          onDraft={onDraft}
+                          maxHeight={layout.maxHeight - SETTINGS_CHROME}
+                          onClose={collapse}
+                        />
+                      )}
+                      {mode === "list" && (
+                        <AgentList
+                          view={view}
+                          layout={layout}
+                          onCollapse={collapseList}
+                          onOpenSettings={openSettings}
+                          onOpen={onOpen}
+                          onClose={onClose}
+                          onChat={openChat}
+                          onSeen={onSeen}
+                          onRename={onRename}
+                          keyboard={holdKeyboard}
+                          focusKey={focusKey}
+                          leaving={leaving}
+                          entrance={!returningFromChat.current}
+                          initialScrollTop={listScrollTop.current}
+                          onScrollTopChange={(top) => {
+                            listScrollTop.current = top;
+                          }}
+                        />
+                      )}
+                      {mode === "chat" && chatAgent && (
+                        <ChatView
+                          agent={chatAgent}
+                          view={conversation}
+                          layout={layout}
+                          onBack={backToList}
+                          onOpen={onOpen}
+                          onLink={onLink}
+                          replies={replies}
+                          keyboard={holdKeyboard}
+                          menu={menu}
+                          onRename={onRename}
+                        />
+                      )}
+                      {mode === "nudge" && shownNudge && (
+                        <Nudge
+                          agent={shownNudge.agent}
+                          count={needs}
+                          now={now}
+                          onShow={() => showInList(shownNudge.agent)}
+                          onDismiss={dismissNudge}
+                          replies={replies}
+                          keyboard={holdKeyboard}
+                          onOpen={onOpen}
+                        />
+                      )}
+                      {mode === "pill" && (
+                        <Pill view={view} layout={layout} expanded={false} onToggle={togglePill} />
+                      )}
+                    </motion.div>
+                  </AnimatePresence>
+                </LayoutGroup>
+              </div>
+            </motion.div>
           </div>
         </div>
-        <Announcer view={view} />
       </div>
-    </SkimContext.Provider>
+      <Announcer view={view} />
+    </div>
   );
+  return <SkimContext.Provider value={skim}>{frame}</SkimContext.Provider>;
 }

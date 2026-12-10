@@ -31,6 +31,25 @@ describe("Skim", () => {
     expect(container.querySelectorAll("svg")).toHaveLength(1);
     expect(container.firstElementChild?.getAttribute("width")).toBe("52");
   });
+  it("uses the still setting to stop both swim layers", () => {
+    const content = (still: boolean) => (
+      <SkimContext.Provider
+        value={{
+          mood: "busy",
+          preferences: { ...DEFAULT_SKIM, still },
+          cue: null,
+          greet: () => undefined,
+        }}
+      >
+        <Mascot mood="busy" surface="pill" />
+      </SkimContext.Provider>
+    );
+    const { container, rerender } = render(content(false));
+    expect(container.querySelector(".loop-bob")).not.toBeNull();
+    expect(container.querySelector(".loop-ripple")).not.toBeNull();
+    rerender(content(true));
+    expect(container.querySelector(".loop-bob,.loop-ripple")).toBeNull();
+  });
   it("removes the artwork when disabled", () => {
     const mood: Mood = "error";
     const { container } = render(

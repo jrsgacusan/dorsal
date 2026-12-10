@@ -428,11 +428,91 @@
         background: #1f2024;
       }
       .state-mark {
+        position: relative;
         width: 16px;
         height: 16px;
         display: block;
         flex: none;
         margin-top: 1px;
+      }
+      .state-mark svg {
+        position: absolute;
+        inset: 0;
+        width: 100%;
+        height: 100%;
+      }
+      .working-arc {
+        transform-origin: 8px 8px;
+      }
+      .row .preview {
+        position: relative;
+      }
+      .shine {
+        display: none;
+        position: absolute;
+        inset: 0 auto 0 0;
+        width: 30%;
+        overflow: hidden;
+        pointer-events: none;
+        mask-image: linear-gradient(90deg, transparent, black 50%, transparent);
+      }
+      .shine-text {
+        display: block;
+        width: 333.334%;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        color: var(--fg);
+      }
+      @keyframes spin {
+        to {
+          transform: rotate(360deg);
+        }
+      }
+      @keyframes bob {
+        to {
+          transform: translateY(-2px);
+        }
+      }
+      @keyframes ripple {
+        to {
+          transform: translateX(16px);
+        }
+      }
+      @keyframes shine {
+        from {
+          transform: translateX(-100%);
+        }
+        70%,
+        100% {
+          transform: translateX(333.334%);
+        }
+      }
+      @keyframes shine-text {
+        from {
+          transform: translateX(30%);
+        }
+        70%,
+        100% {
+          transform: translateX(-100%);
+        }
+      }
+      @media (prefers-reduced-motion: no-preference) {
+        [data-loops] .state-mark[data-kind="working"] .working-arc {
+          animation: spin 1s linear infinite;
+        }
+        [data-loops] .shine {
+          display: block;
+          animation: shine 2.4s ease-in-out infinite;
+        }
+        [data-loops] .shine-text {
+          animation: shine-text 2.4s ease-in-out infinite;
+        }
+        [data-loops] .skim[data-busy-motion] .float {
+          animation: bob 2.4s ease-in-out infinite alternate;
+        }
+        [data-loops] .skim[data-busy-motion] .ripple {
+          animation: ripple 1.6s linear infinite;
+        }
       }
       .pill .state-mark {
         width: 14px;
@@ -598,8 +678,33 @@
         border-radius: 6px;
         padding: 4px 6px;
       }
-      .prefs-body input {
-        accent-color: #8fb4ff;
+      .prefs-body [role="switch"] {
+        appearance: none;
+        box-sizing: border-box;
+        flex: none;
+        width: 36px;
+        height: 20px;
+        display: flex;
+        align-items: center;
+        margin: 0;
+        padding: 2px;
+        border: 0;
+        border-radius: 999px;
+        background: var(--line);
+      }
+      .prefs-body [role="switch"]::before {
+        content: "";
+        width: 16px;
+        height: 16px;
+        border-radius: 50%;
+        background: var(--fg);
+      }
+      .prefs-body [role="switch"]:checked {
+        justify-content: flex-end;
+        background: var(--fg);
+      }
+      .prefs-body [role="switch"]:checked::before {
+        background: var(--tab);
       }
       .pref-preview {
         background: var(--field);
@@ -1182,6 +1287,7 @@
       .app {
         background: transparent;
         isolation: isolate;
+        transform-origin: center top;
       }
       .shell-layer {
         position: absolute;
@@ -1290,6 +1396,7 @@
             d="M6 41C8 32 16 21 27 13 36 7 44 4 49 4c2 0 2 1 1 3-5 10-6 16-2 22 3 4 8 6 9 11 2 9-7 13-20 14-12 1-25 0-29-4-3-2-3-6-2-9Z"
           />
         </clipPath>
+        <clipPath id="wake-clip"><rect x="8" y="50" width="44" height="8" /></clipPath>
         <g id="far-arm">
           <path
             d="M47 39q6-3 11-9 3-3 4-1 1 6-8 14l-5 2Z"
@@ -1377,8 +1484,8 @@
           <button class="tour" id="tour">▶ &nbsp; Watch 30 s of a busy session</button>
         </div>
         <p>
-          Skim keeps watch beside the agent count. A new question earns two quick breaches. Then the
-          water settles until something changes.
+          Skim bobs beside the agent count while work is underway. When a question arrives, the pill
+          pulses before Skim breaches twice beside the reply field.
         </p>
       </div>
       <div class="studio">
@@ -1490,8 +1597,8 @@
       <section class="section" id="behavior">
         <h2>Motion by event</h2>
         <p class="fine">
-          A still frame carries every state. The shell opens in 360 ms and closes in 225 ms. Reduce
-          Motion switches the surface and pose immediately.
+          The shell opens in 360 ms and closes in 225 ms. macOS Reduce Motion shows each state
+          immediately. Keep Skim still quiets the mascot while activity indicators continue.
         </p>
         <div class="table-wrap">
           <table>
@@ -1548,18 +1655,18 @@
       };
       const defaultAgents = () => [
         {
-          key: "sidebar",
-          title: "Sidebar layout",
-          branch: "sidebar",
-          state: "done",
-          message: messages.done,
-        },
-        {
           key: "keys",
           title: "Keyboard shortcuts",
           branch: "shortcuts",
           state: "done",
           message: "The shortcut bindings are ready.",
+        },
+        {
+          key: "sidebar",
+          title: "Sidebar layout",
+          branch: "sidebar",
+          state: "done",
+          message: messages.done,
         },
         {
           key: "theme",
@@ -1584,6 +1691,8 @@
       let currentAnimations = [],
         motionToken = 0,
         busy = false;
+      let nudgePulse = null;
+      let studioVisible = true;
       const gestureNames = {
         start: "Forward dip",
         breach: "Double breach",
@@ -1631,12 +1740,12 @@
         [
           "nudge",
           "Nudge header",
-          "The question gets the single double breach. The reply field stays put and available immediately.",
+          "The pill pulses three times, then the question opens. Skim breaches twice while the reply field stays in place.",
         ],
         [
           "list",
           "List header",
-          "One small lookout greets a deliberate open. While you read, its pose updates silently.",
+          "One small lookout greets a deliberate open and bobs while agents work. Each working row has a blue arc and a shimmer across its preview.",
         ],
         [
           "empty",
@@ -1666,33 +1775,49 @@
         [
           "First agent starts",
           "Pill",
-          "Lean forward, then rest",
+          "Dip into the working pose",
           "280 ms",
           "Once on aggregate change",
-          "Working pose + blue mark",
+          "Working pose and still blue mark",
+        ],
+        [
+          "Work in progress",
+          "Working mark / list preview / busy Skim",
+          "Rotate the blue arc, shimmer across the preview, bob Skim and ripple its wake",
+          "1 s per turn · 2.4 s shimmer · 2.4 s per bob direction · 1.6 s ripple",
+          "Repeat while working and visible",
+          "Still arc, text and fin",
+        ],
+        [
+          "State or group changes",
+          "State mark / list row",
+          "Fade and shrink the old mark, pop in the new mark and slide a regrouped row into place",
+          "120 ms out · 220 ms in · 360 ms slide",
+          "Once per change",
+          "Update mark and row immediately",
         ],
         [
           "Agent asks for input",
-          "Nudge",
-          "Double breach and wake",
-          "1,080 ms",
+          "Pill → Nudge",
+          "Pulse the shell three times, then open the question and breach twice",
+          "1,800 ms pulse · 1,080 ms breach",
           "Once per new nudge ID",
           "Static alert, badge + question",
         ],
         [
           "Needs you while reading",
           "List / chat",
-          "Update the mark and count in place",
-          "0 ms",
-          "Still",
-          "Same mark and text",
+          "Update the count, pop the mark and move the row into Needs you",
+          "220 ms mark entrance · 360 ms row slide",
+          "Once per change",
+          "Update immediately",
         ],
         [
           "Agent returns a message",
           "Pill / list",
-          "Your turn with a quiet gaze",
-          "0 ms",
-          "Still",
+          "Show Your turn and pop the new mark",
+          "220 ms mark entrance",
+          "Once per change",
           "Same label and pose",
         ],
         [
@@ -1722,18 +1847,26 @@
         [
           "No agents",
           "Pill / empty panel",
-          "Tuck into sleep; use one slot",
+          "Tuck into the sleeping pose",
           "400 ms",
           "Once on entry to empty",
           "Closed eyes + empty text",
         ],
         [
-          "Repeat poll / hidden overlay",
-          "Everywhere",
-          "Rest; cancel motion on hide",
-          "0 ms",
-          "Still",
+          "Repeat poll",
+          "Current surface",
+          "Keep current playback and row positions",
+          "No new gesture",
+          "Working indicators keep their rhythm",
           "Same static state",
+        ],
+        [
+          "Overlay hidden",
+          "Everywhere",
+          "Stop loops and cancel one-shot motion",
+          "Immediate",
+          "Only active working loops resume on reveal",
+          "Keep the current state",
         ],
       ];
       const rejected = [
@@ -1746,8 +1879,8 @@
           "The transcript belongs to its Claude or Codex agent. RichChat’s existing Working label and tool marks say who is doing what.",
         ],
         [
-          "Perpetual busy motion.",
-          "A still blue arc and plain activity text replace the #36 spin, shimmer, fin bob and wave ripple while you read.",
+          "Motion for settled agents.",
+          "Only working agents get a rotating mark and shimmering row preview. Skim’s bob and ripple end when its busy pose changes.",
         ],
         [
           "Flashing tray frames and duplicate alerts.",
@@ -1773,19 +1906,19 @@
         ],
         [
           "Keep attention local.",
-          "Replace the 1.8 s shell pulse with the Nudge header’s breach. Open the existing question immediately; in an open list, chat or settings just update data. Needs-you outranks busy, then actionable failure, your turn and done. Add a Run failed pill summary when work has stopped and a failed row remains; keep it separate from the existing Orca read error. Mascot off leaves all counts, question text and Announcer intact.",
+          "A new question at the pill gets the original 1.8 s shell pulse. Then the Nudge opens with one double breach. While a panel is open, update the agent’s mark and group there. Needs-you outranks busy, then actionable failure, your turn and done. Keep counts, question text and announcements available with Skim off.",
         ],
         [
           "Keep list geometry stable.",
-          "Pill and Nudge reuse their slots; AgentList adds a header slot and an empty illustration. Keep stable row keys and heights, group order and focus/scroll. Reclassify once on a real group change; remove positional motion, working shimmer and arc rotation. Equal and reordered poll input must preserve the reading position.",
+          "Keep row keys, heights, group order and keyboard focus stable. Pop a mark when its state changes and slide a row when it changes groups. Repeat polls leave playback and reading position alone. The bright quarter arc turns over a 35% blue track, and a highlight crosses only the working row’s preview.",
         ],
         [
           "Motion and lint.",
-          "Keep #17’s anchored 360 ms open and 225 ms close for surface changes. Port the inline SVG to JSX and use existing motion/react with finite transform and opacity keyframes from shared/motion.ts. The rules no-infinite-animation and no-infinite-animation-class disallow indefinite motion. loops-gated covers the loops.css exception under [data-loops]; Skim needs none. Honor no-layout-animation, no-layout-animation-css, no-layout-without-transition and no-set-interval. No lint exception is needed.",
+          "Keep #17’s anchored 360 ms open and 225 ms close. Use the shared motion timings for state pops, row slides and one-shot mascot gestures. Scope the working spin, preview shimmer, fin bob and wake ripple to loops.css under [data-loops]. Remove the gate while hidden or when macOS Reduce Motion is on.",
         ],
         [
           "Preferences and access.",
-          "Extend shared/theme.ts Appearance defaults, persisted settings validation, and AppearanceSettings with enabled, finish and still. Use theme tokens for pigment (no-hex-colour), Base UI controls, and the system reduced-motion hook. Preserve ThemeEditor, menu answers, ReplyBox focus and the existing live regions. Native overlay focus and tray handling need no changes.",
+          "Keep Skim still suppresses its bob, ripple and gestures. The blue arc, row shimmer, state pops, row slides and Nudge pulse still follow the system preference. Both Appearance switches use a 36 × 20 px track with a 16 px thumb inset by 2 px. Their labels and Space toggle the setting.",
         ],
         [
           "Tests for the port.",
@@ -1821,13 +1954,19 @@
           off: "",
         }[kind];
         return (
-          '<svg class="state-mark" viewBox="0 0 16 16" aria-hidden="true" fill="none" stroke="var(--' +
+          '<span class="state-mark" data-kind="' +
+          kind +
+          '" aria-hidden="true"><svg viewBox="0 0 16 16" fill="none" stroke="var(--' +
           color +
-          ')" stroke-linecap="round" stroke-linejoin="round"><circle cx="8" cy="8" r="6.25" stroke-width="1.5"/><path d="' +
+          ')" stroke-linecap="round" stroke-linejoin="round"><circle cx="8" cy="8" r="6.25" stroke-width="1.5"' +
+          (kind === "working" ? ' opacity=".35"' : "") +
+          "/><path " +
+          (kind === "working" ? 'class="working-arc" ' : "") +
+          'd="' +
           detail +
           '" stroke-width="' +
           (kind === "working" ? 2.25 : 1.5) +
-          '"/></svg>'
+          '"/></svg></span>'
         );
       }
       function summary() {
@@ -1850,12 +1989,20 @@
         return { label: "No agents", pose: "sleeping", kind: "off" };
       }
       function actor(pose) {
+        const working = pose === "working";
+        const busyMotion = working && !prefs.still && mode !== "settings";
         return (
           '<svg class="skim" viewBox="0 0 64 64" data-finish="' +
           prefs.finish.toLowerCase() +
           '" data-pose="' +
           pose +
-          '" aria-hidden="true"><g class="rest"><g class="body"><use href="#far-arm"/><use href="#coat"/><use href="#ink-detail" class="cut"/><use href="#eyes" class="face"/><use href="#grin" class="face grin"/><use href="#closed" class="slumber"/><use href="#happy" class="cheer"/><use href="#ooh" class="wide"/><use href="#oops" class="wobble"/><g class="flipper"><use href="#near-arm"/></g></g></g><path class="water" d="M8 53q10 3 21 2m9-1q9-1 14-3" fill="none" stroke="var(--belly)" stroke-width="2" stroke-linecap="round"/></svg>'
+          '" ' +
+          (busyMotion ? "data-busy-motion " : "") +
+          'aria-hidden="true"><g class="rest"><g class="float"><g class="body"><use href="#far-arm"/><use href="#coat"/><use href="#ink-detail" class="cut"/><use href="#eyes" class="face"/><use href="#grin" class="face grin"/><use href="#closed" class="slumber"/><use href="#happy" class="cheer"/><use href="#ooh" class="wide"/><use href="#oops" class="wobble"/><g class="flipper"><use href="#near-arm"/></g></g></g></g><g class="water" fill="none" stroke="var(--belly)" stroke-width="2" stroke-linecap="round">' +
+          (working
+            ? '<g clip-path="url(#wake-clip)"><path class="ripple" d="M-16 54q4-3 8 0t8 0t8 0t8 0t8 0t8 0t8 0t8 0t8 0"/></g>'
+            : '<path d="M8 53q10 3 21 2m9-1q9-1 14-3"/>') +
+          "</g></svg>"
         );
       }
       function slot(pose) {
@@ -1909,8 +2056,16 @@
           agent.branch +
           '</span><span class="age">now</span></span><span class="preview">' +
           agent.message +
+          (agent.state === "working"
+            ? '<span class="shine" aria-hidden="true"><span class="shine-text">' +
+              agent.message +
+              "</span></span>"
+            : "") +
           "</span></span></button>"
         );
+      }
+      function groupFor(state) {
+        return state === "failed" ? "done" : state;
       }
       function list(s) {
         const empty = view === "ready" && !agents.length;
@@ -1937,9 +2092,7 @@
             "</span></div>";
         else
           for (const kind of groups) {
-            const group = agents.filter(
-              (agent) => (agent.state === "failed" ? "done" : agent.state) === kind,
-            );
+            const group = agents.filter((agent) => groupFor(agent.state) === kind);
             if (group.length)
               out +=
                 '<div class="group-label ' +
@@ -2015,10 +2168,10 @@
           '<section class="prefs-panel"><div class="app-header">Settings<span class="push"></span>' +
           iconButton("open", "Close settings", "close") +
           '</div><div class="prefs-body"><h4>Appearance</h4><div class="setting"><span>Theme</span><span class="soft">Midnight · Dark</span></div><h4>Mascot</h4><div class="pref-preview">' +
-          (prefs.enabled ? actor(s.pose) : mark(s.kind)) +
+          (prefs.enabled ? actor(s.pose) : mark("done")) +
           "<div><strong>Skim</strong><br><small>" +
           s.label +
-          '</small></div></div><label class="setting">Show Skim<input type="checkbox" id="enabled" ' +
+          '</small></div></div><label class="setting">Show Skim<input type="checkbox" role="switch" id="enabled" ' +
           (prefs.enabled ? "checked" : "") +
           '></label><label class="setting">Finish<select id="finish" ' +
           (prefs.enabled ? "" : "disabled") +
@@ -2029,7 +2182,7 @@
                 "<option " + (prefs.finish === name ? "selected" : "") + ">" + name + "</option>",
             )
             .join("") +
-          '</select></label><label class="setting">Keep Skim still<input id="still" type="checkbox" ' +
+          '</select></label><label class="setting">Keep Skim still<input id="still" type="checkbox" role="switch" ' +
           (prefs.still ? "checked" : "") +
           '></label><small class="hint">' +
           (media.matches
@@ -2069,10 +2222,66 @@
       }
       function rest() {
         busy = false;
-        $("motion-status").textContent = "●  At rest · 0 loops";
+        const working =
+          motionAllowed() &&
+          $("app").querySelector('.state-mark[data-kind="working"], [data-busy-motion]');
+        $("motion-status").textContent = working ? "Working indicators active" : "At rest";
+      }
+      function motionAllowed() {
+        return studioVisible && !document.hidden && !media.matches;
+      }
+      function captureMarks() {
+        const marks = new Map();
+        for (const mark of $("app").querySelectorAll(".state-mark")) {
+          const row = mark.closest(".row");
+          marks.set(row?.dataset.key ?? "", {
+            kind: mark.dataset.kind,
+            icon: mark.firstElementChild,
+            rowTop: row?.getBoundingClientRect().top,
+          });
+        }
+        return marks;
+      }
+      function animateChangedMarks(previous) {
+        for (const mark of $("app").querySelectorAll(".state-mark")) {
+          const row = mark.closest(".row");
+          const old = previous.get(row?.dataset.key ?? "");
+          if (!old || old.kind === mark.dataset.kind) continue;
+          mark.firstElementChild.animate(
+            [
+              { opacity: 0, transform: "scale(.6)" },
+              { opacity: 1, transform: "scale(1)" },
+            ],
+            { duration: 220, easing: "cubic-bezier(.2,.8,.3,1.25)" },
+          );
+          mark.append(old.icon);
+          const exit = old.icon.animate(
+            [
+              { opacity: 1, transform: "scale(1)" },
+              { opacity: 0, transform: "scale(.8)" },
+            ],
+            { duration: 120, easing: "ease-in", fill: "forwards" },
+          );
+          exit.onfinish = exit.oncancel = () => old.icon.remove();
+          if (row && groupFor(old.kind) !== groupFor(mark.dataset.kind)) {
+            const delta = old.rowTop - row.getBoundingClientRect().top;
+            if (delta)
+              row.animate(
+                [{ transform: "translateY(" + delta + "px)" }, { transform: "translateY(0)" }],
+                { duration: 360, easing: "cubic-bezier(.34,1.3,.64,1)" },
+              );
+          }
+        }
       }
       function render() {
         const oldMode = $("app").dataset.mode;
+        const previousMarks = oldMode === mode && motionAllowed() ? captureMarks() : null;
+        const focusedRow = document.activeElement?.closest(".row")?.dataset.key;
+        if (nudgePulse) {
+          nudgePulse.cancel();
+          nudgePulse = null;
+        }
+        document.documentElement.toggleAttribute("data-loops", motionAllowed());
         const bounds = $("app").querySelector(".shell-layer")?.getBoundingClientRect();
         const activeReply = document.activeElement?.closest(".reply")?.dataset.reply;
         const selection = activeReply
@@ -2096,7 +2305,12 @@
         layer.className = "shell-layer";
         layer.setAttribute("aria-hidden", "true");
         $("app").prepend(layer);
-        if (bounds && oldMode !== mode && !media.matches && !document.hidden) {
+        if (previousMarks) animateChangedMarks(previousMarks);
+        if (focusedRow && mode === "list" && oldMode === mode)
+          $("app")
+            .querySelector('[data-key="' + focusedRow + '"]')
+            ?.focus({ preventScroll: true });
+        if (bounds && oldMode !== mode && motionAllowed()) {
           const target = layer.getBoundingClientRect();
           const closing = mode === "pill";
           layer.animate(
@@ -2181,8 +2395,7 @@
           !key ||
           !prefs.enabled ||
           prefs.still ||
-          media.matches ||
-          document.hidden ||
+          !motionAllowed() ||
           mode === "chat" ||
           mode === "settings"
         )
@@ -2259,7 +2472,7 @@
           return;
         }
         if (next === mode) {
-          record("Already here. The pose stays still.");
+          record("Already here. Playback continues.");
           return;
         }
         mode = next;
@@ -2273,9 +2486,37 @@
         if (gesture) perform(gesture);
         record(
           next === "list"
-            ? "Opened the list. " + (gesture && busy ? "One header salute." : "Static header.")
+            ? "Opened the list. " +
+                (gesture && busy ? "One header salute." : "Showing current agent activity.")
             : "Opened " + next + ". The last gesture is cleared.",
         );
+      }
+      function openNudge(breach) {
+        mode = "nudge";
+        render();
+        const played = breach && perform("breach");
+        record(played ? "Question opened. Skim breaches twice." : "Question opened for reply.");
+      }
+      function startNudge() {
+        if (!motionAllowed()) {
+          openNudge(false);
+          return;
+        }
+        const pulse = $("app").animate(
+          [1, 1.05, 1, 1.05, 1, 1.05, 1].map((scale) => ({
+            transform: "scale(" + scale + ")",
+            easing: "ease-in-out",
+          })),
+          { duration: 1800 },
+        );
+        nudgePulse = pulse;
+        $("motion-status").textContent = "Nudge pulse · 1,800 ms";
+        record("New question from Sidebar. The pill pulses three times.");
+        pulse.onfinish = () => {
+          if (nudgePulse !== pulse) return;
+          nudgePulse = null;
+          openNudge(true);
+        };
       }
       function eventStep(id) {
         if (id === "poll") {
@@ -2297,7 +2538,7 @@
           record(
             played
               ? "Pointer entered the pill. One salute."
-              : "Pointer entered. The pose stays still.",
+              : "Pointer entered. Skim skipped the salute.",
           );
           return;
         }
@@ -2372,16 +2613,18 @@
         if ((mode === "chat" && !agents.length) || (mode === "nudge" && summary().kind !== "needs"))
           mode = mode === "chat" ? "list" : "pill";
         const newNudge = id === "needs" && oldMode === "pill";
-        if (newNudge) mode = "nudge";
         const current = summary().pose;
         if (mode !== oldMode) {
           draft = "";
           shownReply = "";
         }
         render();
+        if (newNudge) {
+          startNudge();
+          return;
+        }
         let gesture = null;
-        if (newNudge) gesture = "breach";
-        else if (previous !== current && (mode === "pill" || (mode === "list" && id === "empty")))
+        if (previous !== current && (mode === "pill" || (mode === "list" && id === "empty")))
           gesture = { working: "start", done: "done", error: "error", sleeping: "sleep" }[current];
         const played = perform(gesture);
         const what = {
@@ -2395,13 +2638,7 @@
           transport: "Orca read failed",
         }[id];
         record(
-          what +
-            ". " +
-            (played
-              ? gestureNames[gesture] + " once."
-              : mode === "list" || mode === "chat"
-                ? "Reading surface stays still."
-                : "Static state."),
+          what + ". " + (played ? gestureNames[gesture] + " once." : "Updated agent activity."),
         );
       }
       function stopTour() {
@@ -2456,7 +2693,7 @@
         }
         timers.push(
           setTimeout(() => {
-            record("30 s complete. Every gesture ended; unchanged polls produced no motion.");
+            record("30 s complete. All work finished. Repeat polls preserved playback.");
             stopTour();
             $("clock").textContent = "Finished · 30 / 30 s";
           }, 30000),
@@ -2521,8 +2758,8 @@
         b.onclick = () => {
           manual();
           if (id === "nudge") {
-            if (mode === "nudge") {
-              record("Existing question. The breach does not replay.");
+            if (mode === "nudge" || nudgePulse) {
+              record("This question already has a nudge.");
             } else {
               if (primary()?.state === "needs") eventStep("work");
               if (mode !== "pill") navigate("pill");
@@ -2620,18 +2857,29 @@
         }
       });
       media.addEventListener("change", () => {
-        stopMotion();
-        render();
-        record("System motion preference updated. The current pose is still.");
+        if (nudgePulse) openNudge(false);
+        else render();
+        record(
+          media.matches
+            ? "Reduce Motion is on. All motion has stopped."
+            : "Reduce Motion is off. Visible working indicators resume.",
+        );
       });
-      document.addEventListener("visibilitychange", () => {
-        if (document.hidden) {
-          stopTour();
+      function updateVisibility() {
+        document.documentElement.toggleAttribute("data-loops", motionAllowed());
+        if (!studioVisible || document.hidden) {
+          if (document.hidden) stopTour();
           stopMotion();
+          if (nudgePulse) openNudge(false);
           for (const anim of $("app").getAnimations({ subtree: true })) anim.cancel();
-          rest();
         }
-      });
+        if (!busy && !nudgePulse) rest();
+      }
+      document.addEventListener("visibilitychange", updateVisibility);
+      new IntersectionObserver(([entry]) => {
+        studioVisible = entry.isIntersecting;
+        updateVisibility();
+      }).observe(document.querySelector(".studio"));
       $("tour").onclick = tour;
       render();
       record("Three sessions are done. No active animations.");

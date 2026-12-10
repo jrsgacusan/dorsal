@@ -72,3 +72,19 @@ export const ROW_STAGGER_S = 0.04;
 export function rowDelay(index: number): number {
   return FADE_IN.delay + index * ROW_STAGGER_S;
 }
+
+export const LOOP_SPIN_S = 1;
+export const LOOP_BOB_S = 2.4;
+export const LOOP_RIPPLE_S = 1.6;
+export const LOOP_SHIMMER_S = 2.4;
+export const LOOP_VARS: Record<
+  "--loop-spin" | "--loop-bob" | "--loop-ripple" | "--loop-shimmer",
+  string
+> = {
+  "--loop-spin": `${LOOP_SPIN_S}s`,
+  "--loop-bob": `${LOOP_BOB_S}s`,
+  "--loop-ripple": `${LOOP_RIPPLE_S}s`,
+  "--loop-shimmer": `${LOOP_SHIMMER_S}s`,
+};
+export const STATE_POP = { type: "spring", visualDuration: 0.22, bounce: 0.2 } as const;
+export const STATE_POPOUT = { duration: 0.12, ease: "easeIn" } as const;

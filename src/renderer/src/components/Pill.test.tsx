@@ -244,13 +244,13 @@ describe("Pill", () => {
     expect(screen.getByRole("button").className.split(" ")).toContain("h-[34px]");
   });
 
-  it("keeps the blue working mark and fin still between events", () => {
+  it("rotates the working arc and lets busy Skim bob and ripple", () => {
     const { container } = render(
       <Pill layout={TAB} view={ready("working")} expanded={false} onToggle={() => undefined} />,
     );
-    expect(container.querySelector(".loop-spin")).toBeNull();
-    expect(container.querySelector(".loop-bob")).toBeNull();
-    expect(container.querySelector(".loop-ripple")).toBeNull();
+    expect(container.querySelector(".loop-spin")).not.toBeNull();
+    expect(container.querySelector(".loop-bob")).not.toBeNull();
+    expect(container.querySelector(".loop-ripple")).not.toBeNull();
   });
 
   it("is still when no agent works", () => {
