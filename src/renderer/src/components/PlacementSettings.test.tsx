@@ -1,6 +1,8 @@
 import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { DisplayOption, Placement } from "../../../shared/layout";
+import { DEFAULT_APPEARANCE } from "../../../shared/theme";
+import type { Appearance } from "../../../shared/theme";
 import { PlacementSettings } from "./PlacementSettings";
 
 afterEach(cleanup);
@@ -17,11 +19,14 @@ function mount(
     placement?: Placement | undefined;
     displays?: DisplayOption[];
     menuAnswers?: boolean | undefined;
+    appearance?: Appearance;
   } = {},
 ) {
   const onChange = vi.fn();
   const onMenuAnswersChange = vi.fn();
   const onClose = vi.fn();
+  const onAppearanceChange = vi.fn();
+  const onDraft = vi.fn();
   const view = render(
     <PlacementSettings
       displays={overrides.displays ?? DISPLAYS}
@@ -29,10 +34,15 @@ function mount(
       onChange={onChange}
       menuAnswers={"menuAnswers" in overrides ? overrides.menuAnswers : false}
       onMenuAnswersChange={onMenuAnswersChange}
+      appearance={overrides.appearance ?? DEFAULT_APPEARANCE}
+      system={{ dark: true, accent: null }}
+      onAppearanceChange={onAppearanceChange}
+      onDraft={onDraft}
+      maxHeight={400}
       onClose={onClose}
     />,
   );
-  return { onChange, onMenuAnswersChange, onClose, ...view };
+  return { onChange, onMenuAnswersChange, onClose, onAppearanceChange, onDraft, ...view };
 }
 
 describe("PlacementSettings", () => {
@@ -59,11 +69,40 @@ describe("PlacementSettings", () => {
     expect(screen.getByRole("combobox", { name: "Display" })).not.toBeNull();
     expect(screen.getByRole("combobox", { name: "Position" })).not.toBeNull();
     expect(screen.getByRole("heading", { name: "Placement" })).not.toBeNull();
+    expect(screen.getByRole("heading", { name: "Settings" })).not.toBeNull();
+  });
+
+  it("shows the Appearance group and reports a theme pick", () => {
+    const { onAppearanceChange } = mount();
+    expect(screen.getByRole("heading", { name: "Appearance" })).not.toBeNull();
+    fireEvent.click(screen.getByRole("radio", { name: "Solarized theme" }));
+    expect(onAppearanceChange).toHaveBeenCalledWith({ ...DEFAULT_APPEARANCE, preset: "solarized" });
+  });
+
+  it("the body scrolls inside the given max height", () => {
+    const { container } = mount();
+    const viewport = container.querySelector('[data-slot="scroll-area"] > div') as HTMLElement;
+    expect(viewport.style.maxHeight).toBe("400px");
+  });
+
+  it("Escape in the custom editor leaves the settings open", () => {
+    const { onClose } = mount();
+    fireEvent.click(screen.getByRole("button", { name: /Customize/ }));
+    fireEvent.keyDown(screen.getByLabelText("Name"), { key: "Escape" });
+    expect(onClose).not.toHaveBeenCalled();
+    expect(screen.getByRole("radio", { name: "Midnight theme" })).not.toBeNull();
+  });
+
+  it("closing settings while the editor is open clears the draft", () => {
+    const { onDraft, unmount } = mount();
+    fireEvent.click(screen.getByRole("button", { name: /Customize/ }));
+    unmount();
+    expect(onDraft).toHaveBeenLastCalledWith(null);
   });
 
   it("the settings view is tall enough for the picker popup to open below", () => {
     mount();
-    const region = screen.getByRole("region", { name: "Placement settings" });
+    const region = screen.getByRole("region", { name: "Settings" });
     expect(region.className.split(" ")).toContain("min-h-[300px]");
   });
 
@@ -123,7 +162,7 @@ describe("PlacementSettings", () => {
 
   it("the close button calls onClose", () => {
     const { onClose } = mount();
-    fireEvent.click(screen.getByRole("button", { name: "Close placement settings" }));
+    fireEvent.click(screen.getByRole("button", { name: "Close settings" }));
     expect(onClose).toHaveBeenCalledTimes(1);
   });
 
