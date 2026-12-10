@@ -212,6 +212,41 @@ describe("useClickThrough", () => {
     expect(elementFromPoint).toHaveBeenCalledTimes(4);
   });
 
+  it("does not become interactive from a stale point after the pointer leaves", () => {
+    vi.useFakeTimers({
+      toFake: [
+        "setTimeout",
+        "clearTimeout",
+        "requestAnimationFrame",
+        "cancelAnimationFrame",
+        "performance",
+      ],
+    });
+    const setInteractive = vi.fn();
+    let follow: (ms: number) => void = () => undefined;
+    const { container } = render(
+      <Harness
+        setInteractive={setInteractive}
+        onFollow={(next) => {
+          follow = next;
+        }}
+      />,
+    );
+    const shape = container.querySelector("[data-testid='shape']") as HTMLElement;
+    const elementFromPoint = vi.fn().mockReturnValue(shape);
+    Object.defineProperty(document, "elementFromPoint", {
+      value: elementFromPoint,
+      configurable: true,
+    });
+    fireEvent.pointerMove(shape, { clientX: 5, clientY: 6 });
+    fireEvent.mouseLeave(document.documentElement);
+    act(() => follow(100));
+    act(() => {
+      vi.advanceTimersByTime(16);
+    });
+    expect(setInteractive).toHaveBeenLastCalledWith(false);
+  });
+
   it("follow stops rechecking after unmount", () => {
     vi.useFakeTimers({
       toFake: [

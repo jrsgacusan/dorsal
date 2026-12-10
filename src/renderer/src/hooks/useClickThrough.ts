@@ -55,6 +55,7 @@ export function useClickThrough(setInteractive: (interactive: boolean) => void):
     }
 
     function onLeave() {
+      lastPoint.current = null;
       update(false);
     }
 
