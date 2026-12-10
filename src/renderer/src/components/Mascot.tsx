@@ -7,7 +7,13 @@ import type { Mood } from "@/lib/summary";
 
 const COAT =
   "M6 41C8 32 16 21 27 13 36 7 44 4 49 4c2 0 2 1 1 3-5 10-6 16-2 22 3 4 8 6 9 11 2 9-7 13-20 14-12 1-25 0-29-4-3-2-3-6-2-9Z";
-const SIZE_CLASS = { 24: "size-6", 32: "size-8", 42: "size-[42px]", 52: "size-[52px]" };
+const SIZE_CLASS = {
+  24: "size-6",
+  28: "size-7",
+  32: "size-8",
+  42: "size-[42px]",
+  52: "size-[52px]",
+};
 const EXPRESSIONS: Partial<Record<Mood, string>> = {
   done: "M26 34q4-5 7-1m7-2q3-4 6-1m-13 9q4 7 8-1Z",
   error: "m26 30 6 6m-6 0 6-6m8-2 5 5m-5 0 5-5m-12 13 3-2 2 1 2-2",
@@ -17,7 +23,7 @@ const EXPRESSIONS: Partial<Record<Mood, string>> = {
 export function Mascot({
   mood,
   surface,
-  size = 32,
+  size = surface === "pill" ? 28 : 32,
   finish,
 }: {
   mood: Mood;
@@ -53,7 +59,7 @@ export function Mascot({
       width={size}
       height={size}
       className={`${SIZE_CLASS[size]} shrink-0 overflow-visible`}
-      viewBox="0 0 64 64"
+      viewBox={surface === "pill" ? "0 -3 64 64" : "0 0 64 64"}
       aria-hidden="true"
       data-slot="mascot"
       data-mood={mood}

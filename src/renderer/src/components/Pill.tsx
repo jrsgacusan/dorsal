@@ -168,7 +168,7 @@ export function Pill({
       aria-expanded={expanded}
       onClick={onToggle}
       onPointerEnter={greet}
-      className={`${BASE} mx-auto h-[34px] min-w-[176px] max-w-[288px] justify-center gap-2 pr-3 pl-2.5 ${dimmed ? "text-text-3" : ""}`}
+      className={`${BASE} mx-auto flex h-[34px] min-w-[176px] max-w-[288px] justify-center gap-2 pr-3 pl-2.5 ${dimmed ? "text-text-3" : ""}`}
     >
       <Mascot mood={mood} surface="pill" />
       <PillIcon view={view} pill={pill} />

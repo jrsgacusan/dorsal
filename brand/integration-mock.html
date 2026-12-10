@@ -996,6 +996,10 @@
         flex: none;
         overflow: hidden;
       }
+      .pill .slot {
+        width: 28px;
+        height: 28px;
+      }
       .skim {
         display: block;
         width: 100%;
@@ -1735,7 +1739,7 @@
         [
           "pill",
           "Collapsed pill",
-          "32 px inside the 34 px pill. On a notched display, a 24 px fin fits the 26 px chin.",
+          "A centered 28 px fin fits the 34 px pill. On a notched display, a 24 px fin fits the 26 px chin.",
         ],
         [
           "nudge",
@@ -1898,7 +1902,7 @@
       const builder = [
         [
           "Evolve Mascot.tsx.",
-          "Render the fin at 32 px in the pill and panel headers, or 24 px in the notch chin. Use a stable pose and finish with a separately keyed one-shot gesture. The empty panel uses a 52 px fin and Appearance previews it at 42 px.",
+          "Use 28 px in the 34 px pill, 32 px in panel headers, and 24 px in the notch chin. A block-level flex button keeps the capsule true to height. The empty panel uses a 52 px fin and Appearance previews it at 42 px.",
         ],
         [
           "Dispatch at Overlay.",
@@ -1992,7 +1996,9 @@
         const working = pose === "working";
         const busyMotion = working && !prefs.still && mode !== "settings";
         return (
-          '<svg class="skim" viewBox="0 0 64 64" data-finish="' +
+          '<svg class="skim" viewBox="' +
+          (mode === "pill" ? "0 -3 64 64" : "0 0 64 64") +
+          '" data-finish="' +
           prefs.finish.toLowerCase() +
           '" data-pose="' +
           pose +
@@ -2363,7 +2369,9 @@
               ? "52 px · ×1.7"
               : pos === 5
                 ? "42 px · ×2.1"
-                : "32 px · ×2.75"
+                : pos === 1
+                  ? "28 px · ×3.14"
+                  : "32 px · ×2.75"
             : "Off"
           : "Chat";
         $("pose-label").textContent = pos

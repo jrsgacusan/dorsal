@@ -125,7 +125,9 @@ describe("Pill", () => {
     const mascot = button.querySelector('[data-slot="mascot"]');
     expect(mascot).not.toBeNull();
     expect(mascot?.getAttribute("data-mood")).toBe("done");
-    expect(mascot?.classList.contains("size-8")).toBe(true);
+    expect(mascot?.getAttribute("height")).toBe("28");
+    expect(mascot?.getAttribute("viewBox")).toBe("0 -3 64 64");
+    expect(button.classList.contains("flex")).toBe(true);
     expect(button.classList.contains("h-[34px]")).toBe(true);
     expect(button.querySelector('svg circle[stroke="var(--color-done)"]')).not.toBeNull();
   });
