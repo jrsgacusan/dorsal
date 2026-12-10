@@ -6,12 +6,15 @@ import type {
   AgentsView,
   ChatView,
   GroupChange,
+  MenuPickResult,
+  MenuView,
   OpenResult,
   ReplyResult,
 } from "../../shared/agents";
 import { ANCHORS } from "../../shared/layout";
 import type { DisplayOption, Layout, Placement } from "../../shared/layout";
 import type { Poller } from "../agents/poller";
+import { parseMenu } from "../orca";
 import type { OrcaRunner } from "../orca";
 import type { VisibilityState } from "../../shared/visibility";
 
@@ -33,7 +36,8 @@ export type RouterDeps = {
     events: EventEmitter;
   };
   commands: EventEmitter;
-  orca: Pick<OrcaRunner, "openTerminal" | "sendReply">;
+  orca: Pick<OrcaRunner, "openTerminal" | "sendReply" | "readScreen" | "sendKey" | "sendEnter">;
+  menuSettings: { get(): boolean; set(value: boolean): void };
   conversation: { watch(sessionId: string, signal: AbortSignal): AsyncGenerator<ChatView> };
   links: { open(url: string): Promise<void> };
   displays(): DisplayOption[];
@@ -78,6 +82,19 @@ const replyInput = z.object({
   key: z.string().min(1),
   text: z.string(),
 });
+
+const menuInput = z.object({ key: z.string().min(1), at: z.number().nullable() });
+
+const pickInput = z.object({
+  key: z.string().min(1),
+  option: z.string().regex(/^[1-9]$/),
+  signature: z.string(),
+});
+
+const menuAnswersInput = z.object({ on: z.boolean() });
+
+const MENU_CHANGED = "This menu changed in Orca. Nothing was sent.";
+const MENU_MOVED = "The menu moved after the key. Check Orca";
 
 const keyboardInput = z.object({ take: z.boolean() });
 
@@ -179,6 +196,62 @@ export function createAppRouter(deps: RouterDeps) {
         }
         return { ok: false, reason: "failed", message: sent.message };
       }),
+      menu: t.procedure.input(menuInput).query(async ({ input }): Promise<MenuView> => {
+        if (!deps.menuSettings.get()) return { status: "off" };
+        const view = deps.poller.current();
+        if (view.status !== "ready") return { status: "none" };
+        const known = view.agents.find((agent) => agent.key === input.key);
+        if (!known || !known.menu || known.agent !== "claude" || !known.terminal) {
+          return { status: "none" };
+        }
+        const screen = await deps.orca.readScreen(known.terminal);
+        if (!screen.ok) return { status: "error", message: screen.message };
+        const parsed = parseMenu(screen.result);
+        if (!parsed) return { status: "none" };
+        return {
+          status: "ready",
+          menu: { question: parsed.question, options: parsed.options, signature: parsed.signature },
+        };
+      }),
+      pickMenu: t.procedure
+        .input(pickInput)
+        .mutation(async ({ input }): Promise<MenuPickResult> => {
+          const changed: MenuPickResult = { ok: false, reason: "changed", message: MENU_CHANGED };
+          if (!deps.menuSettings.get()) {
+            return { ok: false, reason: "off", message: "Menu answers are off" };
+          }
+          const view = deps.poller.current();
+          if (view.status !== "ready") return changed;
+          const known = view.agents.find((agent) => agent.key === input.key);
+          if (!known || !known.menu || known.agent !== "claude" || !known.terminal) return changed;
+          const terminal = known.terminal;
+          const before = await deps.orca.readScreen(terminal);
+          if (!before.ok) return { ok: false, reason: "failed", message: before.message };
+          const menu = parseMenu(before.result);
+          if (
+            !menu ||
+            menu.signature !== input.signature ||
+            !menu.options.some((option) => option.key === input.option)
+          ) {
+            return changed;
+          }
+          try {
+            const keyed = await deps.orca.sendKey(terminal, input.option);
+            if (!keyed.ok) return { ok: false, reason: "failed", message: keyed.message };
+            const after = await deps.orca.readScreen(terminal);
+            if (!after.ok) return { ok: false, reason: "failed", message: after.message };
+            const next = parseMenu(after.result);
+            if (!next || next.signature !== menu.signature) return { ok: true };
+            if (next.cursor !== input.option) {
+              return { ok: false, reason: "changed", message: MENU_MOVED };
+            }
+            const entered = await deps.orca.sendEnter(terminal);
+            if (!entered.ok) return { ok: false, reason: "failed", message: entered.message };
+            return { ok: true };
+          } finally {
+            deps.poller.refresh();
+          }
+        }),
       markSeen: t.procedure.input(markSeenInput).mutation(({ input }): void => {
         const view = deps.poller.current();
         if (view.status !== "ready") return;
@@ -313,6 +386,10 @@ export function createAppRouter(deps: RouterDeps) {
       list: t.procedure.query((): DisplayOption[] => deps.displays()),
     }),
     settings: t.router({
+      menuAnswers: t.procedure.query((): boolean => deps.menuSettings.get()),
+      setMenuAnswers: t.procedure.input(menuAnswersInput).mutation(({ input }) => {
+        deps.menuSettings.set(input.on);
+      }),
       placement: t.procedure.query((): Placement => deps.settings.get()),
       setPlacement: t.procedure.input(placementInput).mutation(({ input }) => {
         const saved = deps.settings.get();
