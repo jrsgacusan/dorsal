@@ -35,6 +35,7 @@ import { markKind, StateMark } from "@/components/StateMark";
 import { RenameField } from "@/components/RenameField";
 import { Button } from "@/components/ui/button";
 import { ScrollArea } from "@/components/ui/scroll-area";
+import { MessagePreview } from "@/components/MessagePreview";
 import { relativeTime } from "@/lib/relativeTime";
 import { plainText } from "@/lib/plainText";
 import { countStates } from "@/lib/summary";
@@ -372,17 +373,19 @@ const Row = memo(function Row({
           </span>
         </div>
         {preview && (
-          <p
+          <MessagePreview
             id={`${id}-message`}
-            className={`relative line-clamp-2 text-[12.5px] select-text leading-[17px] ${done ? "text-text-3" : "text-text-2"}`}
+            text={preview}
+            needsYou={agent.state === "needs-you"}
+            clamp="line-clamp-2"
+            className={`relative text-[12.5px] select-text leading-[17px] ${done ? "text-text-3" : "text-text-2"}`}
           >
-            {preview}
             {agent.state === "working" && (
               <span aria-hidden="true" data-slot="shine" className="loop-shine select-none">
                 <span className="loop-shine-text line-clamp-2 text-text-1">{preview}</span>
               </span>
             )}
-          </p>
+          </MessagePreview>
         )}
         {opening.error && terminal && (
           <p role="alert" className="m-0 flex items-center gap-2 text-[12px] text-amber">

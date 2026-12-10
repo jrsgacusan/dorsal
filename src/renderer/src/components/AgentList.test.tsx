@@ -318,6 +318,32 @@ describe("AgentList", () => {
     for (const mark of ["**", "`", "](", "|"]) expect(text).not.toContain(mark);
   });
 
+  it("shows a needs-you row's trailing question whole, below a one-line context", () => {
+    const lastMessage =
+      "I ran the whole suite and two auth tests failed after the token change. Should I fix the auth tests or skip them for now?";
+    render(
+      <AgentList
+        onSeen={noSeen}
+        onOpen={noOpen}
+        onClose={noClose}
+        onChat={noChat}
+        layout={TAB}
+        view={ready(row({ key: "n1", state: "needs-you", lastMessage }))}
+        onCollapse={() => undefined}
+        onOpenSettings={() => undefined}
+      />,
+    );
+    const question = screen.getByText("Should I fix the auth tests or skip them for now?");
+    expect(question.className).not.toContain("line-clamp");
+    const context = screen.getByText(
+      "I ran the whole suite and two auth tests failed after the token change.",
+    );
+    expect(context.className).toContain("line-clamp-1");
+    const item = screen.getByRole("listitem");
+    const target = document.getElementById(item.getAttribute("aria-describedby") ?? "");
+    expect(target?.textContent).toBe(lastMessage);
+  });
+
   it("renders no preview paragraph when the message has no text", () => {
     const { container } = render(
       <AgentList

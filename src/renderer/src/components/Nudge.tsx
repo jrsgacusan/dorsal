@@ -6,6 +6,7 @@ import { Badge } from "@/components/Pill";
 import { ReplyBox } from "@/components/ReplyBox";
 import { StateMark } from "@/components/StateMark";
 import { Button } from "@/components/ui/button";
+import { MessagePreview } from "@/components/MessagePreview";
 import { plainText } from "@/lib/plainText";
 import { relativeTime } from "@/lib/relativeTime";
 import type { ReplyStore } from "@/lib/replies";
@@ -82,9 +83,12 @@ export function Nudge({
             )}
           </div>
           {preview && (
-            <p className="m-0 line-clamp-3 text-[12.5px] leading-[17px] text-text-2 select-text">
-              {preview}
-            </p>
+            <MessagePreview
+              text={preview}
+              needsYou
+              clamp="line-clamp-3"
+              className="m-0 text-[12.5px] leading-[17px] text-text-2 select-text"
+            />
           )}
           <div className="mt-2.5">
             {menu ? (

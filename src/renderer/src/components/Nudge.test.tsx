@@ -66,6 +66,22 @@ describe("Nudge", () => {
     expect(screen.getByText("Which migration should I keep?")).not.toBeNull();
   });
 
+  it("shows a long message's trailing question whole, below a one-line context", () => {
+    mount(1, undefined, undefined, {
+      agent: {
+        ...agent,
+        lastMessage:
+          "I compared both migrations against prod. The newer one drops a column that billing still reads, the older one is slower but safe. Which migration should I keep?",
+      },
+    });
+    const question = screen.getByText("Which migration should I keep?");
+    expect(question.className).not.toContain("line-clamp");
+    const context = screen.getByText(
+      "I compared both migrations against prod. The newer one drops a column that billing still reads, the older one is slower but safe.",
+    );
+    expect(context.className).toContain("line-clamp-1");
+  });
+
   it("shows a Markdown question as plain text", () => {
     mount(1, undefined, undefined, {
       agent: { ...agent, lastMessage: "**Which** `migration`?" },
