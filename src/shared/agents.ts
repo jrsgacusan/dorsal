@@ -48,7 +48,7 @@ export type ChatEntry =
   | { kind: "agent"; text: string; at: number | null }
   | { kind: "work"; steps: ChatStep[]; ms: number | null };
 
-export type ChatSource = "claude" | "codex";
+export type ChatSource = "claude" | "codex" | "orca";
 
 export type ChatView =
   | { status: "loading" }

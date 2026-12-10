@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { toChatTurns } from "./conversation";
+import { toChatEntries, toChatTurns, toolTitle } from "./conversation";
 import { AgentReadResultSchema, EnvelopeSchema, type AgentReadResult } from "./schema";
 
 function readResult(entries?: unknown[]): AgentReadResult {
@@ -65,5 +65,51 @@ describe("toChatTurns", () => {
 
   it("returns no turns for an empty history", () => {
     expect(toChatTurns(readResult([]))).toEqual([]);
+  });
+});
+
+describe("toChatEntries", () => {
+  it("folds tool-only messages into one worked group between texts", () => {
+    const result = readResult([
+      { kind: "message", role: "user", text: "Fix it" },
+      { kind: "message", role: "assistant", text: "", tools: [{ name: "Bash" }] },
+      { kind: "message", role: "assistant", text: "", tools: [{ name: "Edit" }, { name: "Read" }] },
+      { kind: "message", role: "assistant", text: "Fixed." },
+    ]);
+    expect(toChatEntries(result)).toEqual([
+      { kind: "user", text: "Fix it", at: null },
+      {
+        kind: "work",
+        ms: null,
+        steps: ["Bash", "Edit", "Read"].map((name) => ({
+          kind: "tool",
+          name,
+          title: toolTitle(name),
+          detail: null,
+          output: null,
+          error: false,
+          pending: false,
+          file: null,
+          diff: null,
+        })),
+      },
+      { kind: "agent", text: "Fixed.", at: null },
+    ]);
+  });
+
+  it("marks the last step as running while the agent is working", () => {
+    const result = AgentReadResultSchema.parse({
+      state: "working",
+      entries: [{ kind: "message", role: "assistant", text: "", tools: [{ name: "Bash" }] }],
+    });
+    const [work] = toChatEntries(result);
+    expect(work).toMatchObject({ kind: "work", steps: [{ name: "Bash", pending: true }] });
+  });
+
+  it("names known tools in words and MCP tools by their tool and server", () => {
+    expect(toolTitle("Bash")).toBe("Ran a command");
+    expect(toolTitle("apply_patch")).toBe("Edited files");
+    expect(toolTitle("mcp__plugin_linear_linear__get_issue")).toBe("get issue (linear_linear)");
+    expect(toolTitle("SomethingNew")).toBe("SomethingNew");
   });
 });

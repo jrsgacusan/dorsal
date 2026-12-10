@@ -12,7 +12,9 @@ const HEAD_BYTES = 64 * 1024;
 const CANDIDATES = 16;
 const CODEX_DAYS = 7;
 
-export type Rich = { source: ChatSource; entries: ChatEntry[] };
+type TranscriptSource = Exclude<ChatSource, "orca">;
+
+export type Rich = { source: TranscriptSource; entries: ChatEntry[] };
 
 export type AgentPlace = { agent: string; cwd: string };
 
@@ -21,7 +23,7 @@ export type TranscriptDeps = {
   home?: string;
 };
 
-const DECODERS: Record<ChatSource, (lines: string[]) => RawItem[]> = {
+const DECODERS: Record<TranscriptSource, (lines: string[]) => RawItem[]> = {
   claude: decodeClaude,
   codex: decodeCodex,
 };
@@ -127,7 +129,7 @@ export function sameText(left: string, right: string): boolean {
   return a === b || a.slice(-160) === b.slice(-160) || a.slice(0, 160) === b.slice(0, 160);
 }
 
-export function sourceOf(agent: string): ChatSource | null {
+export function sourceOf(agent: string): TranscriptSource | null {
   if (agent === "claude") return "claude";
   if (agent === "codex") return "codex";
   return null;
@@ -135,7 +137,7 @@ export function sourceOf(agent: string): ChatSource | null {
 
 export function createTranscripts(deps: TranscriptDeps) {
   const home = deps.home ?? homedir();
-  const matched = new Map<string, { source: ChatSource; path: string }>();
+  const matched = new Map<string, { source: TranscriptSource; path: string }>();
 
   async function locate(sessionId: string, wanted: string) {
     const place = await deps.place(sessionId);

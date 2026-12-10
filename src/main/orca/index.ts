@@ -1,6 +1,6 @@
 export { findOrcaBinary } from "./binary";
 export { agentReadArgs, CHAT_LIMIT, ORCA_COMMANDS, replyArgs, type OrcaCommand } from "./commands";
-export { toChatTurns } from "./conversation";
+export { toChatEntries, toChatTurns } from "./conversation";
 export { parseMenu, type ParsedMenu } from "./menu";
 export {
   createOrcaRunner,

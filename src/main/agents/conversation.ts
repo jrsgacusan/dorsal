@@ -1,6 +1,7 @@
 import type { ChatSource, ChatEntry, ChatView } from "../../shared/agents";
 import {
   isOrcaDown,
+  toChatEntries,
   toChatTurns,
   type AgentReadResult,
   type OrcaFailure,
@@ -59,13 +60,18 @@ function lastAgentMessage(result: AgentReadResult): string | null {
   return null;
 }
 
+function orcaView(result: AgentReadResult) {
+  const entries = toChatEntries(result);
+  return entries.length > 0 ? { source: "orca" as const, entries } : undefined;
+}
+
 async function richView(deps: ConversationDeps, sessionId: string, result: AgentReadResult) {
-  if (!deps.rich) return undefined;
+  if (!deps.rich) return orcaView(result);
   try {
-    return (await deps.rich(sessionId, lastAgentMessage(result))) ?? undefined;
+    return (await deps.rich(sessionId, lastAgentMessage(result))) ?? orcaView(result);
   } catch (error) {
     console.error("conversation", sessionId, "transcript read failed", error);
-    return undefined;
+    return orcaView(result);
   }
 }
 

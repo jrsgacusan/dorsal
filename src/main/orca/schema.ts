@@ -59,7 +59,19 @@ export const AgentReadResultSchema = z.looseObject({
   orcaSessionId: text,
   limited: z.boolean().nullable().optional(),
   state: text,
-  entries: z.array(z.looseObject({ kind: text, role: text, text })).default([]),
+  entries: z
+    .array(
+      z.looseObject({
+        kind: text,
+        role: text,
+        text,
+        tools: z
+          .array(z.looseObject({ name: text }))
+          .nullable()
+          .optional(),
+      }),
+    )
+    .default([]),
 });
 
 export const AgentShowResultSchema = z.looseObject({
