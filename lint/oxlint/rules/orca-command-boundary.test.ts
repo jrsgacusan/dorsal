@@ -188,6 +188,12 @@ ruleTester.run("orca-command-boundary", orcaCommandBoundary, {
       errors: [{ messageId: "outsideModule" }],
     },
     {
+      code: 'const c = ["terminal", "close", "--terminal", h, "--json"]',
+      filename: outside,
+      options,
+      errors: [{ messageId: "outsideModule" }],
+    },
+    {
       code: 'const c = ["hooks"]',
       filename: inRunner,
       options,

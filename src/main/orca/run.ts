@@ -15,7 +15,6 @@ import {
 } from "./commands";
 import {
   AgentReadResultSchema,
-  CloseResultSchema,
   EnvelopeSchema,
   MenuSendResultSchema,
   RESULT_SCHEMAS,
@@ -156,14 +155,14 @@ export function createOrcaRunner(
 
   async function closeTerminal(handle: string): Promise<{ ok: true } | OrcaFailure> {
     const binary = findBinary();
-    if (!binary) return failure("not-installed", "Orca CLI not found");
-    const closed = await invoke(
-      "terminal close",
-      binary,
-      closeTerminalArgs(handle),
-      CloseResultSchema,
-    );
+    if (!binary) {
+      const missing = failure("not-installed", "Orca CLI not found");
+      console.error("orca", "terminal close", handle, missing.kind, missing.message);
+      return missing;
+    }
+    const closed = await invoke("terminal close", binary, closeTerminalArgs(handle), z.unknown());
     if (!closed.ok) {
+      console.error("orca", "terminal close", handle, closed.kind, closed.message);
       if (closed.kind === "timeout") {
         return failure("timeout", "Orca didn't confirm in time. Check Orca before you retry");
       }
