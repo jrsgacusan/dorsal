@@ -148,6 +148,41 @@ describe("Pill", () => {
     expect(mascot?.getAttribute("data-mood")).toBe("off");
   });
 
+  it("gives the mascot the needs-you mood when an agent needs you", () => {
+    render(
+      <Pill
+        layout={TAB}
+        view={ready("needs-you", "working")}
+        expanded={false}
+        onToggle={() => undefined}
+      />,
+    );
+    const mascot = screen.getByRole("button").querySelector('[data-slot="mascot"]');
+    expect(mascot?.getAttribute("data-mood")).toBe("needs-you");
+  });
+
+  it("gives the mascot the needs-you mood when Orca can't be read", () => {
+    render(
+      <Pill
+        layout={TAB}
+        view={{ status: "error", message: "" }}
+        expanded={false}
+        onToggle={() => undefined}
+      />,
+    );
+    const mascot = screen.getByRole("button").querySelector('[data-slot="mascot"]');
+    expect(mascot?.getAttribute("data-mood")).toBe("needs-you");
+  });
+
+  it("gives the notch mascot the pill's mood", () => {
+    render(
+      <Pill layout={NOTCH} view={ready("working")} expanded={false} onToggle={() => undefined} />,
+    );
+    const chin = screen.getByRole("button").querySelector('[data-slot="chin"]');
+    const mascot = chin?.querySelector('[data-slot="mascot"]');
+    expect(mascot?.getAttribute("data-mood")).toBe("busy");
+  });
+
   it("the notch pill is the notch's width with content in the chin", () => {
     render(
       <Pill
