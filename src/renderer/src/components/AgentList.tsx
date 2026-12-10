@@ -1,4 +1,4 @@
-import { ArrowUpRight, ChevronUp, Settings2 } from "lucide-react";
+import { ArrowUpRight, ChevronUp, Settings2, X } from "lucide-react";
 import { LayoutGroup, motion } from "motion/react";
 import { memo, useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 import type { KeyboardEvent as ReactKeyboardEvent, MouseEvent } from "react";
@@ -7,6 +7,7 @@ import {
   type AgentRow,
   type AgentState,
   type AgentsView,
+  type CloseResult,
   type OpenResult,
 } from "../../../shared/agents";
 import type { Layout } from "../../../shared/layout";
@@ -20,6 +21,10 @@ import { countStates } from "@/lib/summary";
 
 const FADE =
   "opacity-0 group-hover:opacity-100 group-focus-within:opacity-100 transition-opacity duration-150 ease-out motion-reduce:transition-none";
+
+const CONFIRM_MS = 5000;
+const CLOSE_SETTLE_MS = 10000;
+const STUCK_MESSAGE = "Orca still lists this agent. Check Orca";
 
 const HEADER_HEIGHT = 44;
 const CAPSULE_INSET = 16;
@@ -45,6 +50,8 @@ export function bodyMaxHeight(layout: Layout): number {
   return Math.max(0, layout.maxHeight - HEADER_HEIGHT - SCROLL_PADDING - SHADOW_ROOM - inset);
 }
 
+type CloseState = { step: "idle" | "confirm" | "closing" } | { step: "error"; message: string };
+
 type RowProps = {
   agent: AgentRow;
   time: string;
@@ -52,6 +59,7 @@ type RowProps = {
   enter: boolean;
   focused: boolean;
   onOpen: (terminal: string) => Promise<OpenResult>;
+  onClose: (key: string) => Promise<CloseResult>;
   onChat: (key: string) => void;
   onSeen: (agent: AgentRow) => void;
 };
@@ -78,6 +86,7 @@ function sameRow(previous: RowProps, next: RowProps): boolean {
     ROW_FIELD_NAMES.every((field) => previous.agent[field] === next.agent[field]) &&
     previous.time === next.time &&
     previous.onOpen === next.onOpen &&
+    previous.onClose === next.onClose &&
     previous.onChat === next.onChat &&
     previous.onSeen === next.onSeen &&
     previous.focused === next.focused
@@ -91,6 +100,7 @@ const Row = memo(function Row({
   enter,
   focused,
   onOpen,
+  onClose,
   onChat,
   onSeen,
 }: RowProps) {
@@ -102,6 +112,42 @@ const Row = memo(function Row({
   });
   const inFlight = useRef(false);
   const itemRef = useRef<HTMLLIElement>(null);
+  const [closing, setClosing] = useState<CloseState>({ step: "idle" });
+  const closeInFlight = useRef(false);
+  const mounted = useRef(true);
+  const restoreFocus = useRef(false);
+  const settleTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const cancelRef = useRef<HTMLButtonElement>(null);
+  const retryRef = useRef<HTMLButtonElement>(null);
+  const closeButtonRef = useRef<HTMLButtonElement>(null);
+  const step = closing.step;
+
+  useEffect(() => {
+    mounted.current = true;
+    return () => {
+      mounted.current = false;
+      if (settleTimer.current !== null) clearTimeout(settleTimer.current);
+    };
+  }, []);
+
+  useEffect(() => {
+    if (step !== "confirm") return;
+    cancelRef.current?.focus();
+    const timer = setTimeout(cancelConfirm, CONFIRM_MS);
+    return () => clearTimeout(timer);
+  }, [step]);
+
+  useEffect(() => {
+    if (step !== "idle" || !restoreFocus.current) return;
+    restoreFocus.current = false;
+    closeButtonRef.current?.focus();
+  }, [step]);
+
+  useEffect(() => {
+    if (step !== "error") return;
+    const active = document.activeElement;
+    if (active === document.body || itemRef.current?.contains(active)) retryRef.current?.focus();
+  }, [step]);
 
   useEffect(() => {
     if (!focused) return;
@@ -126,18 +172,63 @@ const Row = memo(function Row({
     setOpening({ pending: false, error });
   }
 
+  function cancelConfirm() {
+    if (closeInFlight.current) return;
+    restoreFocus.current = itemRef.current?.contains(document.activeElement) ?? false;
+    setClosing({ step: "idle" });
+  }
+
+  async function close() {
+    if (!terminal || closeInFlight.current) return;
+    closeInFlight.current = true;
+    setClosing({ step: "closing" });
+    let message: string | null = null;
+    try {
+      const result = await onClose(agent.key);
+      if (!result.ok) message = result.message;
+    } catch (thrown) {
+      message = thrown instanceof Error ? thrown.message : "Unknown error";
+    }
+    if (!mounted.current) return;
+    if (message === null) {
+      settleTimer.current = setTimeout(() => {
+        settleTimer.current = null;
+        closeInFlight.current = false;
+        setClosing({ step: "error", message: STUCK_MESSAGE });
+      }, CLOSE_SETTLE_MS);
+      return;
+    }
+    closeInFlight.current = false;
+    setClosing({ step: "error", message });
+  }
+
+  function onConfirmKeyDown(event: ReactKeyboardEvent<HTMLDivElement>) {
+    if (event.key !== "Escape") return;
+    event.stopPropagation();
+    event.preventDefault();
+    if (step === "confirm") cancelConfirm();
+  }
+
   function openChat() {
     if (agent.sessionId) onChat(agent.key);
   }
 
   function onClick(event: MouseEvent<HTMLLIElement>) {
-    if (event.target instanceof Element && event.target.closest("button")) return;
+    if (event.target instanceof Element && event.target.closest("button, [data-close-confirm]")) {
+      return;
+    }
     if (window.getSelection()?.toString()) return;
     onSeen(agent);
     openChat();
   }
 
   function onKeyDown(event: ReactKeyboardEvent<HTMLLIElement>) {
+    if (event.key === "Escape" && step === "confirm") {
+      event.stopPropagation();
+      event.preventDefault();
+      cancelConfirm();
+      return;
+    }
     if (event.target !== event.currentTarget) return;
     if (event.key !== "Enter" && event.key !== " ") return;
     event.preventDefault();
@@ -149,6 +240,7 @@ const Row = memo(function Row({
   const place = [agent.repo, agent.worktree].filter(Boolean).join(" · ");
   const done = agent.state === "done";
   const bright = agent.state !== "done";
+  const confirming = step === "confirm" || step === "closing";
   const labelIds = [`${id}-title`, `${id}-state`];
   if (place) labelIds.push(`${id}-place`);
   if (time) labelIds.push(`${id}-time`);
@@ -165,7 +257,7 @@ const Row = memo(function Row({
       onKeyDown={onKeyDown}
       aria-labelledby={labelIds.join(" ")}
       aria-describedby={agent.lastMessage ? `${id}-message` : undefined}
-      className="group relative flex gap-2.5 rounded-[10px] px-3 py-2 outline-hidden hover:bg-row-hover focus-visible:bg-row-hover focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-offset-2 focus-visible:outline-focus"
+      className={`group relative flex gap-2.5 rounded-[10px] px-3 py-2 outline-hidden hover:bg-row-hover focus-visible:bg-row-hover focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-offset-2 focus-visible:outline-focus${step === "closing" ? " opacity-60" : ""}`}
     >
       <StateMark kind={markKind(agent.state, agent.failed)} className="mt-px shrink-0" />
       <div className="min-w-0 flex-1">
@@ -186,7 +278,7 @@ const Row = memo(function Row({
           )}
           <span
             id={`${id}-time`}
-            className="ml-auto shrink-0 text-[11px] text-text-3 tabular-nums group-hover:invisible group-focus-within:invisible"
+            className={`ml-auto shrink-0 text-[11px] text-text-3 tabular-nums group-hover:invisible group-focus-within:invisible${confirming ? " invisible" : ""}`}
           >
             {time}
           </span>
@@ -194,9 +286,16 @@ const Row = memo(function Row({
         {agent.lastMessage && (
           <p
             id={`${id}-message`}
-            className={`line-clamp-2 text-[12.5px] select-text leading-[17px] ${done ? "text-text-3" : "text-text-2"}`}
+            className={`relative line-clamp-2 text-[12.5px] select-text leading-[17px] ${done ? "text-text-3" : "text-text-2"}`}
           >
             {agent.lastMessage}
+            {agent.state === "working" && (
+              <span aria-hidden="true" data-slot="shine" className="loop-shine select-none">
+                <span className="loop-shine-text line-clamp-2 text-text-1">
+                  {agent.lastMessage}
+                </span>
+              </span>
+            )}
           </p>
         )}
         {opening.error && terminal && (
@@ -214,28 +313,98 @@ const Row = memo(function Row({
             </Button>
           </p>
         )}
-      </div>
-      <div className={`absolute top-2 right-2.5 flex items-center gap-2 ${FADE}`}>
-        {!terminal && (
-          <span id={`${id}-no-terminal`} className="text-[11px] text-text-3">
-            No terminal yet
-          </span>
+        {closing.step === "error" && (
+          <p role="alert" className="m-0 flex items-center gap-2 text-[12px] text-amber">
+            <span className="line-clamp-2">Couldn't close: {closing.message}</span>
+            <Button
+              ref={retryRef}
+              variant="ghost"
+              size="xs"
+              onClick={() => void close()}
+              className="text-text-1"
+            >
+              Retry
+            </Button>
+          </p>
         )}
-        <Button
-          variant="ghost"
-          size="xs"
-          focusableWhenDisabled
-          disabled={opening.pending || !terminal}
-          aria-busy={opening.pending || undefined}
-          aria-label={`Open in Orca: ${agent.title}`}
-          aria-describedby={terminal ? undefined : `${id}-no-terminal`}
-          onClick={() => void open()}
-          className="bg-quiet text-[11.5px] text-text-1 hover:bg-quiet-hover aria-disabled:text-text-3"
-        >
-          <ArrowUpRight aria-hidden="true" />
-          Open in Orca
-        </Button>
       </div>
+      {confirming ? (
+        <div
+          data-close-confirm=""
+          onKeyDown={onConfirmKeyDown}
+          className="absolute top-2 right-2.5 flex items-center gap-2 rounded-lg bg-row-hover pl-2"
+        >
+          <span className="text-[11.5px] text-text-1">
+            Close agent? <span className="text-text-3">This stops it.</span>
+          </span>
+          <Button
+            ref={cancelRef}
+            variant="ghost"
+            size="xs"
+            focusableWhenDisabled
+            disabled={step === "closing"}
+            onClick={cancelConfirm}
+            className="bg-quiet text-[11.5px] text-text-1 hover:bg-quiet-hover"
+          >
+            Cancel
+          </Button>
+          <Button
+            variant="destructive"
+            size="xs"
+            focusableWhenDisabled
+            disabled={step === "closing"}
+            aria-busy={step === "closing" || undefined}
+            onClick={() => void close()}
+            className="text-[11.5px]"
+          >
+            {step === "closing" ? "Closing…" : "Close"}
+          </Button>
+        </div>
+      ) : (
+        <div className={`absolute top-2 right-2.5 flex items-center gap-2 ${FADE}`}>
+          {!terminal && (
+            <span id={`${id}-no-terminal`} className="text-[11px] text-text-3">
+              No terminal yet
+            </span>
+          )}
+          <Button
+            variant="ghost"
+            size="xs"
+            focusableWhenDisabled
+            disabled={opening.pending || !terminal}
+            aria-busy={opening.pending || undefined}
+            aria-label={`Open in Orca: ${agent.title}`}
+            aria-describedby={terminal ? undefined : `${id}-no-terminal`}
+            onClick={() => void open()}
+            className="bg-quiet text-[11.5px] text-text-1 hover:bg-quiet-hover aria-disabled:text-text-3"
+          >
+            <ArrowUpRight aria-hidden="true" />
+            Open in Orca
+          </Button>
+          <Button
+            ref={closeButtonRef}
+            variant="ghost"
+            size="icon-xs"
+            focusableWhenDisabled
+            disabled={!terminal}
+            aria-label={`Close agent: ${agent.title}`}
+            aria-describedby={terminal ? undefined : `${id}-no-terminal`}
+            onClick={() => setClosing({ step: "confirm" })}
+            className="bg-quiet text-text-1 hover:bg-quiet-hover aria-disabled:text-text-3"
+          >
+            <X aria-hidden="true" />
+          </Button>
+        </div>
+      )}
+      {step === "confirm" && !reduceMotion && (
+        <motion.div
+          aria-hidden="true"
+          initial={{ scaleX: 1 }}
+          animate={{ scaleX: 0 }}
+          transition={{ duration: CONFIRM_MS / 1000, ease: "linear" }}
+          className="absolute right-3 bottom-0 left-3 h-px origin-left bg-amber"
+        />
+      )}
     </motion.li>
   );
 }, sameRow);
@@ -248,6 +417,7 @@ function Group({
   stagger,
   focusKey,
   onOpen,
+  onClose,
   onChat,
   onSeen,
 }: {
@@ -258,6 +428,7 @@ function Group({
   stagger: boolean;
   focusKey: string | null;
   onOpen: (terminal: string) => Promise<OpenResult>;
+  onClose: (key: string) => Promise<CloseResult>;
   onChat: (key: string) => void;
   onSeen: (agent: AgentRow) => void;
 }) {
@@ -279,6 +450,7 @@ function Group({
             enter={stagger}
             focused={agent.key === focusKey}
             onOpen={onOpen}
+            onClose={onClose}
             onChat={onChat}
             onSeen={onSeen}
           />
@@ -302,6 +474,7 @@ function Body({
   stagger,
   focusKey,
   onOpen,
+  onClose,
   onChat,
   onSeen,
 }: {
@@ -309,6 +482,7 @@ function Body({
   stagger: boolean;
   focusKey: string | null;
   onOpen: (terminal: string) => Promise<OpenResult>;
+  onClose: (key: string) => Promise<CloseResult>;
   onChat: (key: string) => void;
   onSeen: (agent: AgentRow) => void;
 }) {
@@ -342,6 +516,7 @@ function Body({
               stagger={stagger}
               focusKey={focusKey}
               onOpen={onOpen}
+              onClose={onClose}
               onChat={onChat}
               onSeen={onSeen}
             />
@@ -356,6 +531,7 @@ export function AgentList({
   onCollapse,
   onOpenSettings,
   onOpen,
+  onClose,
   onChat,
   initialScrollTop = 0,
   onScrollTopChange,
@@ -368,6 +544,7 @@ export function AgentList({
   onCollapse: () => void;
   onOpenSettings: () => void;
   onOpen: (terminal: string) => Promise<OpenResult>;
+  onClose: (key: string) => Promise<CloseResult>;
   onChat: (key: string) => void;
   initialScrollTop?: number;
   onScrollTopChange?: (top: number) => void;
@@ -460,6 +637,7 @@ export function AgentList({
           stagger={entrance && firstRender.current}
           focusKey={focusKey}
           onOpen={onOpen}
+          onClose={onClose}
           onChat={onChat}
           onSeen={onSeen}
         />

@@ -6,6 +6,7 @@ import type {
   AgentRow,
   AgentsView,
   ChatView,
+  CloseResult,
   GroupChange,
   MenuPickResult,
   MenuView,
@@ -39,7 +40,10 @@ export type RouterDeps = {
     events: EventEmitter;
   };
   commands: EventEmitter;
-  orca: Pick<OrcaRunner, "openTerminal" | "sendReply" | "readScreen" | "sendKey" | "sendEnter">;
+  orca: Pick<
+    OrcaRunner,
+    "openTerminal" | "closeTerminal" | "sendReply" | "readScreen" | "sendKey" | "sendEnter"
+  >;
   menuSettings: { get(): boolean; set(value: boolean): void };
   wait: (ms: number) => Promise<void>;
   conversation: { watch(sessionId: string, signal: AbortSignal): AsyncGenerator<ChatView> };
@@ -78,6 +82,8 @@ function isOpenableLink(url: string): boolean {
 }
 
 const openInput = z.object({ terminal: z.string().min(1) });
+
+const closeInput = z.object({ key: z.string().min(1) });
 
 const MAX_REPLY = 8000;
 
@@ -174,6 +180,19 @@ export function createAppRouter(deps: RouterDeps) {
           console.error("seen mark failed", known.key, error);
         }
         deps.poller.refresh();
+        return { ok: true };
+      }),
+      close: t.procedure.input(closeInput).mutation(async ({ input }): Promise<CloseResult> => {
+        const view = deps.poller.current();
+        if (view.status !== "ready") {
+          return { ok: false, message: "Orca isn't ready yet. Try again in a moment" };
+        }
+        const known = view.agents.find((agent) => agent.key === input.key);
+        if (!known) return { ok: false, message: "That agent is no longer in Orca" };
+        if (!known.terminal) return { ok: false, message: "That agent has no terminal yet" };
+        const closed = await deps.orca.closeTerminal(known.terminal);
+        deps.poller.refresh();
+        if (!closed.ok) return { ok: false, message: closed.message };
         return { ok: true };
       }),
       reply: t.procedure.input(replyInput).mutation(async ({ input }): Promise<ReplyResult> => {

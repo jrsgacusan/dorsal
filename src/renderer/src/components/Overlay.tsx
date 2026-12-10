@@ -5,6 +5,7 @@ import type {
   AgentRow,
   AgentsView,
   ChatView as ChatViewState,
+  CloseResult,
   OpenResult,
 } from "../../../shared/agents";
 import type { DisplayOption, Layout, Placement } from "../../../shared/layout";
@@ -18,6 +19,7 @@ import {
   FADE_OUT,
   FILLET_FADE_IN,
   INSTANT,
+  LOOP_VARS,
   OPEN_EASING,
   OPEN_MS,
   OPEN_SPRING,
@@ -87,6 +89,7 @@ const MOTION_STYLE = {
   "--motion-close-ms": `${CLOSE_MS}ms`,
   "--motion-open-easing": OPEN_EASING,
   "--motion-close-easing": CLOSE_EASING,
+  ...LOOP_VARS,
 } as CSSProperties;
 
 export function Overlay({
@@ -98,6 +101,7 @@ export function Overlay({
   onSettingsOpened,
   onPlacementChange,
   onOpen,
+  onClose,
   conversation,
   onChatOpen,
   onLink,
@@ -128,6 +132,7 @@ export function Overlay({
   onSettingsOpened: () => void;
   onPlacementChange: (next: { anchor: Layout["anchor"]; displayId: number | null }) => void;
   onOpen: (terminal: string) => Promise<OpenResult>;
+  onClose: (key: string) => Promise<CloseResult>;
   conversation: ChatViewState;
   onChatOpen: (sessionId: string | null) => void;
   onLink: (url: string) => void;
@@ -421,6 +426,7 @@ export function Overlay({
       data-slot="frame"
       className="dorsal-shape w-full"
       data-visible={visibility.visible ? "true" : "false"}
+      data-loops={visibility.visible && !reduceMotion ? "" : undefined}
       style={MOTION_STYLE}
       onTransitionEnd={handleTransitionEnd}
     >
@@ -516,6 +522,7 @@ export function Overlay({
                           onCollapse={collapseList}
                           onOpenSettings={openSettings}
                           onOpen={onOpen}
+                          onClose={onClose}
                           onChat={openChat}
                           onSeen={onSeen}
                           focusKey={focusKey}

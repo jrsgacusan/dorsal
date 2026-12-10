@@ -87,6 +87,7 @@ const BASE = {
   onSettingsOpened: () => undefined,
   onPlacementChange: () => undefined,
   onOpen: async () => ({ ok: true as const }),
+  onClose: async () => ({ ok: true as const }),
   conversation: { status: "loading" } as const,
   onChatOpen: () => undefined,
   onLink: () => undefined,
@@ -1328,5 +1329,80 @@ describe("Overlay", () => {
       expect(screen.getByRole("button", { name: "Answer in Orca" })).not.toBeNull();
       expect(setExpanded).not.toHaveBeenCalled();
     });
+  });
+});
+
+describe("loops", () => {
+  function stubReduce(matches: boolean) {
+    const query = {
+      matches,
+      addEventListener: vi.fn(),
+      removeEventListener: vi.fn(),
+    };
+    vi.stubGlobal(
+      "matchMedia",
+      vi.fn(() => query),
+    );
+    return (next: boolean) => {
+      query.matches = next;
+      for (const [, listener] of query.addEventListener.mock.calls) listener({ matches: next });
+    };
+  }
+
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  it("runs loops while visible", () => {
+    stubReduce(false);
+    renderOverlay();
+    expect(shape().hasAttribute("data-loops")).toBe(true);
+    expect(shape().style.getPropertyValue("--loop-spin")).toBe("1s");
+  });
+
+  it("stops loops while hidden", () => {
+    stubReduce(false);
+    renderOverlay({ visibility: { visible: false, seq: 1 } });
+    expect(shape().hasAttribute("data-loops")).toBe(false);
+  });
+
+  it("stops and restarts loops as the overlay hides and shows", () => {
+    stubReduce(false);
+    const { rerender } = renderOverlay({ visibility: { visible: true, seq: 1 } });
+    expect(shape().hasAttribute("data-loops")).toBe(true);
+    rerender(
+      <Overlay
+        {...BASE}
+        layout={TAB}
+        view={view}
+        setExpanded={() => undefined}
+        visibility={{ visible: false, seq: 2 }}
+      />,
+    );
+    expect(shape().hasAttribute("data-loops")).toBe(false);
+    rerender(
+      <Overlay
+        {...BASE}
+        layout={TAB}
+        view={view}
+        setExpanded={() => undefined}
+        visibility={{ visible: true, seq: 3 }}
+      />,
+    );
+    expect(shape().hasAttribute("data-loops")).toBe(true);
+  });
+
+  it("stops loops under Reduce Motion", () => {
+    stubReduce(true);
+    renderOverlay();
+    expect(shape().hasAttribute("data-loops")).toBe(false);
+  });
+
+  it("stops loops when Reduce Motion turns on", () => {
+    const change = stubReduce(false);
+    renderOverlay();
+    expect(shape().hasAttribute("data-loops")).toBe(true);
+    act(() => change(true));
+    expect(shape().hasAttribute("data-loops")).toBe(false);
   });
 });

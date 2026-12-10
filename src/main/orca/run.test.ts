@@ -278,6 +278,94 @@ describe("createOrcaRunner", () => {
       expect(exec.calls).toHaveLength(0);
     });
   });
+
+  describe("closeTerminal", () => {
+    it("closes one pane by handle", async () => {
+      const exec = queueExec([{ stdout: '{"ok":true,"result":{}}' }]);
+      const runner = createOrcaRunner({ execFile: exec.execFile, findBinary: () => "/bin/orca" });
+      expect(await runner.closeTerminal("term_a")).toEqual({ ok: true });
+      expect(exec.calls).toHaveLength(1);
+      expect(exec.calls[0]?.args).toEqual(["terminal", "close", "--terminal", "term_a", "--json"]);
+    });
+
+    it("accepts a success reply with no result", async () => {
+      const exec = queueExec([{ stdout: '{"ok":true}' }]);
+      const runner = createOrcaRunner({ execFile: exec.execFile, findBinary: () => "/bin/orca" });
+      expect(await runner.closeTerminal("term_a")).toEqual({ ok: true });
+    });
+
+    it("accepts a success reply with a null result", async () => {
+      const exec = queueExec([{ stdout: '{"ok":true,"result":null}' }]);
+      const runner = createOrcaRunner({ execFile: exec.execFile, findBinary: () => "/bin/orca" });
+      expect(await runner.closeTerminal("term_a")).toEqual({ ok: true });
+    });
+
+    it("logs a failed close with its handle", async () => {
+      const logged = vi.spyOn(console, "error").mockImplementation(() => undefined);
+      const exec = queueExec([
+        {
+          error: Object.assign(new Error("exit 1"), { code: 1 }),
+          stdout: '{"ok":false,"error":{"message":"terminal not found"}}',
+        },
+      ]);
+      const runner = createOrcaRunner({ execFile: exec.execFile, findBinary: () => "/bin/orca" });
+      await runner.closeTerminal("term_a");
+      expect(logged).toHaveBeenCalledWith(
+        "orca",
+        "terminal close",
+        "term_a",
+        "orca",
+        "terminal not found",
+      );
+    });
+
+    it("returns Orca's error message", async () => {
+      vi.spyOn(console, "error").mockImplementation(() => undefined);
+      const exec = queueExec([
+        {
+          error: Object.assign(new Error("exit 1"), { code: 1 }),
+          stdout: '{"ok":false,"error":{"message":"terminal not found"}}',
+        },
+      ]);
+      const runner = createOrcaRunner({ execFile: exec.execFile, findBinary: () => "/bin/orca" });
+      expect(await runner.closeTerminal("term_a")).toEqual({
+        ok: false,
+        kind: "orca",
+        message: "terminal not found",
+      });
+    });
+
+    it("reports a spawn failure when Orca is quit", async () => {
+      vi.spyOn(console, "error").mockImplementation(() => undefined);
+      const exec = queueExec([{ error: new Error("connect failed"), stdout: "" }]);
+      const runner = createOrcaRunner({ execFile: exec.execFile, findBinary: () => "/bin/orca" });
+      expect(await runner.closeTerminal("term_a")).toEqual({
+        ok: false,
+        kind: "spawn",
+        message: "Orca CLI failed",
+      });
+    });
+
+    it("says to check Orca on a timeout", async () => {
+      const exec = queueExec([{ error: Object.assign(new Error("timed out"), { killed: true }) }]);
+      const runner = createOrcaRunner({ execFile: exec.execFile, findBinary: () => "/bin/orca" });
+      expect(await runner.closeTerminal("term_a")).toEqual({
+        ok: false,
+        kind: "timeout",
+        message: "Orca didn't confirm in time. Check Orca before you retry",
+      });
+    });
+
+    it("reports not-installed without a binary", async () => {
+      const exec = queueExec([]);
+      const runner = createOrcaRunner({ execFile: exec.execFile, findBinary: () => undefined });
+      expect(await runner.closeTerminal("term_a")).toMatchObject({
+        ok: false,
+        kind: "not-installed",
+      });
+      expect(exec.calls).toHaveLength(0);
+    });
+  });
 });
 
 describe("sendReply", () => {
