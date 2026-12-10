@@ -4,7 +4,11 @@ valid:
   - '<motion.li layoutId={k} layout="position" transition={reduce ? INSTANT : OPEN_SPRING}>x</motion.li>'
   - "<motion.div animate={{ opacity: 1 }} />"
   - "<motion.span layout transition={shapeTransition}>a</motion.span>"
+  - "<div layout />"
+  - '<Foo layoutId="x" />'
 invalid:
+  - '<motion.div layoutId="x" />'
+  - "<motion.div layout={true} />"
   - '<motion.div layout className="a" />'
   - "<motion.section layoutId={id}>x</motion.section>"
   - "<motion.span layout transition={reduce ? INSTANT : undefined} />"
