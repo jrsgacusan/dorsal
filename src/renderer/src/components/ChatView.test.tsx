@@ -615,4 +615,31 @@ describe("confirmedBy", () => {
     fireEvent.keyDown(input, { key: "Enter" });
     await waitFor(() => expect(props.onRename).toHaveBeenCalledWith(AGENT.key, "New"));
   });
+
+  it("double-clicking the chat title opens the rename field", () => {
+    renderChat(ready(TURNS));
+    fireEvent.doubleClick(screen.getByRole("heading", { name: "Fix the tax" }));
+    expect(screen.getByLabelText("Session title")).not.toBeNull();
+  });
+
+  it("keeps the typed name when a chat rename fails", async () => {
+    renderChat(ready(TURNS), {
+      onRename: async () => ({ ok: false, message: "Orca CLI failed" }),
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Rename session: Fix the tax" }));
+    const input = screen.getByLabelText("Session title") as HTMLInputElement;
+    fireEvent.change(input, { target: { value: "New" } });
+    fireEvent.keyDown(input, { key: "Enter" });
+    expect((await screen.findByRole("alert")).textContent).toBe("Couldn't rename: Orca CLI failed");
+    expect((screen.getByLabelText("Session title") as HTMLInputElement).value).toBe("New");
+  });
+
+  it("does not offer rename without a terminal", () => {
+    renderChat(ready(TURNS), { agent: { ...AGENT, terminal: null } });
+    const pencil = screen.getByRole("button", { name: "Rename session: Fix the tax" });
+    expect(pencil.getAttribute("aria-disabled") ?? pencil.getAttribute("disabled")).not.toBeNull();
+    fireEvent.click(pencil);
+    fireEvent.doubleClick(screen.getByRole("heading", { name: "Fix the tax" }));
+    expect(screen.queryByLabelText("Session title")).toBeNull();
+  });
 });

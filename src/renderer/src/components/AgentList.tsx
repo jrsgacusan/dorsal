@@ -114,7 +114,13 @@ const Row = memo(function Row({
     error: null,
   });
   const rename = useRename(
-    (title) => (onRename ? onRename(agent.key, title) : Promise.resolve({ ok: true as const })),
+    (title) =>
+      onRename
+        ? onRename(agent.key, title)
+        : Promise.resolve({
+            ok: false as const,
+            message: "Renaming isn't available here",
+          }),
     keyboard,
   );
   const chatTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);

@@ -1,4 +1,4 @@
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import type { RenameResult } from "../../../shared/agents";
 
 type State = { editing: boolean; draft: string; saving: boolean; error: string | null };
@@ -12,17 +12,33 @@ export function useRename(
   const [state, setState] = useState<State>(IDLE);
   const active = useRef(false);
   const busy = useRef(false);
+  const session = useRef(0);
+  const mounted = useRef(true);
+  const release = useRef(keyboard);
+  release.current = keyboard;
+
+  useEffect(() => {
+    mounted.current = true;
+    return () => {
+      mounted.current = false;
+      if (active.current) {
+        active.current = false;
+        release.current(false);
+      }
+    };
+  }, []);
 
   function close() {
     active.current = false;
+    session.current += 1;
     setState(IDLE);
     keyboard(false);
   }
 
   function start(current: string) {
     active.current = true;
-    busy.current = false;
-    setState({ editing: true, draft: current, saving: false, error: null });
+    session.current += 1;
+    setState({ editing: true, draft: current, saving: busy.current, error: null });
     keyboard(true);
   }
 
@@ -37,6 +53,7 @@ export function useRename(
       close();
       return;
     }
+    const mine = session.current;
     busy.current = true;
     setState((previous) => ({ ...previous, saving: true, error: null }));
     let failure: string | null = null;
@@ -44,10 +61,11 @@ export function useRename(
       const result = await onRename(title);
       if (!result.ok) failure = result.message;
     } catch (thrown) {
+      console.error("rename failed", thrown);
       failure = thrown instanceof Error ? thrown.message : "Unknown error";
     }
     busy.current = false;
-    if (!active.current) return;
+    if (!mounted.current || session.current !== mine) return;
     if (failure === null) {
       close();
       return;
@@ -56,7 +74,7 @@ export function useRename(
   }
 
   function cancel() {
-    if (!active.current) return;
+    if (!active.current || busy.current) return;
     close();
   }
 

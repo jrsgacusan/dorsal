@@ -361,7 +361,7 @@ export function ChatView({
             <RenameField rename={rename} current={agent.title} />
           ) : (
             <h2
-              onDoubleClick={() => rename.start(agent.title)}
+              onDoubleClick={terminal ? () => rename.start(agent.title) : undefined}
               className="m-0 truncate text-[13px] font-semibold text-text-1"
             >
               {agent.title}
@@ -382,9 +382,12 @@ export function ChatView({
           <Button
             variant="ghost"
             size="icon-xs"
+            focusableWhenDisabled
+            disabled={!terminal}
             aria-label={`Rename session: ${agent.title}`}
+            aria-describedby={terminal ? undefined : "chat-no-terminal"}
             onClick={() => rename.start(agent.title)}
-            className="bg-quiet text-text-1 hover:bg-quiet-hover"
+            className="bg-quiet text-text-1 hover:bg-quiet-hover aria-disabled:text-text-3"
           >
             <Pencil aria-hidden="true" />
           </Button>

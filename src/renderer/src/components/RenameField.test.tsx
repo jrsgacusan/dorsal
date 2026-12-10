@@ -146,4 +146,65 @@ describe("RenameField", () => {
     fireEvent.keyDown(input, { key: "Escape" });
     expect(keyboard).toHaveBeenLastCalledWith(false);
   });
+
+  it("gives the keyboard back when unmounted while editing", () => {
+    const keyboard = vi.fn();
+    const { unmount } = render(<Harness onRename={accepted} keyboard={keyboard} />);
+    fireEvent.click(screen.getByRole("button", { name: "begin" }));
+    expect(keyboard).toHaveBeenLastCalledWith(true);
+    unmount();
+    expect(keyboard).toHaveBeenLastCalledWith(false);
+  });
+
+  it("ignores Escape while saving", async () => {
+    let finish: (result: RenameResult) => void = () => undefined;
+    const onRename = vi.fn(
+      () =>
+        new Promise<RenameResult>((resolve) => {
+          finish = resolve;
+        }),
+    );
+    const { input } = open(onRename);
+    fireEvent.change(input, { target: { value: "New" } });
+    fireEvent.keyDown(input, { key: "Enter" });
+    await waitFor(() => expect(input.readOnly).toBe(true));
+    fireEvent.keyDown(input, { key: "Escape" });
+    expect(screen.getByLabelText("Session title")).not.toBeNull();
+    expect((screen.getByLabelText("Session title") as HTMLInputElement).readOnly).toBe(true);
+    await act(async () => finish({ ok: false, message: "x" }));
+    expect((await screen.findByRole("alert")).textContent).toBe("Couldn't rename: x");
+  });
+
+  it("keeps the save in flight locked when start is called again", async () => {
+    let finish: (result: RenameResult) => void = () => undefined;
+    const onRename = vi.fn(
+      () =>
+        new Promise<RenameResult>((resolve) => {
+          finish = resolve;
+        }),
+    );
+    const { input } = open(onRename);
+    fireEvent.change(input, { target: { value: "New" } });
+    fireEvent.keyDown(input, { key: "Enter" });
+    await waitFor(() => expect(input.readOnly).toBe(true));
+    fireEvent.click(screen.getByRole("button", { name: "begin" }));
+    const again = screen.getByLabelText("Session title") as HTMLInputElement;
+    expect(again.readOnly).toBe(true);
+    fireEvent.keyDown(again, { key: "Enter" });
+    expect(onRename).toHaveBeenCalledTimes(1);
+    await act(async () => finish({ ok: true }));
+  });
+
+  it("logs a thrown rename error", async () => {
+    const logged = vi.spyOn(console, "error").mockImplementation(() => undefined);
+    const onRename = vi.fn(async (): Promise<RenameResult> => {
+      throw new Error("boom");
+    });
+    const { input } = open(onRename);
+    fireEvent.change(input, { target: { value: "New" } });
+    fireEvent.keyDown(input, { key: "Enter" });
+    expect((await screen.findByRole("alert")).textContent).toBe("Couldn't rename: boom");
+    expect(logged).toHaveBeenCalledWith("rename failed", expect.any(Error));
+    logged.mockRestore();
+  });
 });

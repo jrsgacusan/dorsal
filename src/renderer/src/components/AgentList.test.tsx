@@ -1179,6 +1179,27 @@ describe("AgentList", () => {
       await waitFor(() => expect(keyboard).toHaveBeenLastCalledWith(false));
     });
 
+    it("gives the keyboard back when the editing row moves to another group", () => {
+      const keyboard = vi.fn();
+      const props = {
+        onSeen: noSeen,
+        onOpen: noOpen,
+        onChat: noChat,
+        layout: TAB,
+        onCollapse: () => undefined,
+        onOpenSettings: () => undefined,
+        onRename: async () => ({ ok: true as const }),
+        keyboard,
+      };
+      const { rerender } = render(
+        <AgentList {...props} view={ready(row({ key: "a", state: "working" }))} />,
+      );
+      fireEvent.click(screen.getByRole("button", { name: "Rename session: title a" }));
+      expect(keyboard).toHaveBeenLastCalledWith(true);
+      rerender(<AgentList {...props} view={ready(row({ key: "a", state: "done" }))} />);
+      expect(keyboard).toHaveBeenLastCalledWith(false);
+    });
+
     it("the pencil is disabled with No terminal yet when the row has no terminal", () => {
       render(
         <AgentList
