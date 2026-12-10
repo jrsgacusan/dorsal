@@ -23,6 +23,8 @@ const FADE =
   "opacity-0 group-hover:opacity-100 group-focus-within:opacity-100 transition-opacity duration-150 ease-out motion-reduce:transition-none";
 
 const CONFIRM_MS = 5000;
+const CLOSE_SETTLE_MS = 10000;
+const STUCK_MESSAGE = "Orca still lists this agent. Check Orca";
 
 const HEADER_HEIGHT = 44;
 const CAPSULE_INSET = 16;
@@ -114,7 +116,9 @@ const Row = memo(function Row({
   const closeInFlight = useRef(false);
   const mounted = useRef(true);
   const restoreFocus = useRef(false);
+  const settleTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const cancelRef = useRef<HTMLButtonElement>(null);
+  const retryRef = useRef<HTMLButtonElement>(null);
   const closeButtonRef = useRef<HTMLButtonElement>(null);
   const step = closing.step;
 
@@ -122,6 +126,7 @@ const Row = memo(function Row({
     mounted.current = true;
     return () => {
       mounted.current = false;
+      if (settleTimer.current !== null) clearTimeout(settleTimer.current);
     };
   }, []);
 
@@ -136,6 +141,12 @@ const Row = memo(function Row({
     if (step !== "idle" || !restoreFocus.current) return;
     restoreFocus.current = false;
     closeButtonRef.current?.focus();
+  }, [step]);
+
+  useEffect(() => {
+    if (step !== "error") return;
+    const active = document.activeElement;
+    if (active === document.body || itemRef.current?.contains(active)) retryRef.current?.focus();
   }, [step]);
 
   useEffect(() => {
@@ -162,6 +173,7 @@ const Row = memo(function Row({
   }
 
   function cancelConfirm() {
+    if (closeInFlight.current) return;
     restoreFocus.current = itemRef.current?.contains(document.activeElement) ?? false;
     setClosing({ step: "idle" });
   }
@@ -177,9 +189,17 @@ const Row = memo(function Row({
     } catch (thrown) {
       message = thrown instanceof Error ? thrown.message : "Unknown error";
     }
-    if (message === null) return;
+    if (!mounted.current) return;
+    if (message === null) {
+      settleTimer.current = setTimeout(() => {
+        settleTimer.current = null;
+        closeInFlight.current = false;
+        setClosing({ step: "error", message: STUCK_MESSAGE });
+      }, CLOSE_SETTLE_MS);
+      return;
+    }
     closeInFlight.current = false;
-    if (mounted.current) setClosing({ step: "error", message });
+    setClosing({ step: "error", message });
   }
 
   function onConfirmKeyDown(event: ReactKeyboardEvent<HTMLDivElement>) {
@@ -203,6 +223,12 @@ const Row = memo(function Row({
   }
 
   function onKeyDown(event: ReactKeyboardEvent<HTMLLIElement>) {
+    if (event.key === "Escape" && step === "confirm") {
+      event.stopPropagation();
+      event.preventDefault();
+      cancelConfirm();
+      return;
+    }
     if (event.target !== event.currentTarget) return;
     if (event.key !== "Enter" && event.key !== " ") return;
     event.preventDefault();
@@ -283,7 +309,13 @@ const Row = memo(function Row({
         {closing.step === "error" && (
           <p role="alert" className="m-0 flex items-center gap-2 text-[12px] text-amber">
             <span className="line-clamp-2">Couldn't close: {closing.message}</span>
-            <Button variant="ghost" size="xs" onClick={() => void close()} className="text-text-1">
+            <Button
+              ref={retryRef}
+              variant="ghost"
+              size="xs"
+              onClick={() => void close()}
+              className="text-text-1"
+            >
               Retry
             </Button>
           </p>

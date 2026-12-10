@@ -104,6 +104,7 @@ function Connected() {
       try {
         return await closeTerminal({ key });
       } catch (error) {
+        console.error("close agent failed", key, error);
         return { ok: false, message: error instanceof Error ? error.message : "Unknown error" };
       }
     },

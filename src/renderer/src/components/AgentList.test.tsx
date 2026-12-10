@@ -1284,6 +1284,143 @@ describe("AgentList", () => {
       expect(onClose).toHaveBeenCalledWith("a");
     });
 
+    async function confirmClose() {
+      ask();
+      fireEvent.click(screen.getByRole("button", { name: "Close" }));
+      await act(async () => {
+        await Promise.resolve();
+      });
+    }
+
+    it("falls back to an error when the row stays after a successful close", async () => {
+      vi.useFakeTimers();
+      try {
+        const onClose = vi.fn<Closer>().mockResolvedValue({ ok: true });
+        renderRow(one, { onClose });
+        await confirmClose();
+        act(() => {
+          vi.advanceTimersByTime(9999);
+        });
+        expect(screen.queryByRole("button", { name: "Closing…" })).not.toBeNull();
+        act(() => {
+          vi.advanceTimersByTime(1);
+        });
+        const alert = screen.getByRole("alert");
+        expect(alert.textContent).toContain(
+          "Couldn't close: Orca still lists this agent. Check Orca",
+        );
+        expect(screen.queryByRole("button", { name: "Close" })).toBeNull();
+        expect(screen.queryByRole("button", { name: "Cancel" })).toBeNull();
+        expect(screen.getByRole("button", closeName).getAttribute("aria-disabled")).not.toBe(
+          "true",
+        );
+      } finally {
+        vi.useRealTimers();
+      }
+    });
+
+    it("leaves the list once the view drops the row after a successful close", async () => {
+      vi.useFakeTimers();
+      const errors = vi.spyOn(console, "error").mockImplementation(() => undefined);
+      try {
+        const onClose = vi.fn<Closer>().mockResolvedValue({ ok: true });
+        const props = {
+          onSeen: noSeen,
+          layout: TAB,
+          onCollapse: () => undefined,
+          onOpenSettings: () => undefined,
+          onOpen: noOpen,
+          onClose,
+          onChat: noChat,
+        };
+        const { rerender } = render(<AgentList {...props} view={ready(one)} />);
+        await confirmClose();
+        rerender(<AgentList {...props} view={ready()} />);
+        expect(screen.queryByText("title a")).toBeNull();
+        act(() => {
+          vi.advanceTimersByTime(10000);
+        });
+        expect(screen.queryByRole("alert")).toBeNull();
+        expect(errors).not.toHaveBeenCalled();
+      } finally {
+        errors.mockRestore();
+        vi.useRealTimers();
+      }
+    });
+
+    it("moves focus to Retry when a close fails", async () => {
+      const onClose = vi.fn<Closer>().mockResolvedValue({ ok: false, message: "Orca CLI failed" });
+      renderRow(one, { onClose });
+      const button = screen.getByRole("button", closeName);
+      button.focus();
+      fireEvent.keyDown(button, { key: "Enter" });
+      fireEvent.click(button);
+      screen.getByRole("button", { name: "Close" }).focus();
+      fireEvent.click(document.activeElement as Element);
+      const alert = await screen.findByRole("alert");
+      expect(document.activeElement).toBe(within(alert).getByRole("button", { name: "Retry" }));
+    });
+
+    it("shows the reason when onClose rejects", async () => {
+      renderRow(one, { onClose: () => Promise.reject(new Error("boom")) });
+      ask();
+      fireEvent.click(screen.getByRole("button", { name: "Close" }));
+      const alert = await screen.findByRole("alert");
+      expect(alert.textContent).toContain("Couldn't close: boom");
+    });
+
+    it("shows an unknown reason when onClose rejects with a non-error", async () => {
+      renderRow(one, { onClose: () => Promise.reject("x") });
+      ask();
+      fireEvent.click(screen.getByRole("button", { name: "Close" }));
+      const alert = await screen.findByRole("alert");
+      expect(alert.textContent).toContain("Couldn't close: Unknown error");
+    });
+
+    it("keeps closing when the confirm timer fires mid-close", () => {
+      vi.useFakeTimers();
+      try {
+        renderRow(one, { onClose: () => new Promise<never>(() => undefined) });
+        ask();
+        act(() => {
+          vi.advanceTimersByTime(4000);
+        });
+        fireEvent.click(screen.getByRole("button", { name: "Close" }));
+        act(() => {
+          vi.advanceTimersByTime(2000);
+        });
+        expect(screen.queryByRole("button", { name: "Closing…" })).not.toBeNull();
+      } finally {
+        vi.useRealTimers();
+      }
+    });
+
+    it("cancels with Escape when focus is on the row during the confirm", () => {
+      const onCollapse = vi.fn();
+      renderRow(one, { onCollapse });
+      ask();
+      const item = screen.getByRole("listitem");
+      item.focus();
+      fireEvent.keyDown(item, { key: "Escape" });
+      expect(screen.queryByText(/Close agent\?/)).toBeNull();
+      expect(onCollapse).not.toHaveBeenCalled();
+    });
+
+    it("returns focus to the close button after the timeout", () => {
+      vi.useFakeTimers();
+      try {
+        renderRow(one);
+        ask();
+        expect(document.activeElement).toBe(screen.getByRole("button", { name: "Cancel" }));
+        act(() => {
+          vi.advanceTimersByTime(5000);
+        });
+        expect(document.activeElement).toBe(screen.getByRole("button", closeName));
+      } finally {
+        vi.useRealTimers();
+      }
+    });
+
     it("does not open the chat when the confirm is clicked", () => {
       const onChat = vi.fn();
       renderRow(one, { onChat });
