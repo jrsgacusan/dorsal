@@ -5,6 +5,7 @@ import {
   agentReadArgs,
   ORCA_COMMANDS,
   RAISE_ORCA,
+  replyArgs,
   switchTerminalArgs,
   type OrcaCommand,
 } from "./commands";
@@ -12,13 +13,14 @@ import {
   AgentReadResultSchema,
   EnvelopeSchema,
   RESULT_SCHEMAS,
+  SendResultSchema,
   type AgentReadResult,
   type OrcaResultFor,
 } from "./schema";
 
 export type OrcaFailure = {
   ok: false;
-  kind: "not-installed" | "spawn" | "timeout" | "bad-json" | "schema" | "orca";
+  kind: "not-installed" | "spawn" | "timeout" | "bad-json" | "schema" | "orca" | "prompt-blocked";
   message: string;
 };
 
@@ -59,6 +61,9 @@ function parseReply(key: string, stdout: string, resultSchema: z.ZodType): OrcaR
     return failure("schema", "Orca returned an unexpected reply");
   }
   if (!envelope.data.ok) {
+    if (envelope.data.error?.code === "agent_prompt_blocked") {
+      return failure("prompt-blocked", envelope.data.error.message ?? "Orca returned an error");
+    }
     return failure("orca", envelope.data.error?.message ?? "Orca returned an error");
   }
   const parsed = resultSchema.safeParse(envelope.data.result);
@@ -96,7 +101,9 @@ export function createOrcaRunner(
         if (error?.killed) return resolve(failure("timeout", "Orca timed out"));
         if (!error) return resolve(parseReply(label, stdout, resultSchema));
         const reply = parseReply(label, stdout, resultSchema);
-        if (!reply.ok && reply.kind === "orca") return resolve(reply);
+        if (!reply.ok && (reply.kind === "orca" || reply.kind === "prompt-blocked")) {
+          return resolve(reply);
+        }
         console.error("orca", label, "spawn", error.message, stderr);
         resolve(failure("spawn", "Orca CLI failed"));
       });
@@ -140,6 +147,26 @@ export function createOrcaRunner(
     return raiseOrca();
   }
 
+  async function sendReply(handle: string, text: string): Promise<{ ok: true } | OrcaFailure> {
+    const binary = findBinary();
+    if (!binary) return failure("not-installed", "Orca CLI not found");
+    const sent = await invoke("terminal send", binary, replyArgs(handle, text), SendResultSchema);
+    if (!sent.ok) {
+      if (sent.kind === "timeout") {
+        return failure(
+          "timeout",
+          "Orca didn't confirm in time. Check the agent's terminal before you retry",
+        );
+      }
+      return sent;
+    }
+    const parsed = SendResultSchema.safeParse(sent.result);
+    if (parsed.success && parsed.data.accepted === false) {
+      return failure("orca", "Orca didn't take the reply");
+    }
+    return { ok: true };
+  }
+
   function run<K extends OrcaCommand>(key: K): Promise<OrcaResult<OrcaResultFor<K>>> {
     const running = inFlight.get(key);
     if (running) return running as Promise<OrcaResult<OrcaResultFor<K>>>;
@@ -164,7 +191,7 @@ export function createOrcaRunner(
     return call;
   }
 
-  return { run, openTerminal, readAgent };
+  return { run, openTerminal, sendReply, readAgent };
 }
 
 export type OrcaRunner = ReturnType<typeof createOrcaRunner>;

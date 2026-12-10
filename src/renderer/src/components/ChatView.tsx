@@ -13,9 +13,12 @@ import { bodyMaxHeight, GROUP_LABEL } from "@/components/AgentList";
 import { ChatMarkdown } from "@/components/ChatMarkdown";
 import { markKind, StateMark } from "@/components/StateMark";
 import { Button } from "@/components/ui/button";
+import { REPLY_BAR_MAX, ReplyBox, ReplyReceipt } from "@/components/ReplyBox";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { usePrefersReducedMotion } from "@/hooks/usePrefersReducedMotion";
+import { useReply } from "@/hooks/useReply";
 import { useStickToBottom } from "@/hooks/useStickToBottom";
+import type { Outgoing, ReplyStore } from "@/lib/replies";
 
 const HEADER_EXTRA = 8;
 
@@ -45,11 +48,23 @@ export function retainTurns(shown: ChatTurn[], next: ChatTurn[]): ChatTurn[] {
   return [...shown.slice(0, shared), ...next];
 }
 
-function scrollSignature(view: ChatViewState): string {
-  if (view.status !== "ready") return view.status;
+export function matchingTurns(turns: ChatTurn[], text: string): number {
+  const wanted = text.trim();
+  return turns.filter((turn) => turn.role === "user" && turn.text.trim() === wanted).length;
+}
+
+export function confirmedBy(view: ChatViewState, outgoing: Outgoing, baseline: number): boolean {
+  if (outgoing.status !== "delivered" || view.status !== "ready") return false;
+  if (view.at <= outgoing.sentAt) return false;
+  return matchingTurns(view.turns, outgoing.text) > baseline;
+}
+
+function scrollSignature(view: ChatViewState, outgoing: Outgoing | null): string {
+  const sent = outgoing ? `:${outgoing.id}:${outgoing.status}` : "";
+  if (view.status !== "ready") return `${view.status}${sent}`;
   const lastKey = turnKeys(view.turns).at(-1) ?? "";
   const lastText = view.turns.at(-1)?.text.length ?? 0;
-  return `${view.turns.length}:${lastKey}:${lastText}`;
+  return `${view.turns.length}:${lastKey}:${lastText}${sent}`;
 }
 
 function Note({ heading, detail }: { heading: string; detail?: string }) {
@@ -97,16 +112,61 @@ function Turn({
   );
 }
 
+type Sent = {
+  outgoing: Outgoing;
+  confirmed: boolean;
+  onRetry: () => void;
+  onAnswer?: () => void;
+};
+
+function Receipt({ sent }: { sent: Sent }) {
+  return (
+    <div data-slot="receipt" className="flex justify-end pt-1.5">
+      <ReplyReceipt outgoing={sent.outgoing} onRetry={sent.onRetry} onAnswer={sent.onAnswer} />
+    </div>
+  );
+}
+
+function receiptIndex(turns: ChatTurn[], sent: Sent | null): number {
+  if (!sent?.confirmed) return -1;
+  const wanted = sent.outgoing.text.trim();
+  return turns.findLastIndex((turn) => turn.role === "user" && turn.text.trim() === wanted);
+}
+
+function OutgoingBubble({
+  sent,
+  instant,
+  onLink,
+}: {
+  sent: Sent;
+  instant: boolean;
+  onLink: (url: string) => void;
+}) {
+  return (
+    <div data-slot="outgoing">
+      <Turn
+        turn={{ role: "user", text: sent.outgoing.text }}
+        animate={!instant}
+        instant={instant}
+        onLink={onLink}
+      />
+      <Receipt sent={sent} />
+    </div>
+  );
+}
+
 function Turns({
   view,
   atBottom,
   instant,
   onLink,
+  sent,
 }: {
   view: Extract<ChatViewState, { status: "ready" }>;
   atBottom: boolean;
   instant: boolean;
   onLink: (url: string) => void;
+  sent: Sent | null;
 }) {
   const shown = useRef<ChatTurn[]>(view.turns);
   const turns = atBottom ? view.turns : retainTurns(shown.current, view.turns);
@@ -117,6 +177,7 @@ function Turns({
     seen.current = new Set(keys);
     shown.current = turns;
   });
+  const receiptAt = receiptIndex(turns, sent);
   return (
     <div role="log" className="flex flex-col gap-3 px-3 pt-1 pb-3">
       {view.limited && (
@@ -126,7 +187,7 @@ function Turns({
       )}
       {turns.map((turn, index) => {
         const key = keys[index] ?? String(index);
-        return (
+        const item = (
           <Turn
             key={key}
             turn={turn}
@@ -135,7 +196,15 @@ function Turns({
             onLink={onLink}
           />
         );
+        if (index !== receiptAt || !sent) return item;
+        return (
+          <div key={key}>
+            {item}
+            <Receipt sent={sent} />
+          </div>
+        );
       })}
+      {sent && !sent.confirmed && <OutgoingBubble sent={sent} instant={instant} onLink={onLink} />}
     </div>
   );
 }
@@ -145,23 +214,36 @@ function Body({
   atBottom,
   instant,
   onLink,
+  sent,
 }: {
   view: ChatViewState;
   atBottom: boolean;
   instant: boolean;
   onLink: (url: string) => void;
+  sent: Sent | null;
 }) {
-  switch (view.status) {
-    case "loading":
-      return <Note heading="Loading conversation…" />;
-    case "orca-not-running":
-      return <Note heading={view.message} />;
-    case "error":
-      return <Note heading="Can't read this conversation" detail={view.message} />;
-    case "ready":
-      if (view.turns.length === 0) return <Note heading="No messages yet" />;
-      return <Turns view={view} atBottom={atBottom} instant={instant} onLink={onLink} />;
+  if (view.status === "ready") {
+    if (view.turns.length === 0 && !sent) return <Note heading="No messages yet" />;
+    return <Turns view={view} atBottom={atBottom} instant={instant} onLink={onLink} sent={sent} />;
   }
+  const note =
+    view.status === "loading" ? (
+      <Note heading="Loading conversation…" />
+    ) : view.status === "orca-not-running" ? (
+      <Note heading={view.message} />
+    ) : (
+      <Note heading="Can't read this conversation" detail={view.message} />
+    );
+  return (
+    <>
+      {note}
+      {sent && (
+        <div className="px-3 pb-3">
+          <OutgoingBubble sent={sent} instant={instant} onLink={onLink} />
+        </div>
+      )}
+    </>
+  );
 }
 
 export function ChatView({
@@ -172,6 +254,8 @@ export function ChatView({
   onBack,
   onOpen,
   onLink,
+  replies,
+  keyboard,
 }: {
   agent: AgentRow;
   view: ChatViewState;
@@ -180,11 +264,28 @@ export function ChatView({
   onBack: () => void;
   onOpen: (terminal: string) => Promise<OpenResult>;
   onLink: (url: string) => void;
+  replies: ReplyStore;
+  keyboard: (take: boolean) => void;
 }) {
   const reduceMotion = usePrefersReducedMotion();
   const ref = useRef<HTMLElement>(null);
   const viewport = useRef<HTMLDivElement>(null);
-  const { atBottom, onScroll } = useStickToBottom(viewport, scrollSignature(view));
+  const { outgoing } = useReply(replies, agent.key);
+  const baselines = useRef(new Map<number, number>());
+  const lastTurns = useRef<ChatTurn[]>([]);
+  if (outgoing && !baselines.current.has(outgoing.id)) {
+    baselines.current.set(outgoing.id, matchingTurns(lastTurns.current, outgoing.text));
+  }
+  const sent: Sent | null = outgoing
+    ? {
+        outgoing,
+        confirmed: confirmedBy(view, outgoing, baselines.current.get(outgoing.id) ?? 0),
+        onRetry: () => void replies.retry(agent.key),
+        onAnswer: agent.terminal ? () => void open() : undefined,
+      }
+    : null;
+  if (view.status === "ready") lastTurns.current = view.turns;
+  const { atBottom, onScroll } = useStickToBottom(viewport, scrollSignature(view, outgoing));
   const [opening, setOpening] = useState<{ pending: boolean; error: string | null }>({
     pending: false,
     error: null,
@@ -282,10 +383,35 @@ export function ChatView({
       <ScrollArea
         viewportRef={viewport}
         onViewportScroll={onScroll}
-        style={{ maxHeight: Math.max(0, bodyMaxHeight(layout) - HEADER_EXTRA) }}
+        style={{ maxHeight: Math.max(0, bodyMaxHeight(layout) - HEADER_EXTRA - REPLY_BAR_MAX) }}
       >
-        <Body view={view} atBottom={atBottom} instant={reduceMotion} onLink={onLink} />
+        <Body view={view} atBottom={atBottom} instant={reduceMotion} onLink={onLink} sent={sent} />
       </ScrollArea>
+      <div className="border-t border-white/8 px-3 pt-2.5 pb-3">
+        {agent.menu ? (
+          <div className="flex items-center gap-2">
+            <p className="m-0 min-w-0 flex-1 text-[11px] text-text-3">Menus are answered in Orca</p>
+            <Button
+              size="sm"
+              disabled={opening.pending || !terminal}
+              aria-busy={opening.pending || undefined}
+              onClick={() => void open()}
+              className="bg-[#E9EAEE] text-[12px] text-[#16171B] hover:bg-[#E9EAEE]/85"
+            >
+              <ArrowUpRight aria-hidden="true" />
+              Answer in Orca
+            </Button>
+          </div>
+        ) : (
+          <ReplyBox
+            agentKey={agent.key}
+            title={agent.title}
+            store={replies}
+            keyboard={keyboard}
+            hint={`Enter sends to ${agent.title} · Esc gives the keyboard back`}
+          />
+        )}
+      </div>
     </motion.section>
   );
 }

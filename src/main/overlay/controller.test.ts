@@ -25,6 +25,7 @@ function setup(
   options: {
     destroyed?: boolean;
     key?: PanelResult;
+    resign?: PanelResult;
     geometry?: DisplayGeometry;
     visible?: boolean;
   } = {},
@@ -60,6 +61,10 @@ function setup(
     calls.push("makeKey");
     return options.key ?? { ok: true };
   });
+  const resignKey = vi.fn((_handle: Buffer): PanelResult => {
+    calls.push("resignKey");
+    return options.resign ?? { ok: true };
+  });
   const placement = vi.fn<PlacementSource>(() => {
     if (source.error) throw source.error;
     return { geometry: source.geometry, anchor: source.anchor };
@@ -68,6 +73,7 @@ function setup(
   const controller = createOverlayController(win, {
     placement,
     makeKey,
+    resignKey,
     log,
     onExpanded,
     schedule,
@@ -76,6 +82,7 @@ function setup(
     controller,
     win,
     makeKey,
+    resignKey,
     calls,
     handle,
     source,
@@ -153,6 +160,59 @@ describe("createOverlayController", () => {
     controller.setExpanded(true);
     expect(calls).toEqual(["setFocusable:true", "makeKey", "setFocusable:false"]);
     error.mockRestore();
+  });
+
+  it("a failed takeKeyboard while expanded keeps the panel focusable", () => {
+    const error = vi.spyOn(console, "error").mockImplementation(() => undefined);
+    const { controller, calls, makeKey } = setup();
+    controller.setExpanded(true);
+    calls.length = 0;
+    makeKey.mockImplementationOnce(() => {
+      calls.push("makeKey");
+      return { ok: false, reason: "no window" };
+    });
+    controller.takeKeyboard();
+    expect(calls).toEqual(["setFocusable:true", "makeKey"]);
+    error.mockRestore();
+  });
+
+  it("takeKeyboard makes the panel focusable then key", () => {
+    const { controller, calls, makeKey, handle } = setup();
+    controller.takeKeyboard();
+    expect(calls).toEqual(["setFocusable:true", "makeKey"]);
+    expect(makeKey).toHaveBeenCalledWith(handle);
+  });
+
+  it("releaseKeyboard while collapsed resigns and drops focusable", () => {
+    const { controller, calls, resignKey, handle } = setup();
+    controller.takeKeyboard();
+    calls.length = 0;
+    controller.releaseKeyboard();
+    expect(calls).toEqual(["resignKey", "setFocusable:false"]);
+    expect(resignKey).toHaveBeenCalledWith(handle);
+  });
+
+  it("releaseKeyboard while expanded keeps focusable", () => {
+    const { controller, calls } = setup();
+    controller.setExpanded(true);
+    calls.length = 0;
+    controller.releaseKeyboard();
+    expect(calls).toEqual(["resignKey"]);
+  });
+
+  it("a failed resignKey is logged", () => {
+    const { controller, log } = setup({ resign: { ok: false, reason: "no window" } });
+    controller.releaseKeyboard();
+    expect(log).toHaveBeenCalledWith("overlay could not give the keyboard back: no window");
+  });
+
+  it("take and release do nothing after the window is destroyed", () => {
+    const { controller, win, makeKey, resignKey } = setup({ destroyed: true });
+    controller.takeKeyboard();
+    controller.releaseKeyboard();
+    expect(win.setFocusable).not.toHaveBeenCalled();
+    expect(makeKey).not.toHaveBeenCalled();
+    expect(resignKey).not.toHaveBeenCalled();
   });
 
   it("does nothing after the window is destroyed", () => {

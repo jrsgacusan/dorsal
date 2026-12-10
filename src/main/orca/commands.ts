@@ -16,4 +16,19 @@ export function switchTerminalArgs(handle: string): readonly string[] {
   return ["terminal", "switch", "--terminal", handle, "--json"];
 }
 
+export function replyArgs(handle: string, text: string): readonly string[] {
+  return [
+    "terminal",
+    "send",
+    "--terminal",
+    handle,
+    "--text",
+    text,
+    "--enter",
+    "--wait-submit",
+    "5",
+    "--json",
+  ];
+}
+
 export const RAISE_ORCA = { file: "/usr/bin/open", args: ["-b", "com.stablyai.orca"] } as const;
