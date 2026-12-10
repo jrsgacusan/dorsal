@@ -2,10 +2,11 @@ import { skipToken } from "@tanstack/react-query";
 import { act, cleanup, renderHook } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { AgentRow, MenuView } from "../../../shared/agents";
-import { useMenu } from "./useMenu";
+import { keepForAgent, useMenu } from "./useMenu";
 
 const state = vi.hoisted(() => ({
   queryInput: undefined as unknown,
+  queryOptions: undefined as unknown,
   query: { data: undefined, error: null } as { data?: unknown; error: { message: string } | null },
   mutateAsync: vi.fn(),
   invalidate: vi.fn(async () => undefined),
@@ -15,8 +16,9 @@ vi.mock("@/lib/trpc", () => ({
   useTRPC: () => ({
     agents: {
       menu: {
-        queryOptions: (input: unknown) => {
+        queryOptions: (input: unknown, options?: unknown) => {
           state.queryInput = input;
+          state.queryOptions = options;
           return { input };
         },
         pathKey: () => ["agents", "menu"],
@@ -58,6 +60,7 @@ const READY: MenuView = {
 
 beforeEach(() => {
   state.queryInput = undefined;
+  state.queryOptions = undefined;
   state.query = { data: undefined, error: null };
   state.mutateAsync = vi.fn();
   state.invalidate = vi.fn(async () => undefined);
@@ -147,5 +150,28 @@ describe("useMenu", () => {
     });
     expect(picked).toMatchObject({ ok: false, reason: "failed" });
     expect(state.mutateAsync).not.toHaveBeenCalled();
+  });
+});
+
+describe("keepForAgent", () => {
+  const previousQuery = (key: string) => ({
+    queryKey: [["agents", "menu"], { input: { key, at: 41 }, type: "query" }],
+  });
+
+  it("keeps the last menu while the same agent refetches", () => {
+    expect(keepForAgent("term_a")(READY, previousQuery("term_a"))).toBe(READY);
+  });
+
+  it("drops the last menu when the agent changes", () => {
+    expect(keepForAgent("term_a")(READY, previousQuery("term_b"))).toBeUndefined();
+  });
+
+  it("has no placeholder without a previous query", () => {
+    expect(keepForAgent("term_a")(READY, undefined)).toBeUndefined();
+  });
+
+  it("passes the placeholder to the menu query", () => {
+    renderHook(() => useMenu(AGENT, true));
+    expect(state.queryOptions).toEqual({ placeholderData: expect.any(Function) });
   });
 });
