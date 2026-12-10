@@ -424,7 +424,8 @@
         border-radius: 10px;
         text-align: left;
       }
-      .row:hover {
+      .row:hover,
+      .row:focus-visible {
         background: #1f2024;
       }
       .state-mark {
@@ -500,11 +501,11 @@
         [data-loops] .state-mark[data-kind="working"] .working-arc {
           animation: spin 1s linear infinite;
         }
-        [data-loops] .shine {
+        [data-loops] .row:is([data-state="working"], :hover, :focus-visible) .shine {
           display: block;
           animation: shine 2.4s ease-in-out infinite;
         }
-        [data-loops] .shine-text {
+        [data-loops] .row:is([data-state="working"], :hover, :focus-visible) .shine-text {
           animation: shine-text 2.4s ease-in-out infinite;
         }
         [data-loops] .skim[data-busy-motion] .float {
@@ -1884,7 +1885,7 @@
         ],
         [
           "Motion for settled agents.",
-          "Only working agents get a rotating mark and shimmering row preview. Skim’s bob and ripple end when its busy pose changes.",
+          "The rotating mark identifies working agents. Other rows show the same preview shimmer when you hover or focus them.",
         ],
         [
           "Flashing tray frames and duplicate alerts.",
@@ -1902,7 +1903,7 @@
       const builder = [
         [
           "Evolve Mascot.tsx.",
-          "Use 28 px in the 34 px pill, 32 px in panel headers, and 24 px in the notch chin. A block-level flex button keeps the capsule true to height. The empty panel uses a 52 px fin and Appearance previews it at 42 px.",
+          "Use 28 px in the 34 px pill, 32 px in panel headers, and 24 px in the notch chin. Place expanded headers below the display’s camera-safe inset. The empty panel uses a 52 px fin and Appearance previews it at 42 px.",
         ],
         [
           "Dispatch at Overlay.",
@@ -1914,7 +1915,7 @@
         ],
         [
           "Keep list geometry stable.",
-          "Keep row keys, heights, group order and keyboard focus stable. Pop a mark when its state changes and slide a row when it changes groups. Repeat polls leave playback and reading position alone. The bright quarter arc turns over a 35% blue track, and a highlight crosses only the working row’s preview.",
+          "Keep row keys, heights, group order and keyboard focus stable. Pop a mark when its state changes and slide a row when it changes groups. All groups share a hover highlight and preview shimmer. Show terminal actions, Chat for a saved conversation, or Copy title when neither handle exists.",
         ],
         [
           "Motion and lint.",
@@ -2054,6 +2055,8 @@
         return (
           '<button class="row" data-action="row" data-key="' +
           agent.key +
+          '" data-state="' +
+          agent.state +
           '">' +
           mark(agent.state) +
           '<span class="row-body"><span class="row-top"><strong>' +
@@ -2062,11 +2065,9 @@
           agent.branch +
           '</span><span class="age">now</span></span><span class="preview">' +
           agent.message +
-          (agent.state === "working"
-            ? '<span class="shine" aria-hidden="true"><span class="shine-text">' +
-              agent.message +
-              "</span></span>"
-            : "") +
+          '<span class="shine" aria-hidden="true"><span class="shine-text">' +
+          agent.message +
+          "</span></span>" +
           "</span></span></button>"
         );
       }

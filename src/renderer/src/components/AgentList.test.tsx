@@ -336,15 +336,19 @@ describe("AgentList", () => {
         onOpenSettings={() => undefined}
       />,
     );
-    const question = screen.getByText("Should I fix the auth tests or skip them for now?");
+    const item = screen.getByRole("listitem");
+    const target = document.getElementById(
+      item.getAttribute("aria-describedby") ?? "",
+    ) as HTMLElement;
+    const question = within(target).getByText("Should I fix the auth tests or skip them for now?");
     expect(question.className).not.toContain("line-clamp");
-    const context = screen.getByText(
+    const context = within(target).getByText(
       "I ran the whole suite and two auth tests failed after the token change.",
     );
     expect(context.className).toContain("line-clamp-1");
-    const item = screen.getByRole("listitem");
-    const target = document.getElementById(item.getAttribute("aria-describedby") ?? "");
-    expect(target?.textContent).toBe(lastMessage);
+    expect(target.textContent).toBe(lastMessage);
+    const sheen = item.querySelector('[data-slot="shine"] p');
+    expect(sheen?.innerHTML).toBe(target.innerHTML);
   });
 
   it("renders no preview paragraph when the message has no text", () => {
@@ -991,8 +995,8 @@ describe("AgentList", () => {
       );
       rerender(renderView(changed));
       expect(stateMarkSpy.mock.calls.length).toBe(before + 1);
-      const message = document.querySelector('[data-slot="shine"]')?.parentElement;
-      expect(message?.firstChild?.textContent).toBe("new words");
+      const item = screen.getByRole("listitem", { description: "new words" });
+      expect(item.querySelector('[data-slot="shine"]')?.textContent).toBe("new words");
       expect(screen.getAllByText("new words")).toHaveLength(2);
     });
 
@@ -1178,19 +1182,6 @@ describe("AgentList", () => {
       expect(button.getAttribute("aria-disabled")).toBe("true");
     });
 
-    it("keeps the age visible and leaves the hover area clear when a terminal is unavailable", () => {
-      renderRow(row({ key: "a", state: "working", terminal: null }), noOpen);
-      const item = screen.getByRole("listitem");
-      fireEvent.pointerEnter(item);
-      item.focus();
-      expect(document.activeElement).toBe(item);
-      expect(within(item).queryByRole("button")).toBeNull();
-      expect(within(item).queryByText("No terminal yet")).toBeNull();
-      const time = within(item).getByText("4m");
-      expect(time.classList.contains("group-hover:invisible")).toBe(false);
-      expect(time.classList.contains("group-focus-within:invisible")).toBe(false);
-    });
-
     it("shows an inline error with a retry", async () => {
       const onOpen = vi
         .fn<(terminal: string) => Promise<{ ok: true } | { ok: false; message: string }>>()
@@ -1245,7 +1236,7 @@ describe("AgentList", () => {
       expect(screen.queryByRole("button", { name: "Retry" })).toBeNull();
     });
 
-    it("adds actions to the same row when its terminal becomes available", () => {
+    it("switches between chat and terminal actions on the same row as handles change", () => {
       const agent = row({ key: "a", state: "working", terminal: null });
       const props = {
         onSeen: noSeen,
@@ -1258,11 +1249,15 @@ describe("AgentList", () => {
       };
       const { rerender } = render(<AgentList {...props} view={ready(agent)} />);
       const item = screen.getByRole("listitem");
+      expect(within(item).getByRole("button", { name: "Chat: title a" })).not.toBeNull();
       rerender(<AgentList {...props} view={ready({ ...agent, terminal: "term_a" })} />);
       expect(screen.getByRole("listitem")).toBe(item);
       expect(within(item).getByRole("button", { name: "Open in Orca: title a" })).not.toBeNull();
+      expect(within(item).queryByRole("button", { name: "Chat: title a" })).toBeNull();
       rerender(<AgentList {...props} view={ready(agent)} />);
-      expect(within(item).queryByRole("button")).toBeNull();
+      expect(within(item).getByRole("button", { name: "Chat: title a" })).not.toBeNull();
+      rerender(<AgentList {...props} view={ready({ ...agent, sessionId: null })} />);
+      expect(within(item).getByRole("button", { name: "Copy title: title a" })).not.toBeNull();
     });
     it("marks the action busy while opening", () => {
       renderRow(one, () => new Promise<never>(() => undefined));
@@ -1294,6 +1289,7 @@ describe("AgentList", () => {
       agent: AgentRow,
       props: {
         onChat?: (key: string) => void;
+        onSeen?: (agent: AgentRow) => void;
         onOpen?: (terminal: string) => Promise<{ ok: true } | { ok: false; message: string }>;
         initialScrollTop?: number;
         onScrollTopChange?: (top: number) => void;
@@ -1308,7 +1304,7 @@ describe("AgentList", () => {
           onOpen={props.onOpen ?? noOpen}
           onClose={noClose}
           onChat={props.onChat ?? noChat}
-          onSeen={noSeen}
+          onSeen={props.onSeen ?? noSeen}
           initialScrollTop={props.initialScrollTop}
           onScrollTopChange={props.onScrollTopChange}
         />,
@@ -1316,6 +1312,41 @@ describe("AgentList", () => {
     }
 
     const one = row({ key: "a", state: "working" });
+
+    it("opens a session-only row's chat and marks it seen once from the button", () => {
+      const agent = { ...one, terminal: null };
+      const onChat = vi.fn();
+      const onSeen = vi.fn();
+      renderChatRow(agent, { onChat, onSeen });
+      const chat = screen.getByRole("button", { name: "Chat: title a" });
+      chat.focus();
+      fireEvent.keyDown(chat, { key: "Enter" });
+      fireEvent.click(chat);
+      expect(onChat.mock.calls).toEqual([[agent.key]]);
+      expect(onSeen.mock.calls).toEqual([[agent]]);
+    });
+
+    it("copies a handleless row's title and announces success or failure without opening chat", async () => {
+      const write = vi
+        .spyOn(navigator.clipboard, "writeText")
+        .mockRejectedValueOnce(new Error("Clipboard unavailable"))
+        .mockResolvedValueOnce(undefined);
+      try {
+        const onSeen = vi.fn();
+        const onChat = vi.fn();
+        renderChatRow({ ...one, terminal: null, sessionId: null }, { onSeen, onChat });
+        const button = screen.getByRole("button", { name: "Copy title: title a" });
+        fireEvent.click(button);
+        await waitFor(() => expect(screen.getByRole("status").textContent).toBe("Copy failed"));
+        fireEvent.click(button);
+        await waitFor(() => expect(screen.getByRole("status").textContent).toBe("Title copied"));
+        expect(write.mock.calls).toEqual([[one.title], [one.title]]);
+        expect(onChat).not.toHaveBeenCalled();
+        expect(onSeen).not.toHaveBeenCalled();
+      } finally {
+        write.mockRestore();
+      }
+    });
 
     it("clicking a row opens its chat", () => {
       const onChat = vi.fn();
@@ -1864,7 +1895,7 @@ describe("AgentList", () => {
   });
 });
 
-describe("activity shimmer", () => {
+describe("row interactions across agent states", () => {
   function renderList(...agents: AgentRow[]) {
     return render(
       <AgentList
@@ -1874,24 +1905,63 @@ describe("activity shimmer", () => {
         onChat={noChat}
         layout={TAB}
         view={ready(...agents)}
+        onRename={async () => ({ ok: true })}
         onCollapse={() => undefined}
         onOpenSettings={() => undefined}
       />,
     );
   }
 
-  it("shimmers a working row's activity line", () => {
+  it.each(["needs-you", "your-turn", "working", "done"] as const)(
+    "highlights every %s row and shows its available actions on the right for hover and focus",
+    (state) => {
+      const rows = [
+        row({ key: "both", state }),
+        row({ key: "terminal", state, sessionId: null }),
+        row({ key: "session", state, terminal: null }),
+        row({ key: "neither", state, terminal: null, sessionId: null }),
+      ];
+      renderList(...rows);
+      for (const agent of rows) {
+        const item = screen.getByText(agent.title).closest("li") as HTMLLIElement;
+        expect(item.classList.contains("hover:bg-row-hover")).toBe(true);
+        expect(item.classList.contains("focus-within:bg-row-hover")).toBe(true);
+        const actions = within(item).getAllByRole("button");
+        const names = agent.terminal
+          ? ["Rename session", "Open in Orca", "Close agent"]
+          : [agent.sessionId ? "Chat" : "Copy title"];
+        expect(actions.map((button) => button.getAttribute("aria-label"))).toEqual(
+          names.map((name) => `${name}: ${agent.title}`),
+        );
+        const time = within(item).getByText("4m");
+        const controls = actions[0]?.parentElement;
+        expect(controls?.parentElement).toBe(time.parentElement);
+        expect(controls?.classList.contains("group-hover:opacity-100")).toBe(true);
+        expect(controls?.classList.contains("group-focus-within:opacity-100")).toBe(true);
+        expect(within(item).queryByText("No terminal yet")).toBeNull();
+      }
+    },
+  );
+
+  it("shimmers a working row's activity line even without hover or focus", () => {
     const { container } = renderList(row({ key: "w1", state: "working" }));
     const shines = container.querySelectorAll('[data-slot="shine"]');
     expect(shines).toHaveLength(1);
+    expect(shines[0]?.classList.contains("hidden")).toBe(false);
     expect(shines[0]?.getAttribute("aria-hidden")).toBe("true");
     expect(shines[0]?.querySelector(".loop-shine-text")?.textContent).toBe("message w1");
   });
 
-  it.each(["needs-you", "done", "your-turn"] as const)("does not shimmer a %s row", (state) => {
-    const { container } = renderList(row({ key: "r1", state }));
-    expect(container.querySelector('[data-slot="shine"]')).toBeNull();
-  });
+  it.each(["needs-you", "done", "your-turn"] as const)(
+    "reveals the %s sheen on hover and focus only",
+    (state) => {
+      const { container } = renderList(row({ key: "r1", state }));
+      const sheen = container.querySelector('[data-slot="shine"]');
+      expect(sheen?.classList.contains("hidden")).toBe(true);
+      expect(sheen?.classList.contains("group-hover:block")).toBe(true);
+      expect(sheen?.classList.contains("group-focus-within:block")).toBe(true);
+    },
+  );
 
   it("renders no shimmer when a working row has no activity line", () => {
     const { container } = renderList(row({ key: "w1", state: "working", lastMessage: "" }));
@@ -1905,7 +1975,7 @@ describe("activity shimmer", () => {
     );
   });
 
-  it("drops the shimmer when a working row stops working", () => {
+  it("switches to a hover sheen when a working row stops working", () => {
     const view = (state: AgentRow["state"]) => (
       <AgentList
         onSeen={noSeen}
@@ -1919,18 +1989,19 @@ describe("activity shimmer", () => {
       />
     );
     const { container, rerender } = render(view("working"));
-    expect(container.querySelector('[data-slot="shine"]')).not.toBeNull();
+    expect(container.querySelector('[data-slot="shine"]')?.classList.contains("hidden")).toBe(
+      false,
+    );
     rerender(view("done"));
-    expect(container.querySelector('[data-slot="shine"]')).toBeNull();
+    expect(container.querySelector('[data-slot="shine"]')?.classList.contains("hidden")).toBe(true);
     expect(container.querySelector('p[id$="-message"]')?.textContent).toBe("message w1");
   });
 
   it("names the message once for assistive tech", () => {
     const { container } = renderList(row({ key: "w1", state: "working" }));
     const message = container.querySelector('p[id$="-message"]') as HTMLElement;
-    const clone = message.cloneNode(true) as HTMLElement;
-    for (const hidden of clone.querySelectorAll('[aria-hidden="true"]')) hidden.remove();
-    expect(clone.textContent).toBe("message w1");
-    expect(message.querySelector('[data-slot="shine"]')?.getAttribute("aria-hidden")).toBe("true");
+    expect(message.textContent).toBe("message w1");
+    const item = screen.getByRole("listitem", { description: "message w1" });
+    expect(item.querySelector('[data-slot="shine"]')?.getAttribute("aria-hidden")).toBe("true");
   });
 });
