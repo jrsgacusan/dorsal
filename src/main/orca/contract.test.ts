@@ -74,7 +74,7 @@ describe.skipIf(process.env["ORCA_CONTRACT"] !== "1")("Orca contract", () => {
       return;
     }
     const status = await runner.run("status");
-    if (!status.ok || isOrcaDown(status.result)) {
+    if (status.ok && isOrcaDown(status.result)) {
       unavailable = "Orca is not running";
     }
   });
