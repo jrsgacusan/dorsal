@@ -89,6 +89,18 @@ describe("useMenu", () => {
     expect(result.current.view).toEqual({ status: "none" });
   });
 
+  it.each([
+    { ...AGENT, state: "rate-limited" as const },
+    { ...AGENT, terminal: null, openPane: { worktreeId: "wt", paneKey: "pane" } },
+  ])("skips reads and picks when a menu cannot accept input", async (agent) => {
+    state.query.data = READY;
+    const { result } = renderHook(() => useMenu(agent, true));
+    expect(result.current.view).toEqual({ status: "none" });
+    expect(state.queryInput).toBe(skipToken);
+    expect(await result.current.pick("1", "sig")).toMatchObject({ ok: false });
+    expect(state.mutateAsync).not.toHaveBeenCalled();
+  });
+
   it("passes key and updatedAt to the query", () => {
     renderHook(() => useMenu(AGENT, true));
     expect(state.queryInput).toEqual({ key: "term_a", at: 42 });

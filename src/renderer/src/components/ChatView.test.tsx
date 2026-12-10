@@ -155,6 +155,32 @@ describe("ChatView", () => {
     expect(props.onOpen).toHaveBeenCalledWith("term_a");
   });
 
+  it("opens a pane-only chat by row key while keeping terminal actions unavailable", async () => {
+    const agent = {
+      ...AGENT,
+      key: "session-key",
+      terminal: null,
+      openPane: { worktreeId: "wt", paneKey: "pane" },
+    };
+    const { props, rerender } = renderChat(ready(TURNS), { agent });
+    const open = screen.getByRole("button", { name: "Open in Orca" });
+    expect(screen.queryByRole("textbox")).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: /Rename session/ }));
+    expect(screen.queryByLabelText("Session title")).toBeNull();
+    await act(async () => {
+      fireEvent.click(open);
+    });
+    expect(props.onOpen).toHaveBeenLastCalledWith("session-key");
+    rerender(
+      <ChatView {...props} agent={{ ...agent, terminal: "term_live", state: "rate-limited" }} />,
+    );
+    expect(screen.queryByRole("textbox")).toBeNull();
+    await act(async () => {
+      fireEvent.click(open);
+    });
+    expect(props.onOpen).toHaveBeenLastCalledWith("term_live");
+  });
+
   it("ignores a second Open in Orca click while the first is pending", async () => {
     let finish: (value: { ok: true }) => void = () => undefined;
     const onOpen = vi.fn(
@@ -438,6 +464,41 @@ describe("ChatView reply", () => {
       signature: "Which colour?\n1. Green\n2. Amber",
     },
   };
+
+  it("keeps history and the draft when a limit pauses replies, retries and stale menu options", async () => {
+    const { props, rerender, send } = renderChat(ready(TURNS), {
+      send: async () => ({ ok: false, reason: "failed", message: "Dispatch failed" }),
+    });
+    sendText("my reply");
+    await screen.findByRole("button", { name: "Retry" });
+    const textbox = field();
+    fireEvent.pointerDown(textbox);
+    fireEvent.change(textbox, { target: { value: "updated draft" } });
+    const notice = "Weekly limit resets Friday at 9 AM.";
+    const agent: AgentRow = {
+      ...AGENT,
+      state: "rate-limited",
+      failed: true,
+      rateLimit: { message: notice },
+      menu: true,
+    };
+    const menu = { view: MENU_VIEW, pick: vi.fn(async () => ({ ok: true as const })) };
+    rerender(<ChatView {...props} agent={agent} menu={menu} />);
+    expect(screen.getByRole("log").textContent).toContain("round()");
+    expect(screen.getByText("Limit reached")).not.toBeNull();
+    expect(screen.getByText(notice)).not.toBeNull();
+    expect(screen.queryByRole("textbox")).toBeNull();
+    expect(screen.queryByRole("button", { name: /Retry|Answer|Send reply/ })).toBeNull();
+    expect(props.keyboard).toHaveBeenLastCalledWith(false);
+    expect(send).toHaveBeenCalledTimes(1);
+    expect(menu.pick).not.toHaveBeenCalled();
+    rerender(<ChatView {...props} agent={{ ...AGENT, menu: true }} menu={menu} />);
+    expect(screen.getByRole("button", { name: "Answer Green" })).not.toBeNull();
+    rerender(<ChatView {...props} />);
+    expect((field() as HTMLTextAreaElement).value).toBe("updated draft");
+    expect(screen.getByRole("button", { name: "Retry" })).not.toBeNull();
+    expect(screen.queryByText(notice)).toBeNull();
+  });
 
   it("a menu agent with a ready menu shows the options instead of Answer in Orca", () => {
     renderChat(ready(TURNS), {

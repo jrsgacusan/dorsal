@@ -20,6 +20,10 @@ export function switchTerminalArgs(handle: string): readonly string[] {
   return ["terminal", "switch", "--terminal", handle, "--json"];
 }
 
+export function terminalListArgs(worktreeId: string): readonly string[] {
+  return ["terminal", "list", "--worktree", worktreeId, "--json"];
+}
+
 export function renameTerminalArgs(handle: string, title: string): readonly string[] {
   return ["terminal", "rename", "--terminal", handle, "--title", title, "--json"];
 }

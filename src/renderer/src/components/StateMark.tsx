@@ -8,13 +8,14 @@ export type MarkKind = AgentState | "failed";
 export const MARK_COLOR: Record<MarkKind, string> = {
   "needs-you": "var(--color-needs)",
   "your-turn": "var(--color-turn)",
+  "rate-limited": "var(--color-failed)",
   working: "var(--color-working)",
   done: "var(--color-done)",
   failed: "var(--color-failed)",
 };
 
 export function markKind(state: AgentState, failed: boolean): MarkKind {
-  return failed ? "failed" : state;
+  return failed && state !== "rate-limited" ? "failed" : state;
 }
 
 export function StateMark({ kind, className }: { kind: MarkKind; className?: string }) {
@@ -63,6 +64,14 @@ export function StateMark({ kind, className }: { kind: MarkKind; className?: str
             )}
             {kind === "failed" && (
               <path d="M3.6 12.4l8.8-8.8" stroke={color} strokeWidth="1.5" strokeLinecap="round" />
+            )}
+            {kind === "rate-limited" && (
+              <path
+                d="M6 5.7v4.6m4-4.6v4.6"
+                stroke={color}
+                strokeWidth="1.5"
+                strokeLinecap="round"
+              />
             )}
           </svg>
           {kind === "working" && (

@@ -196,6 +196,69 @@ describe("createOrcaRunner", () => {
 
   describe("openTerminal", () => {
     const switchOk = { stdout: '{"id":"x","ok":true,"result":{}}' };
+    const pane = { worktreeId: "repo::/path/to/tree", paneKey: "tab:leaf" };
+    const terminal = {
+      worktreeId: pane.worktreeId,
+      executionHostId: "local",
+      tabId: "tab",
+      leafId: "leaf",
+      connected: true,
+      orphaned: false,
+      handle: "term_match",
+    };
+    const list = (terminals: unknown[]) => ({
+      stdout: JSON.stringify({ ok: true, result: { terminals } }),
+    });
+
+    it("opens only the exact connected pane from the requested worktree", async () => {
+      const exec = queueExec([
+        list([
+          { ...terminal, leafId: "other", handle: "term_wrong" },
+          { ...terminal, writable: false },
+        ]),
+        switchOk,
+        { stdout: "" },
+      ]);
+      const runner = createOrcaRunner({ execFile: exec.execFile, findBinary: () => "/bin/orca" });
+      expect(await runner.openTerminal(pane)).toEqual({ ok: true });
+      expect(exec.calls.map((call) => call.args)).toEqual([
+        ["terminal", "list", "--worktree", pane.worktreeId, "--json"],
+        ["terminal", "switch", "--terminal", "term_match", "--json"],
+        ["-b", "com.stablyai.orca"],
+      ]);
+    });
+
+    it.each([
+      ["missing pane", []],
+      ["wrong worktree", [{ ...terminal, worktreeId: "other" }]],
+      ["wrong host", [{ ...terminal, executionHostId: "remote" }]],
+      ["unknown host", [{ ...terminal, executionHostId: null }]],
+      ["wrong tab", [{ ...terminal, tabId: "other" }]],
+      ["wrong pane", [{ ...terminal, leafId: "other" }]],
+      ["disconnected terminal", [{ ...terminal, connected: false }]],
+      ["orphaned terminal", [{ ...terminal, orphaned: true }]],
+      ["missing handle", [{ ...terminal, handle: null }]],
+      ["invalid handle", [{ ...terminal, handle: "session_123" }]],
+      ["empty handle suffix", [{ ...terminal, handle: "term_" }]],
+      ["ambiguous pane", [terminal, { ...terminal, handle: "term_other" }]],
+    ] as const)("never switches or raises Orca for a %s", async (_reason, terminals) => {
+      const exec = queueExec([list([...terminals])]);
+      const runner = createOrcaRunner({ execFile: exec.execFile, findBinary: () => "/bin/orca" });
+      expect(await runner.openTerminal(pane)).toMatchObject({ ok: false });
+      expect(exec.calls).toHaveLength(1);
+    });
+
+    it("returns a failed pane lookup without trying to switch", async () => {
+      const exec = queueExec([
+        { stdout: '{"ok":false,"error":{"message":"Worktree unavailable"}}' },
+      ]);
+      const runner = createOrcaRunner({ execFile: exec.execFile, findBinary: () => "/bin/orca" });
+      expect(await runner.openTerminal(pane)).toMatchObject({
+        ok: false,
+        message: "Worktree unavailable",
+      });
+      expect(exec.calls).toHaveLength(1);
+    });
 
     it("switches then raises", async () => {
       const exec = queueExec([switchOk, { stdout: "" }]);

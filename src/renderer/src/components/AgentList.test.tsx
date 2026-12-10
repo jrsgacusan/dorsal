@@ -1000,6 +1000,37 @@ describe("AgentList", () => {
       expect(screen.getAllByText("new words")).toHaveLength(2);
     });
 
+    it("shows the provider notice and skips unchanged polls for pane-only limited rows", () => {
+      const rateLimit = { message: "Usage resets at 18:00 UTC." };
+      const openPane = { worktreeId: "wt", paneKey: "pane" };
+      const limited = row({
+        key: "limited",
+        state: "rate-limited",
+        failed: true,
+        terminal: null,
+        openPane,
+        rateLimit,
+      });
+      const { rerender } = render(renderView(ready(limited)));
+      expect(screen.getByRole("heading", { name: "Limit reached 1" })).not.toBeNull();
+      const item = screen.getByRole("listitem", {
+        name: /limit reached/,
+        description: rateLimit.message,
+      });
+      expect(item.querySelector('[data-mark="rate-limited"]')).not.toBeNull();
+      const before = stateMarkSpy.mock.calls.length;
+      rerender(
+        renderView(ready({ ...limited, rateLimit: { ...rateLimit }, openPane: { ...openPane } })),
+      );
+      expect(stateMarkSpy.mock.calls.length).toBe(before);
+      rerender(
+        renderView(ready({ ...limited, rateLimit: { message: "Usage resets at 19:00 UTC." } })),
+      );
+      expect(screen.getByRole("listitem", { description: "Usage resets at 19:00 UTC." })).toBe(
+        item,
+      );
+    });
+
     it("re-renders a row when any agent field changes", () => {
       const { rerender } = render(renderView(first));
       const before = stateMarkSpy.mock.calls.length;
@@ -1291,6 +1322,7 @@ describe("AgentList", () => {
         onChat?: (key: string) => void;
         onSeen?: (agent: AgentRow) => void;
         onOpen?: (terminal: string) => Promise<{ ok: true } | { ok: false; message: string }>;
+        onRename?: (key: string, title: string) => Promise<{ ok: true }>;
         initialScrollTop?: number;
         onScrollTopChange?: (top: number) => void;
       } = {},
@@ -1304,6 +1336,7 @@ describe("AgentList", () => {
           onOpen={props.onOpen ?? noOpen}
           onClose={noClose}
           onChat={props.onChat ?? noChat}
+          onRename={props.onRename}
           onSeen={props.onSeen ?? noSeen}
           initialScrollTop={props.initialScrollTop}
           onScrollTopChange={props.onScrollTopChange}
@@ -1312,6 +1345,34 @@ describe("AgentList", () => {
     }
 
     const one = row({ key: "a", state: "working" });
+
+    it("opens a pane by row key and preserves keyboard access to chat without terminal actions", async () => {
+      const agent = { ...one, terminal: null, openPane: { worktreeId: "wt", paneKey: "pane" } };
+      const onOpen = vi.fn(noOpen);
+      const onChat = vi.fn();
+      renderChatRow(agent, { onOpen, onChat, onRename: noOpen });
+      await act(async () => {
+        fireEvent.click(screen.getByRole("button", { name: "Open in Orca: title a" }));
+      });
+      expect(onOpen).toHaveBeenCalledWith("a");
+      expect(onChat).not.toHaveBeenCalled();
+      expect(screen.getByRole("button", { name: "Chat: title a" })).not.toBeNull();
+      expect(screen.queryByRole("button", { name: /Close agent/ })).toBeNull();
+      expect(screen.queryByRole("button", { name: /Rename session/ })).toBeNull();
+      fireEvent.keyDown(screen.getByRole("listitem"), { key: "Enter" });
+      expect(onChat).toHaveBeenCalledWith("a");
+    });
+
+    it("keeps Copy title alongside Open in Orca for a pane without a chat session", () => {
+      renderChatRow({
+        ...one,
+        sessionId: null,
+        terminal: null,
+        openPane: { worktreeId: "wt", paneKey: "pane" },
+      });
+      expect(screen.getByRole("button", { name: "Copy title: title a" })).not.toBeNull();
+      expect(screen.getByRole("button", { name: "Open in Orca: title a" })).not.toBeNull();
+    });
 
     it("opens a session-only row's chat and marks it seen once from the button", () => {
       const agent = { ...one, terminal: null };

@@ -62,6 +62,14 @@ function takesKeyboard(mode: Mode): boolean {
   return mode === "list" || mode === "settings" || mode === "chat";
 }
 
+function currentChatRow(agents: AgentRow[], selected: AgentRow): AgentRow | undefined {
+  const places = agents.filter((agent) => agent.sessionId === selected.sessionId);
+  return (
+    places.find((agent) => agent.key === selected.key) ??
+    (places.length === 1 ? places[0] : undefined)
+  );
+}
+
 const CAPSULE_SHADOW =
   "0 2px 6px rgba(0,0,0,0.4), 0 0 0 1px color-mix(in srgb, var(--color-text-1) 8%, transparent)";
 const EDGE = "inset 0 0 0 1px var(--color-edge)";
@@ -308,12 +316,13 @@ export function Overlay({
 
   const [chatKey, setChatKey] = useState<string | null>(null);
   const lastChatAgent = useRef<AgentRow | null>(null);
+  const selectedChat = chatKey === null ? null : lastChatAgent.current;
   const liveChatAgent =
-    chatKey !== null && view.status === "ready"
-      ? view.agents.find((agent) => agent.key === chatKey)
-      : undefined;
+    selectedChat && view.status === "ready" ? currentChatRow(view.agents, selectedChat) : undefined;
   if (liveChatAgent) lastChatAgent.current = liveChatAgent;
-  const chatAgent = chatKey === null ? null : (liveChatAgent ?? lastChatAgent.current);
+  const chatAgent =
+    liveChatAgent ??
+    (selectedChat && { ...selectedChat, terminal: null, openPane: undefined, menu: false });
   const chatSession =
     mode === "chat" || switching?.to === "chat" ? (chatAgent?.sessionId ?? null) : null;
 

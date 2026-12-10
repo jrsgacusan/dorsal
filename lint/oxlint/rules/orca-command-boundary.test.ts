@@ -25,6 +25,11 @@ ruleTester.run("orca-command-boundary", orcaCommandBoundary, {
     { code: 'const c = ["status", "--json"]', filename: inModule, options },
     { code: 'const c = ["worktree", "ps", "--agent-wait", "--json"]', filename: inModule, options },
     { code: 'const c = ["agent", "list", "--json"]', filename: inModule, options },
+    {
+      code: 'const c = ["terminal", "list", "--worktree", id, "--json"]',
+      filename: inModule,
+      options,
+    },
     { code: 'const c = ["agent", "show", "--id", id, "--json"]', filename: inModule, options },
     {
       code: 'const c = ["agent", "read", "--id", id, "--limit", "20", "--json"]',
@@ -73,6 +78,30 @@ ruleTester.run("orca-command-boundary", orcaCommandBoundary, {
     { code: 'const view = { status: "orca-not-running" }', filename: outside, options },
   ],
   invalid: [
+    {
+      code: 'const c = ["terminal", "list", "--worktree", id, "--json"]',
+      filename: outside,
+      options,
+      errors: [{ messageId: "outsideModule" }],
+    },
+    {
+      code: 'const c = ["terminal", "list", "--json"]',
+      filename: inModule,
+      options,
+      errors: [{ messageId: "notAllowlisted" }],
+    },
+    {
+      code: 'const c = ["terminal", "list", "--worktree", id, "--all", "--json"]',
+      filename: inModule,
+      options,
+      errors: [{ messageId: "wholeTab" }],
+    },
+    {
+      code: 'const c = ["terminal", "list", "--worktree", ...values, "--json"]',
+      filename: inModule,
+      options,
+      errors: [{ messageId: "wholeTab" }],
+    },
     {
       code: 'const a = ["worktree", "ps"]',
       filename: inSystem,

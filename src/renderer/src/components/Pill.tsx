@@ -49,6 +49,7 @@ function PillIcon({ view, pill }: { view: AgentsView; pill: PillSummary }) {
   if (pill.needCount !== undefined) return null;
   if (view.status === "orca-not-running") return <PowerMark />;
   if (view.status === "loading") return <Ring color="var(--color-done)" dim />;
+  if (pill.tone === "limited") return <StateMark kind="rate-limited" className="size-3.5" />;
   if (view.status === "error" || pill.tone === "failed")
     return <StateMark kind="failed" className="size-3.5" />;
   if (pill.tone === "blue") return <StateMark kind="working" className="size-3.5" />;

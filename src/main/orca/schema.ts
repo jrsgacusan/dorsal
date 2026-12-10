@@ -3,8 +3,10 @@ import { z } from "zod";
 const text = z.string().nullable().optional();
 const count = z.number().nullable().optional();
 
+const metadataText = z.string().nullable().catch(null).optional();
+
 const AgentSchema = z.looseObject({
-  paneKey: text,
+  paneKey: metadataText,
   address: text,
   orcaSessionId: text,
   state: text,
@@ -19,10 +21,29 @@ const AgentSchema = z.looseObject({
   interrupted: z.boolean().nullable().optional(),
   stateStartedAt: count,
   updatedAt: count,
-  activity: z.looseObject({ title: text }).nullable().optional(),
+  mainAgent: z
+    .looseObject({
+      outcome: metadataText,
+      failure: z
+        .looseObject({ error: metadataText, message: metadataText })
+        .nullable()
+        .catch(null)
+        .optional(),
+    })
+    .nullable()
+    .catch(null)
+    .optional(),
+  activity: z
+    .looseObject({ title: metadataText, status: metadataText })
+    .nullable()
+    .catch(null)
+    .optional(),
+  programStatus: z.looseObject({ state: metadataText }).nullable().catch(null).optional(),
 });
 
 const WorktreeSchema = z.looseObject({
+  worktreeId: metadataText,
+  hostId: metadataText,
   repo: text,
   displayName: text,
   branch: text,
@@ -93,6 +114,20 @@ export const TerminalReadResultSchema = z.looseObject({
   }),
 });
 
+export const TerminalListResultSchema = z.object({
+  terminals: z.array(
+    z.object({
+      handle: text,
+      executionHostId: text,
+      worktreeId: text,
+      tabId: text,
+      leafId: text,
+      connected: z.boolean().nullish(),
+      orphaned: z.boolean().nullish(),
+    }),
+  ),
+});
+
 export const MenuSendResultSchema = z.looseObject({
   send: SendResultSchema.nullable().optional(),
   accepted: z.boolean().nullable().optional(),
@@ -123,6 +158,7 @@ export type AgentListResult = z.infer<typeof AgentListResultSchema>;
 export type AgentReadResult = z.infer<typeof AgentReadResultSchema>;
 export type AgentShowResult = z.infer<typeof AgentShowResultSchema>;
 export type TerminalReadResult = z.infer<typeof TerminalReadResultSchema>;
+export type TerminalListResult = z.infer<typeof TerminalListResultSchema>;
 export type OrcaResultFor<K extends keyof typeof RESULT_SCHEMAS> = z.infer<
   (typeof RESULT_SCHEMAS)[K]
 >;

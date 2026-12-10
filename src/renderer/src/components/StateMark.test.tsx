@@ -34,7 +34,7 @@ describe("StateMark", () => {
     );
     expect(container.querySelectorAll(".loop-spin")).toHaveLength(1);
     unmount();
-    for (const kind of ["needs-you", "done", "your-turn", "failed"] as MarkKind[]) {
+    for (const kind of ["needs-you", "done", "your-turn", "rate-limited", "failed"] as MarkKind[]) {
       const view = render(<StateMark kind={kind} />);
       expect(view.container.querySelector(".loop-spin")).toBeNull();
       view.unmount();
@@ -93,6 +93,7 @@ describe("StateMark", () => {
 
   it("shows a failed mark for a failed agent", () => {
     expect(markKind("done", true)).toBe("failed");
+    expect(markKind("rate-limited", true)).toBe("rate-limited");
   });
 
   it("keeps the caller's size class on the slot", () => {

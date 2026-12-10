@@ -16,5 +16,6 @@ export type {
   OrcaResultFor,
   PsResult,
   StatusResult,
+  TerminalListResult,
 } from "./schema";
 export { isOrcaDown, staleRenames, toAgentRows } from "./snapshot";

@@ -1438,6 +1438,58 @@ describe("Overlay", () => {
       expect(screen.getByRole("textbox", { name: "Reply to checkout fix" })).not.toBeNull();
     });
 
+    it("restores replies in the same chat when a limit clears and Orca assigns a new terminal key", async () => {
+      if (chatView.status !== "ready" || !chatView.agents[0]) throw new Error("missing fixture");
+      const original = chatView.agents[0];
+      const limited: AgentRow = {
+        ...original,
+        state: "rate-limited",
+        failed: true,
+        terminal: null,
+        rateLimit: { message: "Resets at 11 pm" },
+      };
+      const replies = createReplyStore(async () => ({ ok: true as const }));
+      const onOpen = vi.fn(async () => ({ ok: true as const }));
+      const { rerender } = await openChat({
+        view: { status: "ready", agents: [limited], at: 1 },
+        replies,
+        onOpen,
+      });
+      expect(screen.queryByRole("textbox")).toBeNull();
+      const restored = { ...original, key: "term_resumed", terminal: "term_resumed" };
+      rerender(
+        <Overlay
+          {...BASE}
+          layout={TAB}
+          setExpanded={() => undefined}
+          view={{ status: "ready", agents: [restored], at: 2 }}
+          replies={replies}
+          onOpen={onOpen}
+        />,
+      );
+      fireEvent.change(screen.getByRole("textbox", { name: "Reply to checkout fix" }), {
+        target: { value: "Continue" },
+      });
+      expect(replies.get("term_resumed").draft).toBe("Continue");
+      fireEvent.click(screen.getByRole("button", { name: "Open in Orca" }));
+      expect(onOpen).toHaveBeenCalledWith("term_resumed");
+      rerender(
+        <Overlay
+          {...BASE}
+          layout={TAB}
+          setExpanded={() => undefined}
+          view={{
+            status: "ready",
+            agents: [{ ...restored, sessionId: "different-session" }],
+            at: 3,
+          }}
+          replies={replies}
+          onOpen={onOpen}
+        />,
+      );
+      expect(screen.queryByRole("textbox")).toBeNull();
+    });
+
     it("keeps chat below the camera and reserves the same space from the conversation viewport", async () => {
       await openChat({ layout: NOTCH });
       const chat = screen.getByRole("region", { name: "Chat with checkout fix" });

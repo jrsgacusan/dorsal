@@ -9,6 +9,8 @@ export function endsWithQuestion(message: string): boolean {
 export function classifyRows(rows: AgentRow[], isSeen: SeenCheck): AgentRow[] {
   return rows.map((row) => {
     if (row.state !== "done") return row;
+    if (row.rateLimit) return { ...row, state: "rate-limited" };
+    if (row.failed) return row;
     if (endsWithQuestion(row.lastMessage)) return { ...row, state: "needs-you" };
     if (!isSeen(row.key, row.updatedAt)) return { ...row, state: "your-turn" };
     return row;

@@ -64,6 +64,22 @@ describe("summarize", () => {
     expect(summarize(ready("working", "working", "working")).sentence).toBe("3 agents working");
   });
 
+  it("names the limit before a generic failure or unread turn", () => {
+    const limited = { ...agent("rate-limited", 0), failed: true };
+    const failed = { ...agent("done", 1), failed: true };
+    const summary = summarize({
+      status: "ready",
+      at: 0,
+      agents: [failed, limited, agent("your-turn", 2)],
+    });
+    expect(summary.sentence).toBe("1 agent reached its rate limit");
+    expect(summary.pill).toEqual({ tone: "limited", text: "Limit reached" });
+    expect(summarize(ready("rate-limited", "rate-limited")).sentence).toBe(
+      "2 agents reached their rate limits",
+    );
+    expect(summarize(ready("needs-you", "rate-limited")).pill.needCount).toBe(1);
+  });
+
   it("says all agents are done", () => {
     const summary = summarize(ready("done", "done", "done", "done"));
     expect(summary.sentence).toBe("All 4 agents done");

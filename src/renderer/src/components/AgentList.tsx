@@ -31,7 +31,7 @@ import {
 } from "../../../shared/motion";
 import { usePrefersReducedMotion } from "@/hooks/usePrefersReducedMotion";
 import { useRename, type RenameControl } from "@/hooks/useRename";
-import { markKind, StateMark } from "@/components/StateMark";
+import { markKind, StateMark, type MarkKind } from "@/components/StateMark";
 import { RenameField } from "@/components/RenameField";
 import { Button } from "@/components/ui/button";
 import { ScrollArea } from "@/components/ui/scroll-area";
@@ -39,7 +39,7 @@ import { MessagePreview } from "@/components/MessagePreview";
 import { relativeTime } from "@/lib/relativeTime";
 import { plainText } from "@/lib/plainText";
 import { Mascot } from "./Mascot";
-import { countStates, summarize } from "@/lib/summary";
+import { countStates, orcaOpenTarget, summarize } from "@/lib/summary";
 
 const ROW_ACTIONS =
   "pointer-events-none absolute right-0 flex items-center gap-1.5 opacity-0 transition-opacity duration-150 ease-out group-hover:pointer-events-auto group-hover:static group-hover:opacity-100 group-focus-within:pointer-events-auto group-focus-within:static group-focus-within:opacity-100 motion-reduce:transition-none";
@@ -57,18 +57,13 @@ const CAPSULE_INSET = 16;
 const SCROLL_PADDING = 12;
 const SHADOW_ROOM = 24;
 
-export const GROUP_LABEL: Record<AgentState, string> = {
+export const GROUP_LABEL: Record<MarkKind, string> = {
   "needs-you": "Needs you",
   "your-turn": "Your turn",
+  "rate-limited": "Limit reached",
+  failed: "Failed",
   working: "Working",
   done: "Done",
-};
-
-const STATE_WORDS: Record<AgentState, string> = {
-  "needs-you": "needs you",
-  "your-turn": "your turn",
-  working: "working",
-  done: "done",
 };
 
 export function bodyMaxHeight(layout: Layout): number {
@@ -112,7 +107,9 @@ type RowProps = {
 
 const noKeyboard = () => undefined;
 
-const ROW_FIELDS: Record<keyof AgentRow, true> = {
+type ScalarField = Exclude<keyof AgentRow, "openPane" | "rateLimit">;
+
+const ROW_FIELDS: Record<ScalarField, true> = {
   key: true,
   state: true,
   failed: true,
@@ -127,11 +124,14 @@ const ROW_FIELDS: Record<keyof AgentRow, true> = {
   agent: true,
 };
 
-const ROW_FIELD_NAMES = Object.keys(ROW_FIELDS) as (keyof AgentRow)[];
+const ROW_FIELD_NAMES = Object.keys(ROW_FIELDS) as ScalarField[];
 
 function sameRow(previous: RowProps, next: RowProps): boolean {
   return (
     ROW_FIELD_NAMES.every((field) => previous.agent[field] === next.agent[field]) &&
+    previous.agent.rateLimit?.message === next.agent.rateLimit?.message &&
+    previous.agent.openPane?.paneKey === next.agent.openPane?.paneKey &&
+    previous.agent.openPane?.worktreeId === next.agent.openPane?.worktreeId &&
     previous.time === next.time &&
     previous.onOpen === next.onOpen &&
     previous.onClose === next.onClose &&
@@ -254,14 +254,15 @@ const Row = memo(function Row({
   useEffect(() => () => clearTimeout(chatTimer.current), []);
 
   const terminal = agent.terminal;
+  const openTarget = orcaOpenTarget(agent);
 
   async function open() {
-    if (!terminal || inFlight.current) return;
+    if (!openTarget || inFlight.current) return;
     inFlight.current = true;
     setOpening((current) => ({ ...current, pending: true }));
     let error: string | null = null;
     try {
-      const result = await onOpen(terminal);
+      const result = await onOpen(openTarget);
       if (!result.ok) error = result.message;
     } catch (thrown) {
       error = thrown instanceof Error ? thrown.message : "Unknown error";
@@ -356,6 +357,9 @@ const Row = memo(function Row({
   const entrance = reduceMotion ? { opacity: 0 } : { opacity: 0, y: 4 };
   const place = [agent.repo, agent.worktree].filter(Boolean).join(" · ");
   const done = agent.state === "done";
+  const limited = agent.state === "rate-limited";
+  const message = limited ? agent.rateLimit?.message : preview;
+  const kind = markKind(agent.state, agent.failed);
   const bright = agent.state !== "done";
   const confirming = Boolean(terminal) && (step === "confirm" || step === "closing");
   const previewProps = {
@@ -382,14 +386,14 @@ const Row = memo(function Row({
       onClick={onClick}
       onKeyDown={onKeyDown}
       aria-labelledby={labelIds.join(" ")}
-      aria-describedby={preview ? `${id}-message` : undefined}
+      aria-describedby={message ? `${id}-message` : undefined}
       className={`group relative flex gap-2.5 rounded-[10px] px-3 py-2 outline-hidden hover:bg-row-hover focus-within:bg-row-hover focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-offset-2 focus-visible:outline-focus${step === "closing" ? " opacity-60" : ""}`}
     >
-      <StateMark kind={markKind(agent.state, agent.failed)} className="mt-px shrink-0" />
+      <StateMark kind={kind} className="mt-px shrink-0" />
       <div className="min-w-0 flex-1">
         <div className="flex items-center gap-2">
           <div className="flex min-w-0 flex-1 items-baseline gap-2">
-            {rename && editing ? (
+            {terminal && rename && editing ? (
               <RenameField rename={rename} current={agent.title} className="min-w-0 flex-1" />
             ) : (
               <span
@@ -402,7 +406,7 @@ const Row = memo(function Row({
               </span>
             )}
             <span id={`${id}-state`} className="sr-only">
-              {agent.failed ? "failed" : STATE_WORDS[agent.state]}
+              {GROUP_LABEL[kind].toLowerCase()}
             </span>
             {place && (
               <span
@@ -455,43 +459,43 @@ const Row = memo(function Row({
                 </div>
               ) : (
                 <div className={`col-start-1 row-start-1 ${ROW_ACTIONS}`}>
+                  {terminal && onStartRename && (
+                    <Button
+                      variant="ghost"
+                      size="icon-xs"
+                      aria-label={`Rename session: ${agent.title}`}
+                      onClick={startRename}
+                      className="bg-quiet text-text-1 hover:bg-quiet-hover aria-disabled:text-text-3"
+                    >
+                      <Pencil aria-hidden="true" />
+                    </Button>
+                  )}
+                  {openTarget && (
+                    <Button
+                      variant="ghost"
+                      size="xs"
+                      focusableWhenDisabled
+                      disabled={opening.pending}
+                      aria-busy={opening.pending || undefined}
+                      aria-label={`Open in Orca: ${agent.title}`}
+                      onClick={() => void open()}
+                      className={ACTION_BUTTON}
+                    >
+                      <ArrowUpRight aria-hidden="true" />
+                      Open in Orca
+                    </Button>
+                  )}
                   {terminal ? (
-                    <>
-                      {onStartRename && (
-                        <Button
-                          variant="ghost"
-                          size="icon-xs"
-                          aria-label={`Rename session: ${agent.title}`}
-                          onClick={startRename}
-                          className="bg-quiet text-text-1 hover:bg-quiet-hover aria-disabled:text-text-3"
-                        >
-                          <Pencil aria-hidden="true" />
-                        </Button>
-                      )}
-                      <Button
-                        variant="ghost"
-                        size="xs"
-                        focusableWhenDisabled
-                        disabled={opening.pending}
-                        aria-busy={opening.pending || undefined}
-                        aria-label={`Open in Orca: ${agent.title}`}
-                        onClick={() => void open()}
-                        className={ACTION_BUTTON}
-                      >
-                        <ArrowUpRight aria-hidden="true" />
-                        Open in Orca
-                      </Button>
-                      <Button
-                        ref={closeButtonRef}
-                        variant="ghost"
-                        size="icon-xs"
-                        aria-label={`Close agent: ${agent.title}`}
-                        onClick={() => setClosing({ step: "confirm" })}
-                        className="bg-quiet text-text-1 hover:bg-quiet-hover aria-disabled:text-text-3"
-                      >
-                        <X aria-hidden="true" />
-                      </Button>
-                    </>
+                    <Button
+                      ref={closeButtonRef}
+                      variant="ghost"
+                      size="icon-xs"
+                      aria-label={`Close agent: ${agent.title}`}
+                      onClick={() => setClosing({ step: "confirm" })}
+                      className="bg-quiet text-text-1 hover:bg-quiet-hover aria-disabled:text-text-3"
+                    >
+                      <X aria-hidden="true" />
+                    </Button>
                   ) : agent.sessionId ? (
                     <Button
                       variant="ghost"
@@ -510,7 +514,15 @@ const Row = memo(function Row({
               ))}
           </div>
         </div>
-        {preview && (
+        {limited && message && (
+          <p
+            id={`${id}-message`}
+            className="m-0 text-[12.5px] leading-[17px] wrap-anywhere text-text-2 select-text"
+          >
+            {message}
+          </p>
+        )}
+        {!limited && preview && (
           <div className="relative overflow-hidden text-[12.5px] leading-[17px]">
             <MessagePreview
               {...previewProps}
@@ -528,7 +540,7 @@ const Row = memo(function Row({
             </div>
           </div>
         )}
-        {opening.error && terminal && (
+        {opening.error && openTarget && (
           <p role="alert" className="m-0 flex items-center gap-2 text-[12px] text-amber">
             <span className="line-clamp-2">Couldn't open in Orca: {opening.error}</span>
             <Button
@@ -784,7 +796,9 @@ export function AgentList({
       setRenaming(null);
       return;
     }
-    const present = view.status === "ready" && view.agents.some((agent) => agent.key === renaming);
+    const present =
+      view.status === "ready" &&
+      view.agents.some((agent) => agent.key === renaming && agent.terminal);
     if (!present) rename.cancel();
   });
 

@@ -263,6 +263,45 @@ describe("app router", () => {
     expect(orca.openTerminal).toHaveBeenCalledWith("term_a");
   });
 
+  it("opens a known row by pane when it has neither a chat session nor a writable terminal", async () => {
+    const openPane = { worktreeId: "repo::/tree", paneKey: "tab:leaf" };
+    const row = { ...agent(null), openPane };
+    const { createCaller, orca, seen } = setup({
+      status: "ready",
+      agents: [agent("term_b"), row],
+      at: 1,
+    });
+    const { agents } = createCaller({});
+    expect(await agents.open({ terminal: row.key })).toEqual({ ok: true });
+    expect(orca.openTerminal).toHaveBeenCalledWith(openPane);
+    expect(seen.mark).toHaveBeenCalledWith(row.key, null, ["term_b", row.key]);
+    expect(await agents.reply({ key: row.key, text: "hello" })).toMatchObject({ ok: false });
+    expect(await agents.rename({ key: row.key, title: "Changed" })).toMatchObject({ ok: false });
+    expect(await agents.close({ key: row.key })).toMatchObject({ ok: false });
+    expect(orca.sendReply).not.toHaveBeenCalled();
+    expect(orca.renameTerminal).not.toHaveBeenCalled();
+    expect(orca.closeTerminal).not.toHaveBeenCalled();
+    expect(orca.openTerminal).toHaveBeenCalledTimes(1);
+  });
+
+  it("refuses a row key with no open target and an ambiguous target", async () => {
+    const row = {
+      ...agent(null),
+      key: "term_b",
+      openPane: { worktreeId: "repo::/tree", paneKey: "tab:leaf" },
+    };
+    const { createCaller, orca, seen } = setup({
+      status: "ready",
+      agents: [agent(null), row, { ...agent("term_b"), key: "other" }],
+      at: 1,
+    });
+    const { agents } = createCaller({});
+    expect(await agents.open({ terminal: "k" })).toMatchObject({ ok: false });
+    expect(await agents.open({ terminal: "term_b" })).toMatchObject({ ok: false });
+    expect(orca.openTerminal).not.toHaveBeenCalled();
+    expect(seen.mark).not.toHaveBeenCalled();
+  });
+
   it("refuses a terminal that is not in the snapshot", async () => {
     const view: AgentsView = { status: "ready", agents: [agent("term_a")], at: 1 };
     const { createCaller, orca } = setup(view);
@@ -547,6 +586,17 @@ describe("app router", () => {
         ok: false,
         reason: "failed",
         message: "That agent has no terminal yet",
+      });
+      expect(orca.sendReply).not.toHaveBeenCalled();
+    });
+
+    it("rejects a rate-limited reply even when the row still reports a menu and terminal", async () => {
+      const row: AgentRow = { ...agent("term_a"), state: "rate-limited", menu: true };
+      const { createCaller, orca } = setup({ status: "ready", agents: [row], at: 1 });
+      expect(await createCaller({}).agents.reply({ key: row.key, text: "hello" })).toMatchObject({
+        ok: false,
+        reason: "failed",
+        message: expect.stringContaining("rate limited"),
       });
       expect(orca.sendReply).not.toHaveBeenCalled();
     });
@@ -1134,6 +1184,26 @@ describe("menus", () => {
     });
   });
 
+  it.each([1, 2])(
+    "stops menu writes when read %i observes a new rate limit",
+    async (limitedOnRead) => {
+      const row: AgentRow = { ...agent("term_a"), menu: true };
+      const { createCaller, orca } = setup(
+        { status: "ready", agents: [row], at: 1 },
+        { menuAnswers: true },
+      );
+      let reads = 0;
+      orca.readScreen.mockImplementation(async () => {
+        reads += 1;
+        if (reads === limitedOnRead) row.state = "rate-limited";
+        return { ok: true, result: screenRows(String(reads)) };
+      });
+      expect(await createCaller({}).agents.pickMenu(pick)).toMatchObject({ ok: false });
+      expect(orca.sendKey).toHaveBeenCalledTimes(limitedOnRead - 1);
+      expect(orca.sendEnter).not.toHaveBeenCalled();
+    },
+  );
+
   describe("pickMenu sends nothing", () => {
     async function expectSilent(
       view: AgentsView,
@@ -1149,6 +1219,10 @@ describe("menus", () => {
 
     it("to a non-claude agent", async () => {
       await expectSilent(menuAgents({ agent: "codex" }), { menuAnswers: true });
+    });
+
+    it("to a rate-limited agent with a stale menu", async () => {
+      await expectSilent(menuAgents({ state: "rate-limited" }), { menuAnswers: true });
     });
 
     it("to an agent not on a menu", async () => {

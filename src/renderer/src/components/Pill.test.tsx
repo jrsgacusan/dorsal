@@ -2,7 +2,10 @@ import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { AgentRow, AgentState, AgentsView } from "../../../shared/agents";
 import type { Layout } from "../../../shared/layout";
+import { useJavaScriptAnimations } from "../test/motion";
 import { Pill } from "./Pill";
+
+useJavaScriptAnimations();
 
 const TAB: Layout = { anchor: "menu-bar", shape: "tab", maxHeight: 600, notch: null };
 const NOTCH: Layout = {
@@ -93,6 +96,19 @@ describe("Pill", () => {
       <Pill layout={TAB} view={ready("working")} expanded={false} onToggle={() => undefined} />,
     );
     expect(screen.getByRole("button").querySelector('[data-slot="counter"]')).toBeNull();
+  });
+
+  it("shows working and limited counts together, then the limit mark when work stops", () => {
+    const props = { layout: TAB, expanded: false, onToggle: () => undefined };
+    const { rerender } = render(<Pill {...props} view={ready("working", "rate-limited")} />);
+    expect(
+      screen.getByRole("button", { name: /1 agent working, 1 rate limited/ }).textContent,
+    ).toContain("1 working · 1 limited");
+    rerender(<Pill {...props} view={ready("rate-limited")} />);
+    const button = screen.getByRole("button", { name: /1 agent reached its rate limit/ });
+    expect(button.textContent).toContain("Limit reached");
+    expect(button.querySelector('[data-mark="rate-limited"]')).not.toBeNull();
+    expect(button.querySelector('[data-slot="counter"]')).toBeNull();
   });
 
   it("shows Orca not running", () => {

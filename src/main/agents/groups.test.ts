@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import type { AgentRow, AgentState } from "../../shared/agents";
+import { GROUP_ORDER, type AgentRow, type AgentState } from "../../shared/agents";
 import { classifyRows, diffGroups, endsWithQuestion } from "./groups";
 
 function row(
@@ -47,6 +47,28 @@ describe("classifyRows", () => {
     const rows = [row("a", "done", "Finished."), row("b", "done", "Finished.")];
     const result = classifyRows(rows, (key) => key === "b");
     expect(result.map((r) => r.state)).toEqual(["your-turn", "done"]);
+  });
+
+  it("places rate limits ahead of completion, regardless of a question or unread turn", () => {
+    const limit = { message: "Resets at 4 PM." };
+    const rows = [
+      { ...row("a", "done", "Try again?"), failed: true, rateLimit: limit },
+      { ...row("b", "done", "Previous message"), failed: true, rateLimit: limit },
+    ];
+    for (const isSeen of [seen, unseen]) {
+      expect(classifyRows(rows, isSeen)).toEqual(
+        rows.map((agent) => ({ ...agent, state: "rate-limited" })),
+      );
+    }
+    expect(GROUP_ORDER).toEqual(["needs-you", "your-turn", "working", "rate-limited", "done"]);
+  });
+
+  it("keeps generic failures under done even if their last message is unseen or a question", () => {
+    const rows = ["Try again?", "Previous message"].map((message) => ({
+      ...row("a", "done", message),
+      failed: true,
+    }));
+    expect(classifyRows(rows, unseen)).toEqual(rows);
   });
 
   it("leaves working and needs-you rows as they are", () => {
