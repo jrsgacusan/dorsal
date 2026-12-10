@@ -118,6 +118,35 @@ describe("Nudge", () => {
     expect(onShow).toHaveBeenCalledTimes(1);
   });
 
+  it("Show in Orca opens the agent's terminal in Orca", async () => {
+    const { onOpen } = mount(1);
+    await act(async () => {
+      fireEvent.click(screen.getByRole("button", { name: "Show in Orca" }));
+    });
+    expect(onOpen).toHaveBeenCalledWith("term_a");
+  });
+
+  it("a failed open from Show in Orca is shown", async () => {
+    mount(1, undefined, undefined, {
+      onOpen: async () => ({ ok: false, message: "terminal_handle_stale" }),
+    });
+    await act(async () => {
+      fireEvent.click(screen.getByRole("button", { name: "Show in Orca" }));
+    });
+    expect(screen.getByRole("alert").textContent).toContain("terminal_handle_stale");
+  });
+
+  it("has no Show in Orca without a terminal", () => {
+    mount(1, undefined, undefined, { agent: { ...agent, terminal: null } });
+    expect(screen.queryByRole("button", { name: "Show in Orca" })).toBeNull();
+  });
+
+  it("a menu agent shows Answer in Orca and no Show in Orca", () => {
+    mount(1, undefined, undefined, { agent: { ...agent, menu: true } });
+    expect(screen.getByRole("button", { name: "Answer in Orca" })).not.toBeNull();
+    expect(screen.queryByRole("button", { name: "Show in Orca" })).toBeNull();
+  });
+
   it("Dismiss calls onDismiss", () => {
     const onDismiss = vi.fn();
     mount(1, undefined, onDismiss);

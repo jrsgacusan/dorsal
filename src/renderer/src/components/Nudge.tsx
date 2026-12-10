@@ -124,14 +124,29 @@ export function Nudge({
               </p>
             )}
           </div>
-          <Button
-            variant="ghost"
-            size="xs"
-            onClick={onShow}
-            className="mt-2 bg-quiet text-[11.5px] text-text-1 hover:bg-quiet-hover"
-          >
-            Show in list
-          </Button>
+          <div className="mt-2 flex items-center gap-2">
+            <Button
+              variant="ghost"
+              size="xs"
+              onClick={onShow}
+              className="bg-quiet text-[11.5px] text-text-1 hover:bg-quiet-hover"
+            >
+              Show in list
+            </Button>
+            {terminal && !menu && (
+              <Button
+                variant="ghost"
+                size="xs"
+                disabled={opening.pending}
+                aria-busy={opening.pending || undefined}
+                onClick={() => void open()}
+                className="bg-quiet text-[11.5px] text-text-1 hover:bg-quiet-hover"
+              >
+                <ArrowUpRight aria-hidden="true" />
+                Show in Orca
+              </Button>
+            )}
+          </div>
         </div>
       </div>
     </section>
