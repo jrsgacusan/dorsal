@@ -319,7 +319,7 @@ export function ChatView({
   }
 
   useEffect(() => {
-    ref.current?.focus();
+    ref.current?.focus({ preventScroll: true });
   }, []);
 
   const backRef = useRef(onBack);
