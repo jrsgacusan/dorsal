@@ -1,4 +1,4 @@
-import type { ChatView } from "../../shared/agents";
+import type { ChatSource, ChatEntry, ChatView } from "../../shared/agents";
 import {
   isOrcaDown,
   toChatTurns,
@@ -13,6 +13,10 @@ export const CHAT_POLL_MS = 3000;
 export type ConversationDeps = {
   readAgent(id: string): Promise<OrcaResult<AgentReadResult>>;
   status(): Promise<OrcaResult<StatusResult>>;
+  rich?: (
+    sessionId: string,
+    lastAgentMessage: string | null,
+  ) => Promise<{ source: ChatSource; entries: ChatEntry[] } | null>;
   now?: () => number;
   wait?: (ms: number, signal: AbortSignal) => Promise<void>;
 };
@@ -47,6 +51,24 @@ async function viewAfterFailure(deps: ConversationDeps, failure: OrcaFailure): P
   return { status: "error", message: failure.message };
 }
 
+function lastAgentMessage(result: AgentReadResult): string | null {
+  for (let index = result.entries.length - 1; index >= 0; index -= 1) {
+    const entry = result.entries[index];
+    if (entry?.role === "assistant" && entry.text?.trim()) return entry.text;
+  }
+  return null;
+}
+
+async function richView(deps: ConversationDeps, sessionId: string, result: AgentReadResult) {
+  if (!deps.rich) return undefined;
+  try {
+    return (await deps.rich(sessionId, lastAgentMessage(result))) ?? undefined;
+  } catch (error) {
+    console.error("conversation", sessionId, "transcript read failed", error);
+    return undefined;
+  }
+}
+
 async function readView(
   deps: ConversationDeps,
   sessionId: string,
@@ -55,11 +77,13 @@ async function readView(
   try {
     const result = await deps.readAgent(sessionId);
     if (result.ok) {
+      const rich = await richView(deps, sessionId, result.result);
       return {
         status: "ready",
         turns: toChatTurns(result.result),
         limited: result.result.limited === true,
         at: now(),
+        ...(rich ? { rich } : {}),
       };
     }
     return await viewAfterFailure(deps, result);

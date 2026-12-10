@@ -3,6 +3,7 @@ import { app, globalShortcut, nativeTheme, screen, shell, systemPreferences } fr
 import type { Tray } from "electron";
 import { createIPCHandler } from "electron-trpc/main";
 import { watchConversation } from "./agents/conversation";
+import { createTranscripts } from "./transcripts";
 import { createPoller } from "./agents/poller";
 import { createAppearanceSource, createSystemAppearance } from "./appearance";
 import { createFootprintSampler } from "./footprint";
@@ -148,6 +149,14 @@ start({
     seen = seenStore;
     const renameStore = createRenameStore(settingsStore(), Date.now);
     renames = renameStore;
+    const transcripts = createTranscripts({
+      place: async (sessionId) => {
+        const shown = await orca.showAgent(sessionId);
+        const place = shown.ok ? shown.result.places[0] : undefined;
+        const cwd = place?.worktreeId?.split("::").at(-1);
+        return place?.agent && cwd ? { agent: place.agent, cwd } : null;
+      },
+    });
     ipcHandler = createIPCHandler({
       router: createAppRouter({
         poller,
@@ -163,7 +172,11 @@ start({
         conversation: {
           watch: (id, signal) =>
             watchConversation(
-              { readAgent: orca.readAgent, status: () => orca.run("status") },
+              {
+                readAgent: orca.readAgent,
+                status: () => orca.run("status"),
+                rich: transcripts.read,
+              },
               id,
               signal,
             ),

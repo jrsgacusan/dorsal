@@ -23,9 +23,42 @@ export type AgentsView =
 
 export type ChatTurn = { role: "user" | "agent"; text: string };
 
+export type DiffLine = {
+  kind: "add" | "del" | "ctx" | "gap";
+  text: string;
+  line: number | null;
+};
+
+export type ChatStep =
+  | { kind: "thinking"; text: string }
+  | {
+      kind: "tool";
+      name: string;
+      title: string;
+      detail: string | null;
+      output: string | null;
+      error: boolean;
+      pending: boolean;
+      file: string | null;
+      diff: DiffLine[] | null;
+    };
+
+export type ChatEntry =
+  | { kind: "user"; text: string; at: number | null }
+  | { kind: "agent"; text: string; at: number | null }
+  | { kind: "work"; steps: ChatStep[]; ms: number | null };
+
+export type ChatSource = "claude" | "codex";
+
 export type ChatView =
   | { status: "loading" }
-  | { status: "ready"; turns: ChatTurn[]; limited: boolean; at: number }
+  | {
+      status: "ready";
+      turns: ChatTurn[];
+      limited: boolean;
+      at: number;
+      rich?: { source: ChatSource; entries: ChatEntry[] };
+    }
   | { status: "orca-not-running"; message: string }
   | { status: "error"; message: string };
 

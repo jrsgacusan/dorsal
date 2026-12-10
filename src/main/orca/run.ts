@@ -3,6 +3,7 @@ import { z } from "zod";
 import { findOrcaBinary } from "./binary";
 import {
   agentReadArgs,
+  agentShowArgs,
   closeTerminalArgs,
   menuEnterArgs,
   menuKeyArgs,
@@ -16,6 +17,7 @@ import {
 } from "./commands";
 import {
   AgentReadResultSchema,
+  AgentShowResultSchema,
   EnvelopeSchema,
   MenuSendResultSchema,
   RenameResultSchema,
@@ -23,6 +25,7 @@ import {
   SendResultSchema,
   TerminalReadResultSchema,
   type AgentReadResult,
+  type AgentShowResult,
   type OrcaResultFor,
 } from "./schema";
 
@@ -284,6 +287,14 @@ export function createOrcaRunner(
     return call;
   }
 
+  function showAgent(sessionId: string): Promise<OrcaResult<AgentShowResult>> {
+    const binary = findBinary();
+    if (!binary) return Promise.resolve(failure("not-installed", "Orca CLI not found"));
+    return invoke("agent show", binary, agentShowArgs(sessionId), AgentShowResultSchema) as Promise<
+      OrcaResult<AgentShowResult>
+    >;
+  }
+
   return {
     run,
     openTerminal,
@@ -291,6 +302,7 @@ export function createOrcaRunner(
     closeTerminal,
     sendReply,
     readAgent,
+    showAgent,
     readScreen,
     sendKey,
     sendEnter,

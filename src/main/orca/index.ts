@@ -12,6 +12,7 @@ export {
 export type {
   AgentListResult,
   AgentReadResult,
+  AgentShowResult,
   OrcaResultFor,
   PsResult,
   StatusResult,
