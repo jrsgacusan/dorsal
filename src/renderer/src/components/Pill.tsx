@@ -124,7 +124,7 @@ function NotchPill({
         style={{ height: notch.chin }}
         className="flex items-center gap-1.5 px-2"
       >
-        <Mascot mood={mood} surface="pill" />
+        <Mascot mood={mood} surface="pill" size={24} />
         <PillIcon view={view} pill={pill} />
         <Counter pill={pill} className="flex min-w-0 items-center gap-1.5" />
         {pill.needCount === undefined && <span className="truncate">{pill.text}</span>}

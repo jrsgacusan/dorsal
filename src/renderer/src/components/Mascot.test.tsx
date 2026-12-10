@@ -13,7 +13,7 @@ describe("Skim", () => {
     (mood) => {
       const { container } = render(<Mascot mood={mood} surface="pill" />);
       expect(container.firstElementChild?.getAttribute("data-mood")).toBe(mood);
-      expect(container.firstElementChild?.getAttribute("width")).toBe("22");
+      expect(container.firstElementChild?.getAttribute("width")).toBe("32");
       expect(container.firstElementChild?.getAttribute("aria-hidden")).toBe("true");
       expect(container.querySelector("[data-gesture]")).toBeNull();
     },

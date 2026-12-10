@@ -886,8 +886,8 @@
       }
       .slot {
         display: block;
-        width: 22px;
-        height: 22px;
+        width: 32px;
+        height: 32px;
         flex: none;
         overflow: hidden;
       }
@@ -1626,7 +1626,7 @@
         [
           "pill",
           "Collapsed pill",
-          "22 px in the existing slot. The count, state mark and label keep their own space.",
+          "32 px inside the 34 px pill. On a notched display, a 24 px fin fits the 26 px chin.",
         ],
         [
           "nudge",
@@ -1765,7 +1765,7 @@
       const builder = [
         [
           "Evolve Mascot.tsx.",
-          "Today Pill and Nudge render a 22 px fin. Busy bobs and ripples; needs-you adds an alert dot, done rests, and off rides low. Replace those drawings in place. Add stable pose, finish, size and a separately keyed one-shot gesture. Simplify ink for the 22 px slot, including the notch’s 26 px chin and corner capsule.",
+          "Render the fin at 32 px in the pill and panel headers, or 24 px in the notch chin. Use a stable pose and finish with a separately keyed one-shot gesture. The empty panel uses a 52 px fin and Appearance previews it at 42 px.",
         ],
         [
           "Dispatch at Overlay.",
@@ -2149,7 +2149,7 @@
               ? "52 px · ×1.7"
               : pos === 5
                 ? "42 px · ×2.1"
-                : "22 px · ×4"
+                : "32 px · ×2.75"
             : "Off"
           : "Chat";
         $("pose-label").textContent = pos

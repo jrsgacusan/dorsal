@@ -125,6 +125,8 @@ describe("Pill", () => {
     const mascot = button.querySelector('[data-slot="mascot"]');
     expect(mascot).not.toBeNull();
     expect(mascot?.getAttribute("data-mood")).toBe("done");
+    expect(mascot?.classList.contains("size-8")).toBe(true);
+    expect(button.classList.contains("h-[34px]")).toBe(true);
     expect(button.querySelector('svg circle[stroke="var(--color-done)"]')).not.toBeNull();
   });
 
@@ -182,6 +184,8 @@ describe("Pill", () => {
     const chin = screen.getByRole("button").querySelector('[data-slot="chin"]');
     const mascot = chin?.querySelector('[data-slot="mascot"]');
     expect(mascot?.getAttribute("data-mood")).toBe("busy");
+    expect(mascot?.getAttribute("height")).toBe("24");
+    expect(mascot?.classList.contains("size-6")).toBe(true);
   });
 
   it("the notch pill is the notch's width with content in the chin", () => {
