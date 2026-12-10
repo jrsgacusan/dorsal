@@ -5,12 +5,13 @@ function metric(workingSetSize: number, percentCPUUsage: number): ProcessMetric 
   return { type: "Browser", memory: { workingSetSize }, cpu: { percentCPUUsage } };
 }
 
-function setup(metrics: ProcessMetric[]) {
+function setup(metrics: ProcessMetric[] | (() => ProcessMetric[])) {
+  const read = typeof metrics === "function" ? metrics : () => metrics;
   const scheduled: { fn: () => void; ms: number; cancel: ReturnType<typeof vi.fn> }[] = [];
   const log = vi.fn();
   const warn = vi.fn();
   const sampler = createFootprintSampler({
-    metrics: () => metrics,
+    metrics: read,
     log,
     warn,
     schedule: (fn, ms) => {
@@ -71,5 +72,57 @@ describe("createFootprintSampler", () => {
     sampler.stop();
     expect(scheduled[0]?.cancel).toHaveBeenCalledTimes(1);
     expect(log).not.toHaveBeenCalled();
+  });
+
+  it("resets the CPU window when the mode changes", () => {
+    const metrics = vi.fn(() => normal);
+    const { sampler, scheduled } = setup(metrics);
+    sampler.setMode("expanded");
+    expect(metrics).toHaveBeenCalledTimes(1);
+    scheduled[0]?.fn();
+    expect(metrics).toHaveBeenCalledTimes(2);
+  });
+
+  it("warns when reading metrics fails", () => {
+    let calls = 0;
+    const { sampler, scheduled, log, warn } = setup(() => {
+      calls += 1;
+      if (calls > 1) {
+        throw new Error("boom");
+      }
+      return normal;
+    });
+    sampler.setMode("collapsed");
+    scheduled[0]?.fn();
+    expect(warn).toHaveBeenCalledTimes(1);
+    expect(warn.mock.calls[0]?.[0]).toContain("footprint sample failed: boom");
+    expect(log).not.toHaveBeenCalled();
+  });
+
+  it("warns when the reset read fails and still schedules", () => {
+    let calls = 0;
+    const { sampler, scheduled, warn } = setup(() => {
+      calls += 1;
+      if (calls === 1) {
+        throw new Error("boom");
+      }
+      return normal;
+    });
+    expect(() => sampler.setMode("collapsed")).not.toThrow();
+    expect(warn.mock.calls[0]?.[0]).toContain("footprint sample failed: boom");
+    expect(scheduled).toHaveLength(1);
+  });
+
+  it("warns on an empty or non-finite sample", () => {
+    const empty = setup([]);
+    empty.sampler.setMode("collapsed");
+    empty.scheduled[0]?.fn();
+    expect(empty.warn.mock.calls.at(-1)?.[0]).toContain("footprint sample failed");
+    expect(empty.log).not.toHaveBeenCalled();
+    const nan = setup([metric(Number.NaN, 1)]);
+    nan.sampler.setMode("collapsed");
+    nan.scheduled[0]?.fn();
+    expect(nan.warn.mock.calls.at(-1)?.[0]).toContain("footprint sample failed");
+    expect(nan.log).not.toHaveBeenCalled();
   });
 });

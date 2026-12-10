@@ -44,9 +44,27 @@ export function createFootprintSampler(deps: {
     pending = undefined;
   }
 
+  function failed(reason: string) {
+    deps.warn(`footprint sample failed: ${reason}`);
+  }
+
   function sample(mode: OverlayMode) {
     pending = undefined;
-    const footprint = summarize(deps.metrics());
+    let footprint: Footprint;
+    try {
+      footprint = summarize(deps.metrics());
+    } catch (error) {
+      failed(error instanceof Error ? error.message : String(error));
+      return;
+    }
+    if (
+      footprint.processes === 0 ||
+      !Number.isFinite(footprint.memoryMB) ||
+      !Number.isFinite(footprint.cpuPercent)
+    ) {
+      failed("no usable metrics");
+      return;
+    }
     const line = `footprint ${mode}: ${footprint.memoryMB} MB, ${footprint.cpuPercent}% CPU over ${footprint.processes} processes`;
     if (footprint.memoryMB > FOOTPRINT_LIMIT_MB) {
       deps.warn(`${line}, over the ${FOOTPRINT_LIMIT_MB} MB limit`);
@@ -58,6 +76,11 @@ export function createFootprintSampler(deps: {
   return {
     setMode(mode) {
       stop();
+      try {
+        deps.metrics();
+      } catch (error) {
+        failed(error instanceof Error ? error.message : String(error));
+      }
       pending = schedule(() => sample(mode), sampleMs);
     },
     stop,

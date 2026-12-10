@@ -75,6 +75,7 @@ start({
       poller.setMode(mode);
       footprint.setMode(mode);
     });
+    footprint.setMode("collapsed");
     target.events.on("change", (state: { visible: boolean }) => tracker.setVisible(state.visible));
     visibility = target;
     modes = tracker;
