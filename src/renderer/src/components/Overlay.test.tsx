@@ -721,7 +721,7 @@ describe("Overlay", () => {
     rerender(
       <Overlay {...BASE} settingsRequest={1} layout={TAB} view={view} setExpanded={setExpanded} />,
     );
-    fireEvent.click(screen.getByRole("button", { name: "Close placement settings" }));
+    fireEvent.click(screen.getByRole("button", { name: "Close settings" }));
     expect(shapeTransitions.at(-1)).toEqual(CLOSE_SPRING);
   });
 
