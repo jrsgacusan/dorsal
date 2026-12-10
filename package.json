@@ -5,6 +5,7 @@
   "type": "module",
   "main": "./out/main/index.js",
   "scripts": {
+    "prepare": "simple-git-hooks",
     "dev": "pnpm build:native && pnpm electron:install && electron-vite dev",
     "build": "pnpm build:native && pnpm electron:install && electron-vite build",
     "electron:install": "install-electron",
@@ -57,10 +58,14 @@
     "oxfmt": "0.82.0",
     "oxlint": "1.97.0",
     "oxlint-tsgolint": "7.0.2009",
+    "simple-git-hooks": "2.14.0",
     "tailwindcss": "4.3.5",
     "typescript": "7.0.2",
     "vite": "8.4.2",
     "vitest": "5.1.2"
+  },
+  "simple-git-hooks": {
+    "pre-push": "pnpm check"
   },
   "engines": {
     "node": ">=24"
