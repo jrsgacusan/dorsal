@@ -20,6 +20,31 @@ describe("toChatTurns", () => {
     ]);
   });
 
+  it("shows a slash command as it was typed, not its transcript tags", () => {
+    const result = readResult([
+      {
+        kind: "message",
+        role: "user",
+        text: "<command-message>juel:orchestrate</command-message> <command-name>/juel:orchestrate</command-name> <command-args>tick reviews-f88470</command-args>",
+      },
+      {
+        kind: "message",
+        role: "user",
+        text: "<command-name>/clear</command-name>\n<command-message>clear</command-message>\n<command-args></command-args>",
+      },
+    ]);
+    expect(toChatTurns(result)).toEqual([
+      { role: "user", text: "/juel:orchestrate tick reviews-f88470" },
+      { role: "user", text: "/clear" },
+    ]);
+  });
+
+  it("leaves a message that only mentions command tags among other text alone", () => {
+    const text = "Why does `<command-name>/x</command-name>` show up in my chat?";
+    const result = readResult([{ kind: "message", role: "user", text }]);
+    expect(toChatTurns(result)).toEqual([{ role: "user", text }]);
+  });
+
   it("drops blank and tool-only entries", () => {
     const result = readResult([
       { kind: "message", role: "user", text: "   " },
