@@ -112,7 +112,8 @@ export const orcaCommandBoundary = defineRule({
     type: "problem",
     messages: {
       outsideModule: "Orca commands and binary paths belong in the Orca module, not here.",
-      childProcessOutsideModule: "Only the Orca module may import child_process.",
+      childProcessOutsideModule:
+        "Only the Orca module and the system module may import child_process.",
       deepImport: "Import the Orca module through its index, not a file inside it.",
       notAllowlisted:
         "Only the read commands status, worktree ps, agent list and agent read, and terminal read, terminal switch and terminal send, are allowed in the Orca module.",
@@ -122,16 +123,25 @@ export const orcaCommandBoundary = defineRule({
     schema: [
       {
         type: "object",
-        properties: { moduleDir: { type: "string" } },
+        properties: {
+          moduleDir: { type: "string" },
+          processModuleDirs: { type: "array", items: { type: "string" } },
+        },
         additionalProperties: false,
       },
     ],
   },
   create(context) {
-    const moduleDir = (context.options[0] as { moduleDir?: string } | undefined)?.moduleDir;
-    const dir = moduleDir ?? "src/main/orca/";
+    const option = context.options[0] as
+      | { moduleDir?: string; processModuleDirs?: string[] }
+      | undefined;
+    const dir = option?.moduleDir ?? "src/main/orca/";
+    const processDirs = option?.processModuleDirs ?? ["src/main/system/"];
     const filename = context.filename.replaceAll("\\", "/");
-    const inModule = filename.startsWith(dir) || filename.includes(`/${dir}`);
+    const inDir = (candidate: string) =>
+      filename.startsWith(candidate) || filename.includes(`/${candidate}`);
+    const inModule = inDir(dir);
+    const inProcessModule = processDirs.some(inDir);
     const moduleSources = new WeakSet<ESTree.Node>();
 
     function checkSource(node: ESTree.Node, source: ESTree.Node | null | undefined) {
@@ -140,6 +150,7 @@ export const orcaCommandBoundary = defineRule({
       moduleSources.add(source);
       if (inModule) return;
       if (CHILD_PROCESS_SOURCES.has(value)) {
+        if (inProcessModule) return;
         context.report({ messageId: "childProcessOutsideModule", node });
         return;
       }

@@ -1,12 +1,16 @@
 import type { OverlayMode } from "./agents/plan";
+import type { PhysFootprint } from "./system";
 
 export type ProcessMetric = {
+  pid: number;
   type: string;
-  memory: { workingSetSize: number };
   cpu: { percentCPUUsage: number };
 };
 
-export type Footprint = { memoryMB: number; cpuPercent: number; processes: number };
+export type Footprint = { pids: readonly number[]; cpuPercent: number };
+
+export const FOOTPRINT_LIMIT_MB = 250;
+const BYTES_PER_MB = 1048576;
 
 export const FOOTPRINT_SAMPLE_MS = 30000;
 
@@ -22,13 +26,20 @@ function round1(value: number): number {
 }
 
 export function summarize(metrics: ProcessMetric[]): Footprint {
-  const kb = metrics.reduce((sum, metric) => sum + metric.memory.workingSetSize, 0);
   const cpu = metrics.reduce((sum, metric) => sum + metric.cpu.percentCPUUsage, 0);
-  return { memoryMB: round1(kb / 1024), cpuPercent: round1(cpu), processes: metrics.length };
+  return {
+    pids: metrics.map((metric) => metric.pid),
+    cpuPercent: round1(cpu),
+  };
+}
+
+function message(error: unknown): string {
+  return error instanceof Error ? error.message : String(error);
 }
 
 export function createFootprintSampler(deps: {
   metrics: () => ProcessMetric[];
+  physical: (pids: readonly number[]) => Promise<PhysFootprint>;
   log: (line: string) => void;
   warn: (line: string) => void;
   schedule?: Schedule;
@@ -37,8 +48,10 @@ export function createFootprintSampler(deps: {
   const schedule = deps.schedule ?? defaultSchedule;
   const sampleMs = deps.sampleMs ?? FOOTPRINT_SAMPLE_MS;
   let pending: { cancel(): void } | undefined;
+  let generation = 0;
 
   function stop() {
+    generation += 1;
     pending?.cancel();
     pending = undefined;
   }
@@ -47,25 +60,46 @@ export function createFootprintSampler(deps: {
     deps.warn(`footprint sample failed: ${reason}`);
   }
 
+  function report(mode: OverlayMode, physical: PhysFootprint, cpuPercent: number) {
+    const { bytes, processes } = physical;
+    if (!Number.isFinite(bytes)) {
+      failed("no usable footprint");
+      return;
+    }
+    const mb = round1(bytes / BYTES_PER_MB);
+    deps.log(
+      `footprint ${mode}: ${mb} MB phys_footprint, ${cpuPercent}% CPU over ${processes} processes`,
+    );
+    if (bytes > FOOTPRINT_LIMIT_MB * BYTES_PER_MB) {
+      deps.warn(
+        `footprint ${mode}: ${mb} MB phys_footprint is above the ${FOOTPRINT_LIMIT_MB} MB limit`,
+      );
+    }
+  }
+
   function sample(mode: OverlayMode) {
     pending = undefined;
+    const current = generation;
     let footprint: Footprint;
     try {
       footprint = summarize(deps.metrics());
     } catch (error) {
-      failed(error instanceof Error ? error.message : String(error));
+      failed(message(error));
       return;
     }
-    if (
-      footprint.processes === 0 ||
-      !Number.isFinite(footprint.memoryMB) ||
-      !Number.isFinite(footprint.cpuPercent)
-    ) {
+    if (footprint.pids.length === 0 || !Number.isFinite(footprint.cpuPercent)) {
       failed("no usable metrics");
       return;
     }
-    deps.log(
-      `footprint ${mode}: ${footprint.memoryMB} MB working set, ${footprint.cpuPercent}% CPU over ${footprint.processes} processes`,
+    deps.physical(footprint.pids).then(
+      (physical) => {
+        if (current !== generation) return;
+        report(mode, physical, footprint.cpuPercent);
+      },
+      (error: unknown) => {
+        if (current !== generation) return;
+        failed(message(error));
+      },
     );
   }
 
@@ -75,7 +109,7 @@ export function createFootprintSampler(deps: {
       try {
         deps.metrics();
       } catch (error) {
-        failed(error instanceof Error ? error.message : String(error));
+        failed(message(error));
       }
       pending = schedule(() => sample(mode), sampleMs);
     },

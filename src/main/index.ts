@@ -30,6 +30,7 @@ import {
 } from "./settings";
 import { createSeenStore, type SeenStore } from "./seen";
 import { createShortcut } from "./shortcut";
+import { readPhysFootprint } from "./system";
 import { createTray } from "./tray";
 
 setupLogging();
@@ -44,6 +45,7 @@ const poller = createPoller({
 });
 const footprint = createFootprintSampler({
   metrics: () => app.getAppMetrics(),
+  physical: (pids) => readPhysFootprint(pids),
   log: (line) => console.info(line),
   warn: (line) => console.warn(line),
 });

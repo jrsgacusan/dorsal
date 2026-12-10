@@ -11,9 +11,17 @@ const inModule = "src/main/orca/commands.ts";
 const inRunner = "src/main/orca/run.ts";
 const outside = "src/main/agents/poller.ts";
 const options = [{ moduleDir: "src/main/orca/" }];
+const inSystem = "src/main/system/footprint.ts";
+const systemOptions = [{ moduleDir: "src/main/orca/", processModuleDirs: ["src/main/system/"] }];
 
 ruleTester.run("orca-command-boundary", orcaCommandBoundary, {
   valid: [
+    {
+      code: 'import { execFile } from "node:child_process"',
+      filename: inSystem,
+      options: systemOptions,
+    },
+    { code: 'import { execFile } from "node:child_process"', filename: inSystem, options },
     { code: 'const c = ["status", "--json"]', filename: inModule, options },
     { code: 'const c = ["worktree", "ps", "--agent-wait", "--json"]', filename: inModule, options },
     { code: 'const c = ["agent", "list", "--json"]', filename: inModule, options },
@@ -54,6 +62,30 @@ ruleTester.run("orca-command-boundary", orcaCommandBoundary, {
     { code: 'const view = { status: "orca-not-running" }', filename: outside, options },
   ],
   invalid: [
+    {
+      code: 'const a = ["worktree", "ps"]',
+      filename: inSystem,
+      options: systemOptions,
+      errors: [{ messageId: "outsideModule" }],
+    },
+    {
+      code: 'execFile("orca", args)',
+      filename: inSystem,
+      options: systemOptions,
+      errors: [{ messageId: "outsideModule" }],
+    },
+    {
+      code: 'import { execFile } from "node:child_process"',
+      filename: inSystem,
+      options: [{ moduleDir: "src/main/orca/", processModuleDirs: [] }],
+      errors: [{ messageId: "childProcessOutsideModule" }],
+    },
+    {
+      code: 'import { spawn } from "child_process"',
+      filename: "src/main/systemx/a.ts",
+      options: systemOptions,
+      errors: [{ messageId: "childProcessOutsideModule" }],
+    },
     {
       code: 'const c = ["worktree", "set", "--worktree", w, "--read"]',
       filename: inModule,
