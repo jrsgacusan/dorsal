@@ -38,6 +38,7 @@ export function createPillWindow(): BrowserWindow {
       contextIsolation: true,
       sandbox: true,
       nodeIntegration: false,
+      backgroundThrottling: true,
     },
   });
 
