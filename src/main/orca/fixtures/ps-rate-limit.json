@@ -1,0 +1,32 @@
+{
+  "ok": true,
+  "result": {
+    "worktrees": [
+      {
+        "hostId": "local",
+        "worktreeId": "repo-api::/work/api/quota",
+        "repo": "api",
+        "displayName": "quota",
+        "agents": [
+          {
+            "address": null,
+            "orcaSessionId": "session-quota",
+            "paneKey": "tab-quota:leaf-1",
+            "state": "done",
+            "interrupted": false,
+            "lastAssistantMessage": "Should I retry?",
+            "mainAgent": {
+              "outcome": "failure",
+              "failure": {
+                "error": "rate_limit",
+                "message": "Usage limit reached. Resets at 4 PM."
+              }
+            },
+            "activity": { "status": "failed" },
+            "programStatus": { "state": "error" }
+          }
+        ]
+      }
+    ]
+  }
+}

@@ -25,6 +25,7 @@ import { useRename } from "@/hooks/useRename";
 import { useReply } from "@/hooks/useReply";
 import { useStickToBottom } from "@/hooks/useStickToBottom";
 import type { Outgoing, ReplyStore } from "@/lib/replies";
+import { orcaOpenTarget } from "@/lib/summary";
 
 const HEADER_EXTRA = 8;
 
@@ -126,14 +127,24 @@ function Turn({
 type Sent = {
   outgoing: Outgoing;
   confirmed: boolean;
-  onRetry: () => void;
+  onRetry?: () => void;
   onAnswer?: () => void;
 };
 
 function Receipt({ sent }: { sent: Sent }) {
   return (
     <div data-slot="receipt" className="flex justify-end pt-1.5">
-      <ReplyReceipt outgoing={sent.outgoing} onRetry={sent.onRetry} onAnswer={sent.onAnswer} />
+      {sent.outgoing.status === "failed" && !sent.onRetry ? (
+        <span role="status" className="text-[11px] text-text-3">
+          Not sent
+        </span>
+      ) : (
+        <ReplyReceipt
+          outgoing={sent.outgoing}
+          onRetry={() => sent.onRetry?.()}
+          onAnswer={sent.onAnswer}
+        />
+      )}
     </div>
   );
 }
@@ -244,7 +255,8 @@ function Body({
   sent: Sent | null;
 }) {
   if (view.status === "ready") {
-    if (view.turns.length === 0 && !sent) return <Note heading="No messages yet" />;
+    if (!view.turns.length && !view.rich?.entries.length && !sent)
+      return <Note heading="No messages yet" />;
     return <Turns view={view} atBottom={atBottom} instant={instant} onLink={onLink} sent={sent} />;
   }
   const note =
@@ -294,6 +306,11 @@ export function ChatView({
   const ref = useRef<HTMLElement>(null);
   const viewport = useRef<HTMLDivElement>(null);
   const { outgoing } = useReply(replies, agent.key);
+  const terminal = agent.terminal;
+  const limited = agent.state === "rate-limited";
+  const canReply = Boolean(terminal) && !limited;
+  const openTarget = orcaOpenTarget(agent);
+  const replyHasKeyboard = useRef(false);
   const rename = useRename((title) => onRename(agent.key, title), keyboard);
   const baselines = useRef(new Map<number, number>());
   const lastTurns = useRef<ChatTurn[]>([]);
@@ -304,8 +321,8 @@ export function ChatView({
     ? {
         outgoing,
         confirmed: confirmedBy(view, outgoing, baselines.current.get(outgoing.id) ?? 0),
-        onRetry: () => void replies.retry(agent.key),
-        onAnswer: agent.terminal ? () => void open() : undefined,
+        onRetry: canReply && !agent.menu ? () => void replies.retry(agent.key) : undefined,
+        onAnswer: !limited && openTarget ? () => void open() : undefined,
       }
     : null;
   if (view.status === "ready") lastTurns.current = view.turns;
@@ -315,15 +332,14 @@ export function ChatView({
     error: null,
   });
   const inFlight = useRef(false);
-  const terminal = agent.terminal;
 
   async function open() {
-    if (!terminal || inFlight.current) return;
+    if (!openTarget || inFlight.current) return;
     inFlight.current = true;
     setOpening((current) => ({ ...current, pending: true }));
     let error: string | null = null;
     try {
-      const result = await onOpen(terminal);
+      const result = await onOpen(openTarget);
       if (!result.ok) error = result.message;
     } catch (thrown) {
       error = thrown instanceof Error ? thrown.message : "Unknown error";
@@ -335,6 +351,14 @@ export function ChatView({
   useEffect(() => {
     ref.current?.focus({ preventScroll: true });
   }, []);
+
+  useEffect(() => {
+    if (!terminal && rename.editing) rename.cancel();
+    if ((!canReply || agent.menu) && replyHasKeyboard.current) {
+      replyHasKeyboard.current = false;
+      if (!rename.editing) keyboard(false);
+    }
+  }, [terminal, rename, canReply, agent.menu, keyboard]);
 
   const backRef = useRef(onBack);
   backRef.current = onBack;
@@ -349,7 +373,7 @@ export function ChatView({
   }, []);
 
   const place = [agent.repo, agent.worktree].filter(Boolean).join(" · ");
-  const stateWord = agent.failed ? "Failed" : GROUP_LABEL[agent.state];
+  const kind = markKind(agent.state, agent.failed);
 
   return (
     <section
@@ -369,7 +393,7 @@ export function ChatView({
           <ChevronLeft aria-hidden="true" />
         </Button>
         <div className="min-w-0 flex-1">
-          {rename.editing ? (
+          {terminal && rename.editing ? (
             <RenameField rename={rename} current={agent.title} />
           ) : (
             <h2
@@ -380,15 +404,15 @@ export function ChatView({
             </h2>
           )}
           <p className="m-0 flex items-center gap-1.5 truncate text-[11px] text-text-3">
-            <StateMark kind={markKind(agent.state, agent.failed)} className="size-3 shrink-0" />
-            <span>{stateWord}</span>
+            <StateMark kind={kind} className="size-3 shrink-0" />
+            <span>{GROUP_LABEL[kind]}</span>
             {place && <span className="truncate font-mono">· {place}</span>}
           </p>
         </div>
         <div className="flex shrink-0 items-center gap-2 pr-2">
           {!terminal && (
             <span id="chat-no-terminal" className="text-[11px] text-text-3">
-              No terminal yet
+              {openTarget ? "Read-only" : "No terminal yet"}
             </span>
           )}
           <Button
@@ -407,9 +431,9 @@ export function ChatView({
             variant="ghost"
             size="xs"
             focusableWhenDisabled
-            disabled={opening.pending || !terminal}
+            disabled={opening.pending || !openTarget}
             aria-busy={opening.pending || undefined}
-            aria-describedby={terminal ? undefined : "chat-no-terminal"}
+            aria-describedby={openTarget ? undefined : "chat-no-terminal"}
             onClick={() => void open()}
             className="bg-quiet text-[11.5px] text-text-1 hover:bg-quiet-hover aria-disabled:text-text-3"
           >
@@ -418,7 +442,7 @@ export function ChatView({
           </Button>
         </div>
       </header>
-      {opening.error && terminal && (
+      {opening.error && openTarget && (
         <p role="alert" className="m-0 px-3 pb-1 text-[12px] text-amber">
           Couldn't open in Orca: {opening.error}
         </p>
@@ -430,37 +454,49 @@ export function ChatView({
       >
         <Body view={view} atBottom={atBottom} instant={reduceMotion} onLink={onLink} sent={sent} />
       </ScrollArea>
-      <div className="border-t border-text-1/8 px-3 pt-2.5 pb-3">
-        {agent.menu && menu && showsMenu(menu.view) ? (
-          <MenuAnswers control={menu} onOpen={() => void open()} opening={opening.pending} />
-        ) : agent.menu ? (
-          <div className="flex items-center gap-2">
-            <p className="m-0 min-w-0 flex-1 text-[11px] text-text-3">
-              {menu?.view.status === "error"
-                ? `Couldn't read this menu: ${menu.view.message}`
-                : "Menus are answered in Orca"}
-            </p>
-            <Button
-              size="sm"
-              disabled={opening.pending || !terminal}
-              aria-busy={opening.pending || undefined}
-              onClick={() => void open()}
-              className="bg-primary text-[12px] text-primary-foreground hover:bg-primary/85"
-            >
-              <ArrowUpRight aria-hidden="true" />
-              Answer in Orca
-            </Button>
-          </div>
-        ) : (
-          <ReplyBox
-            agentKey={agent.key}
-            title={agent.title}
-            store={replies}
-            keyboard={keyboard}
-            hint={`Enter sends to ${agent.title} · Esc gives the keyboard back`}
-          />
-        )}
-      </div>
+      {(limited || terminal || agent.menu) && (
+        <div className="border-t border-text-1/8 px-3 pt-2.5 pb-3">
+          {limited ? (
+            <div role="status" className="text-[12px] text-text-2">
+              <p className="m-0">Replies are paused until the rate limit resets.</p>
+              {agent.rateLimit?.message && (
+                <p className="m-0 mt-1 wrap-anywhere select-text">{agent.rateLimit.message}</p>
+              )}
+            </div>
+          ) : terminal && agent.menu && menu && showsMenu(menu.view) ? (
+            <MenuAnswers control={menu} onOpen={() => void open()} opening={opening.pending} />
+          ) : agent.menu ? (
+            <div className="flex items-center gap-2">
+              <p className="m-0 min-w-0 flex-1 text-[11px] text-text-3">
+                {menu?.view.status === "error"
+                  ? `Couldn't read this menu: ${menu.view.message}`
+                  : "Menus are answered in Orca"}
+              </p>
+              <Button
+                size="sm"
+                disabled={opening.pending || !openTarget}
+                aria-busy={opening.pending || undefined}
+                onClick={() => void open()}
+                className="bg-primary text-[12px] text-primary-foreground hover:bg-primary/85"
+              >
+                <ArrowUpRight aria-hidden="true" />
+                Answer in Orca
+              </Button>
+            </div>
+          ) : (
+            <ReplyBox
+              agentKey={agent.key}
+              title={agent.title}
+              store={replies}
+              keyboard={(take) => {
+                replyHasKeyboard.current = take;
+                keyboard(take);
+              }}
+              hint={`Enter sends to ${agent.title} · Esc gives the keyboard back`}
+            />
+          )}
+        </div>
+      )}
     </section>
   );
 }

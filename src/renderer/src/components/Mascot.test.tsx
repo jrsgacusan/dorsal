@@ -1,140 +1,69 @@
-import { act, cleanup, render } from "@testing-library/react";
-import { afterEach, describe, expect, it, vi } from "vitest";
-import type { Mood } from "@/lib/mood";
+import { cleanup, render } from "@testing-library/react";
+import { afterEach, describe, expect, it } from "vitest";
+import { DEFAULT_SKIM, SKIM_FINISHES } from "../../../shared/theme";
+import { SkimContext } from "@/hooks/useSkim";
+import type { Mood } from "@/lib/summary";
 import { Mascot } from "./Mascot";
 
-let savedAnimate: PropertyDescriptor | undefined;
+afterEach(cleanup);
 
-function withoutWebAnimations() {
-  savedAnimate = Object.getOwnPropertyDescriptor(Element.prototype, "animate");
-  vi.stubGlobal("Animation", undefined);
-  Object.defineProperty(Element.prototype, "animate", { value: undefined, configurable: true });
-}
-
-function stubMatchMedia(matches: boolean) {
-  const query = {
-    matches,
-    addEventListener: vi.fn(),
-    removeEventListener: vi.fn(),
-  };
-  vi.stubGlobal(
-    "matchMedia",
-    vi.fn(() => query),
-  );
-  return (next: boolean) => {
-    query.matches = next;
-    for (const [, listener] of query.addEventListener.mock.calls) listener({ matches: next });
-  };
-}
-
-afterEach(() => {
-  cleanup();
-  if (savedAnimate) Object.defineProperty(Element.prototype, "animate", savedAnimate);
-  else Reflect.deleteProperty(Element.prototype, "animate");
-  savedAnimate = undefined;
-  vi.unstubAllGlobals();
-});
-
-const PARTS: Array<[Mood, string | null]> = [
-  ["busy", "wake"],
-  ["needs-you", "alert"],
-  ["done", null],
-  ["off", "fin-low"],
-];
-
-describe("Mascot", () => {
-  it.each(PARTS)("renders the %s drawing", (mood, part) => {
-    stubMatchMedia(false);
-    const { container } = render(<Mascot mood={mood} />);
-    const slot = container.querySelector('[data-slot="mascot"]');
-    expect(slot?.getAttribute("data-mood")).toBe(mood);
-    if (part) expect(container.querySelector(`[data-part="${part}"]`)).not.toBeNull();
-  });
-
-  it.each(["busy", "needs-you", "done", "off"] as const)("draws the wave for %s", (mood) => {
-    stubMatchMedia(false);
-    const { container } = render(<Mascot mood={mood} />);
-    expect(container.querySelector('[data-part="wave"]')).not.toBeNull();
-  });
-
-  it.each([
-    ["busy", false],
-    ["needs-you", false],
-    ["done", false],
-    ["off", false],
-    ["busy", true],
-    ["off", true],
-  ] as const)(
-    "keeps every %s layer at its own size inside a button (reduce motion %s)",
-    (mood, reduce) => {
-      stubMatchMedia(reduce);
-      const { container } = render(<Mascot mood={mood} />);
-      const svgs = [...container.querySelectorAll("svg")];
-      expect(svgs.length).toBeGreaterThan(0);
-      for (const svg of svgs)
-        expect(svg.getAttribute("class") ?? "").toMatch(/(^|\s)size-\[22px\]/);
+describe("Skim", () => {
+  it.each(["busy", "needs-you", "idle", "done", "sleeping", "off", "error"] as const)(
+    "renders the %s pose at pill size",
+    (mood) => {
+      const { container } = render(<Mascot mood={mood} surface="pill" />);
+      expect(container.firstElementChild?.getAttribute("data-mood")).toBe(mood);
+      expect(container.firstElementChild?.getAttribute("width")).toBe("28");
+      expect(container.firstElementChild?.getAttribute("aria-hidden")).toBe("true");
+      expect(container.querySelector("[data-gesture]")).toBeNull();
     },
   );
-
-  it("does not animate on first mount", () => {
-    stubMatchMedia(false);
-    const { container } = render(<Mascot mood="busy" />);
-    const svg = container.querySelector("svg") as SVGElement;
-    expect(["", "1"]).toContain(svg.style.opacity);
+  it.each(SKIM_FINISHES)("draws the %s finish", (finish) => {
+    const { container } = render(<Mascot mood="idle" finish={finish} size={42} />);
+    expect(container.firstElementChild?.getAttribute("data-finish")).toBe(finish);
   });
-
-  it("keeps the same element when the mood is unchanged", () => {
-    stubMatchMedia(false);
-    const { container, rerender } = render(<Mascot mood="busy" />);
-    const first = container.querySelector("svg");
-    rerender(<Mascot mood="busy" />);
-    expect(container.querySelector("svg")).toBe(first);
+  it("keeps the drawing across identical polls and shows a single sleeping character at 52 px", () => {
+    const renderSleep = () => <Mascot surface="empty" size={52} mood="sleeping" />;
+    const { container, rerender } = render(renderSleep());
+    const svg = container.firstChild;
+    rerender(renderSleep());
+    expect(container.firstChild).toBe(svg);
+    expect(container.querySelectorAll("svg")).toHaveLength(1);
+    expect(container.firstElementChild?.getAttribute("width")).toBe("52");
   });
-
-  it("swaps to the new mood's drawing when the mood changes", async () => {
-    stubMatchMedia(false);
-    withoutWebAnimations();
-    const { container, rerender } = render(<Mascot mood="busy" />);
-    rerender(<Mascot mood="needs-you" />);
-    expect(container.querySelector('[data-part="alert"]')).not.toBeNull();
+  it("uses the still setting to stop both swim layers", () => {
+    const content = (still: boolean) => (
+      <SkimContext.Provider
+        value={{
+          mood: "busy",
+          preferences: { ...DEFAULT_SKIM, still },
+          cue: null,
+          greet: () => undefined,
+        }}
+      >
+        <Mascot mood="busy" surface="pill" />
+      </SkimContext.Provider>
+    );
+    const { container, rerender } = render(content(false));
+    expect(container.querySelector(".loop-bob")).not.toBeNull();
+    expect(container.querySelector(".loop-ripple")).not.toBeNull();
+    rerender(content(true));
+    expect(container.querySelector(".loop-bob,.loop-ripple")).toBeNull();
   });
-
-  it("swaps instantly with Reduce Motion on", () => {
-    stubMatchMedia(true);
-    const { container, rerender } = render(<Mascot mood="busy" />);
-    act(() => {
-      rerender(<Mascot mood="needs-you" />);
-    });
-    const slot = container.querySelector('[data-slot="mascot"]') as HTMLElement;
-    expect(slot.querySelectorAll("svg")).toHaveLength(1);
-    expect(slot.querySelector('[data-part="alert"]')).not.toBeNull();
-    expect(slot.querySelector("svg")?.getAttribute("style")).toBeNull();
-  });
-
-  it("swaps instantly after Reduce Motion turns on while running", () => {
-    const change = stubMatchMedia(false);
-    const { container, rerender } = render(<Mascot mood="busy" />);
-    act(() => change(true));
-    rerender(<Mascot mood="needs-you" />);
-    const slot = container.querySelector('[data-slot="mascot"]') as HTMLElement;
-    expect(slot.querySelectorAll("svg")).toHaveLength(1);
-    expect(slot.querySelector('[data-part="alert"]')).not.toBeNull();
-    expect(slot.querySelector("svg")?.getAttribute("style")).toBeNull();
-  });
-
-  it("bobs the fin and ripples the wave while busy", () => {
-    stubMatchMedia(false);
-    const { container } = render(<Mascot mood="busy" />);
-    expect(container.querySelector('[data-part="fin"].loop-bob')).not.toBeNull();
-    expect(
-      container.querySelector('[data-part="wave-clip"] [data-part="wave"].loop-ripple'),
-    ).not.toBeNull();
-  });
-
-  it.each(["needs-you", "done", "off"] as const)("is still when %s", (mood) => {
-    stubMatchMedia(false);
-    const { container } = render(<Mascot mood={mood} />);
-    expect(container.querySelector(".loop-bob")).toBeNull();
-    expect(container.querySelector(".loop-ripple")).toBeNull();
+  it("removes the artwork when disabled", () => {
+    const mood: Mood = "error";
+    const { container } = render(
+      <SkimContext.Provider
+        value={{
+          mood,
+          preferences: { ...DEFAULT_SKIM, enabled: false },
+          cue: null,
+          greet: () => undefined,
+        }}
+      >
+        <Mascot mood={mood} />
+      </SkimContext.Provider>,
+    );
+    expect(container.firstChild).toBeNull();
   });
 });

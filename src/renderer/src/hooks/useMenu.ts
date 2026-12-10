@@ -26,7 +26,12 @@ export function keepForAgent(
 export function useMenu(agent: AgentRow | null, enabled: boolean): MenuControl {
   const trpc = useTRPC();
   const queryClient = useQueryClient();
-  const active = enabled && agent !== null && agent.menu;
+  const active =
+    enabled &&
+    agent !== null &&
+    agent.terminal !== null &&
+    agent.state !== "rate-limited" &&
+    agent.menu;
   const query = useQuery(
     trpc.agents.menu.queryOptions(active ? { key: agent.key, at: agent.updatedAt } : skipToken, {
       placeholderData: keepForAgent(agent?.key ?? null),
@@ -40,6 +45,8 @@ export function useMenu(agent: AgentRow | null, enabled: boolean): MenuControl {
       if (key === null) {
         return { ok: false, reason: "failed", message: "That agent is no longer in Orca" };
       }
+      if (!active)
+        return { ok: false, reason: "changed", message: "This menu is no longer available." };
       try {
         return await mutateAsync({ key, option, signature });
       } catch (error) {
@@ -49,7 +56,7 @@ export function useMenu(agent: AgentRow | null, enabled: boolean): MenuControl {
         await queryClient.invalidateQueries({ queryKey: trpc.agents.menu.pathKey() });
       }
     },
-    [key, mutateAsync, queryClient, trpc],
+    [active, key, mutateAsync, queryClient, trpc],
   );
   let view: MenuView;
   if (!enabled) view = { status: "off" };

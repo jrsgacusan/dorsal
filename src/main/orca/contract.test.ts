@@ -9,7 +9,12 @@ import {
   type PsResult,
 } from "./index";
 
-const ALLOWED_PREFIXES = [["status"], ["worktree", "ps"], ["agent", "list"]];
+const ALLOWED_PREFIXES = [
+  ["status"],
+  ["worktree", "ps"],
+  ["agent", "list"],
+  ["account", "list", "--agent", "claude", "--json"],
+];
 
 type Runner = ReturnType<typeof createOrcaRunner>;
 
@@ -84,6 +89,29 @@ describe.skipIf(process.env["ORCA_CONTRACT"] !== "1")("Orca contract", () => {
     for (const key of Object.keys(ORCA_COMMANDS) as OrcaCommand[]) {
       const result = await runner.run(key);
       expect(result, key).toMatchObject({ ok: true });
+    }
+  });
+
+  it("reads worktree-scoped terminal identities without switching panes", async (ctx) => {
+    if (unavailable) ctx.skip(unavailable);
+    const ps = await runner.run("ps");
+    if (!ps.ok) throw new Error(ps.message);
+    const worktree = ps.result.worktrees.find(
+      (row) => row.hostId === "local" && row.worktreeId && row.agents.length,
+    );
+    if (!worktree?.worktreeId) return ctx.skip("No local worktree with agents");
+    const listed = await runner.listTerminals(worktree.worktreeId);
+    if (!listed.ok) throw new Error(listed.message);
+    for (const terminal of listed.result.terminals) {
+      expect(terminal.worktreeId).toBe(worktree.worktreeId);
+      if (
+        terminal.connected &&
+        terminal.orphaned === false &&
+        terminal.executionHostId === "local"
+      ) {
+        expect(terminal.tabId).toEqual(expect.any(String));
+        expect(terminal.leafId).toEqual(expect.any(String));
+      }
     }
   });
 

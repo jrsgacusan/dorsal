@@ -2,6 +2,7 @@ export const ORCA_COMMANDS = {
   status: ["status", "--json"],
   ps: ["worktree", "ps", "--agent-wait", "--json"],
   agents: ["agent", "list", "--json"],
+  claudeAccounts: ["account", "list", "--agent", "claude", "--json"],
 } as const;
 
 export type OrcaCommand = keyof typeof ORCA_COMMANDS;
@@ -18,6 +19,10 @@ export function agentShowArgs(sessionId: string): readonly string[] {
 
 export function switchTerminalArgs(handle: string): readonly string[] {
   return ["terminal", "switch", "--terminal", handle, "--json"];
+}
+
+export function terminalListArgs(worktreeId: string): readonly string[] {
+  return ["terminal", "list", "--worktree", worktreeId, "--json"];
 }
 
 export function renameTerminalArgs(handle: string, title: string): readonly string[] {

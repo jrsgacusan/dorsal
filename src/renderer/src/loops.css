@@ -9,7 +9,7 @@
     transform: translateY(0);
   }
   to {
-    transform: translateY(-1.1px);
+    transform: translateY(-2.2px);
   }
 }
 
@@ -18,7 +18,7 @@
     transform: translateX(0);
   }
   to {
-    transform: translateX(8.8px);
+    transform: translateX(16px);
   }
 }
 

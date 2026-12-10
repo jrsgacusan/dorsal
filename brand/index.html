@@ -1,0 +1,706 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <meta name="color-scheme" content="dark" />
+    <title>Asset library · Dorsal Brand Studio</title>
+    <link rel="icon" href="favicon.svg" />
+    <style>
+      * {
+        box-sizing: border-box;
+      }
+      body {
+        margin: 0;
+        background: #10171b;
+        color: #f3f2e8;
+        font:
+          15px/1.45 -apple-system,
+          BlinkMacSystemFont,
+          "Inter",
+          Arial,
+          sans-serif;
+        -webkit-font-smoothing: antialiased;
+      }
+      a {
+        color: inherit;
+        text-decoration: none;
+      }
+      a:hover {
+        text-decoration: underline;
+        text-underline-offset: 3px;
+      }
+      a:focus-visible {
+        outline: 3px solid #ff9f78;
+        outline-offset: 4px;
+      }
+      .shell {
+        max-width: 1320px;
+        margin: auto;
+        padding: 0 clamp(20px, 4.6vw, 74px);
+      }
+      header {
+        border-bottom: 1px solid #37434a;
+      }
+      .nav {
+        height: 70px;
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+      }
+      .home {
+        display: flex;
+        align-items: center;
+        gap: 18px;
+      }
+      .home img {
+        height: 31px;
+        width: auto;
+      }
+      .home span {
+        border-left: 1px solid #46545a;
+        padding-left: 16px;
+        font-size: 13px;
+        color: #acbdc4;
+      }
+      .nav-link {
+        font-size: 13px;
+      }
+      .nav-link span,
+      .intro a span {
+        color: #ffa178;
+        margin-left: 6px;
+      }
+      .intro {
+        margin: 38px 0 26px;
+        display: flex;
+        align-items: end;
+        justify-content: space-between;
+        gap: 20px;
+      }
+      h1,
+      h2,
+      h3,
+      p,
+      figure {
+        margin: 0;
+      }
+      h1 {
+        font-size: clamp(44px, 5.7vw, 78px);
+        line-height: 1;
+        letter-spacing: -0.074em;
+        font-weight: 610;
+      }
+      h1 em {
+        color: #ff9b70;
+        font-family: Georgia, serif;
+        font-weight: normal;
+      }
+      .intro p {
+        margin-top: 12px;
+        color: #afbdc4;
+      }
+      .sections {
+        display: flex;
+        gap: 15px;
+        flex-wrap: wrap;
+        margin: 0 0 22px;
+        font:
+          12px ui-monospace,
+          Menlo,
+          monospace;
+        color: #ccd4d2;
+      }
+      .sections a {
+        padding: 4px 0;
+        border-bottom: 1px solid #607178;
+      }
+      .block {
+        scroll-margin-top: 16px;
+        margin-bottom: 34px;
+      }
+      .title {
+        display: flex;
+        justify-content: space-between;
+        gap: 10px;
+        align-items: center;
+        margin-bottom: 12px;
+      }
+      h2 {
+        font-size: 24px;
+        letter-spacing: -0.05em;
+      }
+      .label,
+      .sub {
+        font-size: 12px;
+        color: #adbdc4;
+      }
+      .plate,
+      .tile {
+        border: 1px solid #3b494e;
+        border-radius: 14px;
+        background: #182226;
+        overflow: hidden;
+      }
+      .plate {
+        padding: 14px;
+      }
+      .identity {
+        display: grid;
+        grid-template-columns: minmax(0, 1.55fr) minmax(260px, 0.9fr);
+        gap: 14px;
+      }
+      .lineup {
+        min-height: 230px;
+        display: flex;
+        align-items: end;
+        justify-content: space-around;
+        gap: 4px;
+        padding: 20px 5px 14px;
+        background: radial-gradient(ellipse at 30% 20%, #304952, #213137 70%);
+        border-radius: 7px;
+      }
+      .size {
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: flex-end;
+        gap: 10px;
+        font:
+          11px ui-monospace,
+          monospace;
+      }
+      .size img {
+        display: block;
+        height: auto;
+        max-width: 100%;
+      }
+      .size:nth-child(1) {
+        width: 35%;
+      }
+      .size:nth-child(2) {
+        width: 24%;
+      }
+      .size:nth-child(3) {
+        width: 17%;
+      }
+      .size:nth-child(4) {
+        width: 9%;
+      }
+      .size:nth-child(5) {
+        width: 8%;
+      }
+      .cap {
+        display: flex;
+        justify-content: space-between;
+        gap: 10px;
+        align-items: center;
+        padding: 13px 2px 1px;
+      }
+      .cap h3 {
+        font-size: 15px;
+        letter-spacing: -0.02em;
+      }
+      .links {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        flex-wrap: wrap;
+      }
+      .links a {
+        font:
+          11px ui-monospace,
+          Menlo,
+          monospace;
+        color: #cfdbdb;
+        border-bottom: 1px solid #536970;
+      }
+      .mascot-art {
+        min-height: 230px;
+        display: grid;
+        place-items: center;
+        background: radial-gradient(ellipse at 58% 36%, #577783, #304752);
+        border-radius: 7px;
+      }
+      .mascot-art img {
+        width: 170px;
+      }
+      .duo {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 14px;
+      }
+      .menu-sample {
+        padding: 14px 18px;
+        display: flex;
+        gap: 16px;
+        justify-content: flex-end;
+        align-items: center;
+        font-size: 13px;
+        font-weight: 600;
+      }
+      .menu-sample img {
+        width: 18px;
+        height: 18px;
+      }
+      .menu-sample.light {
+        background: #d9e0e2;
+        color: #1a2429;
+        border-radius: 6px 6px 0 0;
+      }
+      .menu-sample.dark {
+        background: #26333c;
+        color: #e7edef;
+        border-radius: 0 0 6px 6px;
+      }
+      .menu-sample.dark img {
+        filter: invert(1);
+      }
+      .mini-art {
+        height: 94px;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        gap: 20px;
+        background: #26373e;
+        border-radius: 6px;
+      }
+      .mini-art img {
+        width: 45px;
+        height: 45px;
+      }
+      .mini-art img:last-child {
+        width: 16px;
+        height: 16px;
+      }
+      .words {
+        display: grid;
+        grid-template-columns: repeat(4, minmax(0, 1fr));
+        gap: 14px;
+      }
+      .word {
+        height: 116px;
+        display: grid;
+        place-items: center;
+        border-radius: 6px;
+      }
+      .word.dark {
+        background: #173040;
+      }
+      .word.light {
+        background: #eee9d8;
+      }
+      .word img {
+        max-width: 82%;
+        max-height: 47px;
+      }
+      .install {
+        display: grid;
+        grid-template-columns: minmax(0, 1.65fr) minmax(250px, 0.85fr);
+        gap: 14px;
+      }
+      .finder {
+        position: relative;
+        overflow: hidden;
+        border-radius: 6px;
+        isolation: isolate;
+      }
+      .finder > img {
+        width: 100%;
+        display: block;
+      }
+      .item {
+        position: absolute;
+        top: 63.5%;
+        width: 24%;
+        display: grid;
+        justify-items: center;
+        transform: translate(-50%, -50%);
+      }
+      .item.app {
+        left: 27.58%;
+      }
+      .item.alias {
+        left: 72.42%;
+      }
+      .item img,
+      .item svg {
+        width: 50%;
+        height: auto;
+        display: block;
+      }
+      .item span {
+        position: absolute;
+        top: 100%;
+        font:
+          600 clamp(8px, 1.05vw, 14px) -apple-system,
+          BlinkMacSystemFont,
+          sans-serif;
+        text-shadow: 0 1px 3px #07161f;
+      }
+      .extras {
+        display: grid;
+        gap: 14px;
+      }
+      .volume,
+      .badge {
+        display: grid;
+        place-items: center;
+        background: #304249;
+        border-radius: 6px;
+        min-height: 108px;
+      }
+      .volume img {
+        height: 100px;
+      }
+      .badge {
+        background: #e9e5d4;
+      }
+      .badge img {
+        width: min(76%, 238px);
+      }
+      .og {
+        display: block;
+        max-width: 970px;
+        margin: auto;
+        background: #132c3b;
+        border-radius: 7px;
+        overflow: hidden;
+      }
+      .og img {
+        display: block;
+        width: 100%;
+      }
+      .poster {
+        background: #1e3038;
+      }
+      footer {
+        padding: 18px 0 40px;
+        border-top: 1px solid #35464f;
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 16px;
+        color: #bcc9c9;
+        font-size: 12px;
+      }
+      footer img {
+        width: 88px;
+      }
+      @media (max-width: 860px) {
+        .words {
+          grid-template-columns: repeat(2, minmax(0, 1fr));
+        }
+        .install {
+          grid-template-columns: minmax(0, 1.5fr) minmax(190px, 0.8fr);
+        }
+        .cap {
+          align-items: start;
+          flex-wrap: wrap;
+        }
+        .lineup,
+        .mascot-art {
+          min-height: 190px;
+        }
+      }
+      @media (max-width: 620px) {
+        .nav {
+          height: 56px;
+        }
+        .home span {
+          display: none;
+        }
+        .intro {
+          margin: 25px 0 17px;
+        }
+        .intro p {
+          font-size: 14px;
+        }
+        .identity,
+        .install,
+        .duo {
+          grid-template-columns: 1fr;
+        }
+        .mascot-art {
+          min-height: 139px;
+        }
+        .mascot-art img {
+          width: 133px;
+        }
+        .lineup {
+          min-height: 150px;
+        }
+        .words {
+          gap: 8px;
+        }
+        .plate {
+          padding: 9px;
+        }
+        .word {
+          height: 82px;
+        }
+        .extras {
+          grid-template-columns: 1fr 1fr;
+        }
+        .volume,
+        .badge {
+          min-height: 83px;
+        }
+        .volume img {
+          height: 72px;
+        }
+        .badge img {
+          width: 94%;
+        }
+        .sections {
+          gap: 13px;
+        }
+        .title h2 {
+          font-size: 22px;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <header>
+      <nav class="nav shell" aria-label="Brand studio">
+        <a class="home" href="index.html"
+          ><img src="lockup-light.svg" alt="Dorsal" /><span>Brand studio</span></a
+        ><a class="nav-link" href="mascot.html">Meet Skim <span aria-hidden="true">↗</span></a>
+      </nav>
+    </header>
+    <main class="shell">
+      <div class="intro">
+        <div>
+          <h1>Asset <em>library.</em></h1>
+          <p>Dorsal’s marks, macOS icons, and installer artwork.</p>
+        </div>
+      </div>
+      <nav class="sections" aria-label="Asset categories">
+        <a href="#icons">App icons</a><a href="#marks">Wordmarks</a
+        ><a href="#installer">Installer</a><a href="#social">Social card</a>
+      </nav>
+      <section class="block" id="icons">
+        <div class="title">
+          <h2>App icons</h2>
+          <span class="label">macOS</span>
+        </div>
+        <div class="identity">
+          <article class="plate">
+            <div class="lineup">
+              <a class="size" href="../build/icon.png"
+                ><img
+                  src="../build/icon.png"
+                  width="210"
+                  alt="Primary app icon at 1024 pixels"
+                /><span>1024</span></a
+              ><a class="size" href="icon-512.png"
+                ><img src="icon-512.png" width="145" alt="App icon at 512 pixels" /><span
+                  >512</span
+                ></a
+              ><a class="size" href="icon-128.png"
+                ><img src="icon-128.png" width="128" alt="App icon at 128 pixels" /><span
+                  >128</span
+                ></a
+              ><a class="size" href="icon-32.png"
+                ><img src="icon-32.png" width="32" alt="App icon at 32 pixels" /><span>32</span></a
+              ><a class="size" href="icon-16.png"
+                ><img src="icon-16.png" width="16" alt="App icon at 16 pixels" /><span>16</span></a
+              >
+            </div>
+            <div class="cap">
+              <h3>Primary icon</h3>
+              <div class="links">
+                <a href="../build/icon.svg">SVG</a><a href="../build/icon.png">PNG</a>
+              </div>
+            </div>
+          </article>
+          <article class="plate">
+            <a href="mascot.html" class="mascot-art"
+              ><img src="icon-mascot.svg" alt="Skim mascot icon. Open the live demo."
+            /></a>
+            <div class="cap">
+              <h3>Skim edition</h3>
+              <div class="links">
+                <a href="icon-mascot.svg">SVG</a><a href="icon-mascot.png">PNG</a>
+              </div>
+            </div>
+          </article>
+        </div>
+      </section>
+      <section class="block">
+        <div class="title"><h2>Small marks</h2></div>
+        <div class="duo">
+          <article class="plate">
+            <div class="menu-sample light">
+              <img
+                src="../resources/trayTemplate.png"
+                alt="Black tray template at 18 pixels"
+              /><span>Dorsal</span><time>Thu 9:41</time>
+            </div>
+            <div class="menu-sample dark">
+              <img
+                src="../resources/trayTemplate@2x.png"
+                alt="White tray template at 18 pixels"
+              /><span>Dorsal</span><time>Thu 9:41</time>
+            </div>
+            <div class="cap">
+              <h3>Menu bar template</h3>
+              <div class="links">
+                <a href="../resources/trayTemplate.svg">SVG</a
+                ><a href="../resources/trayTemplate.png">1× PNG</a
+                ><a href="../resources/trayTemplate@2x.png">2× PNG</a>
+              </div>
+            </div>
+          </article>
+          <article class="plate">
+            <div class="mini-art">
+              <img src="favicon.svg" alt="Dorsal favicon" /><img
+                src="favicon.svg"
+                alt="Favicon at tab size"
+              />
+            </div>
+            <div class="cap">
+              <h3>Favicon</h3>
+              <div class="links"><a href="favicon.svg">SVG</a><a href="favicon.png">PNG</a></div>
+            </div>
+          </article>
+        </div>
+      </section>
+      <section class="block" id="marks">
+        <div class="title"><h2>Wordmarks</h2></div>
+        <div class="words">
+          <article class="plate">
+            <div class="word dark"><img src="lockup-light.svg" alt="Light lockup" /></div>
+            <div class="cap">
+              <h3>Light lockup</h3>
+              <div class="links">
+                <a href="lockup-light.svg">SVG</a><a href="lockup-light.png">PNG</a>
+              </div>
+            </div>
+          </article>
+          <article class="plate">
+            <div class="word dark"><img src="wordmark-light.svg" alt="Light wordmark" /></div>
+            <div class="cap">
+              <h3>Light wordmark</h3>
+              <div class="links">
+                <a href="wordmark-light.svg">SVG</a><a href="wordmark-light.png">PNG</a>
+              </div>
+            </div>
+          </article>
+          <article class="plate">
+            <div class="word light"><img src="lockup-dark.svg" alt="Dark lockup" /></div>
+            <div class="cap">
+              <h3>Dark lockup</h3>
+              <div class="links">
+                <a href="lockup-dark.svg">SVG</a><a href="lockup-dark.png">PNG</a>
+              </div>
+            </div>
+          </article>
+          <article class="plate">
+            <div class="word light"><img src="wordmark-dark.svg" alt="Dark wordmark" /></div>
+            <div class="cap">
+              <h3>Dark wordmark</h3>
+              <div class="links">
+                <a href="wordmark-dark.svg">SVG</a><a href="wordmark-dark.png">PNG</a>
+              </div>
+            </div>
+          </article>
+        </div>
+      </section>
+      <section class="block" id="installer">
+        <div class="title">
+          <h2>Installer</h2>
+          <span class="label">660 × 400 window</span>
+        </div>
+        <div class="install">
+          <article class="plate">
+            <div class="finder">
+              <img src="dmg-background.svg" alt="Dorsal disk image background" />
+              <div class="item app"><img src="../build/icon.svg" alt="" /><span>Dorsal</span></div>
+              <div class="item alias">
+                <svg viewBox="0 0 100 100" aria-hidden="true">
+                  <defs>
+                    <linearGradient id="folder" x2="0" y2="1">
+                      <stop stop-color="#8edbff" />
+                      <stop offset="1" stop-color="#458ac8" />
+                    </linearGradient>
+                  </defs>
+                  <path
+                    d="M8 28q0-6 6-6h24l7 6h41q7 0 7 7v39q0 7-7 7H15q-7 0-7-7Z"
+                    fill="#5aa5cf"
+                  />
+                  <rect x="8" y="33" width="85" height="48" rx="7" fill="url(#folder)" />
+                  <path
+                    d="m40 67 13-25m12 25L52 43m-17 18h32"
+                    fill="none"
+                    stroke="#2e6798"
+                    stroke-width="4"
+                    stroke-linecap="round"
+                  />
+                  <circle cx="18" cy="77" r="12" fill="#e9f6ff" />
+                  <path
+                    d="M12 82q0-10 9-10m-4-3 6 3-4 6"
+                    stroke="#243746"
+                    stroke-width="3"
+                    fill="none"
+                    stroke-linecap="round"
+                  /></svg
+                ><span>Applications</span>
+              </div>
+            </div>
+            <div class="cap">
+              <h3>Disk image background</h3>
+              <div class="links">
+                <a href="dmg-background.svg">SVG</a><a href="dmg-background.png">1× PNG</a
+                ><a href="dmg-background@2x.png">2× PNG</a>
+              </div>
+            </div>
+          </article>
+          <div class="extras">
+            <article class="plate">
+              <div class="volume"><img src="volume-icon.svg" alt="Dorsal installer volume" /></div>
+              <div class="cap">
+                <h3>Volume icon</h3>
+                <div class="links">
+                  <a href="volume-icon.svg">SVG</a><a href="volume-icon.png">PNG</a>
+                </div>
+              </div>
+            </article>
+            <article class="plate">
+              <div class="badge"><img src="download-macos.svg" alt="Download for macOS" /></div>
+              <div class="cap">
+                <h3>Download badge</h3>
+                <div class="links">
+                  <a href="download-macos.svg">SVG</a><a href="download-macos.png">PNG</a>
+                </div>
+              </div>
+            </article>
+          </div>
+        </div>
+      </section>
+      <section class="block" id="social">
+        <div class="title">
+          <h2>Social card</h2>
+          <span class="label">1200 × 630</span>
+        </div>
+        <article class="plate poster">
+          <a class="og" href="social-card.svg"
+            ><img src="social-card.svg" alt="Your agents, in sight. Skim beside the Dorsal mark."
+          /></a>
+          <div class="cap">
+            <h3>Open Graph artwork</h3>
+            <div class="links">
+              <a href="social-card.svg">SVG</a><a href="social-card.png">PNG</a>
+            </div>
+          </div>
+        </article>
+      </section>
+      <footer>
+        <img src="lockup-light.svg" alt="Dorsal" /><a href="mascot.html"
+          >Open Skim’s motion studio ↗</a
+        >
+      </footer>
+    </main>
+  </body>
+</html>

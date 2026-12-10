@@ -10,6 +10,7 @@ import { MessagePreview } from "@/components/MessagePreview";
 import { plainText } from "@/lib/plainText";
 import { relativeTime } from "@/lib/relativeTime";
 import type { ReplyStore } from "@/lib/replies";
+import { orcaOpenTarget } from "@/lib/summary";
 
 export function Nudge({
   agent,
@@ -37,15 +38,16 @@ export function Nudge({
   const inFlight = useRef(false);
   const preview = useMemo(() => plainText(agent.lastMessage), [agent.lastMessage]);
   const terminal = agent.terminal;
+  const openTarget = orcaOpenTarget(agent);
   const menu = agent.menu;
 
   async function open() {
-    if (!terminal || inFlight.current) return;
+    if (!openTarget || inFlight.current) return;
     inFlight.current = true;
     setOpening((current) => ({ ...current, pending: true }));
     let error: string | null = null;
     try {
-      const result = await onOpen(terminal);
+      const result = await onOpen(openTarget);
       if (!result.ok) error = result.message;
     } catch (thrown) {
       error = thrown instanceof Error ? thrown.message : "Unknown error";
@@ -54,12 +56,13 @@ export function Nudge({
     setOpening({ pending: false, error });
   }
 
+  if (agent.state !== "needs-you") return null;
   const place = [agent.repo, agent.worktree].filter(Boolean).join(" · ");
   const time = relativeTime(agent.updatedAt, now);
   return (
     <section aria-label="Dorsal nudge" className="relative mx-auto w-[380px] text-text-1">
       <header className="flex h-11 items-center gap-2 px-3 text-[12.5px] font-medium">
-        <Mascot mood="needs-you" />
+        <Mascot mood="needs-you" surface="nudge" />
         <Badge count={count} />
         <span className="text-amber">{count === 1 ? "needs you" : "need you"}</span>
         <Button
@@ -98,7 +101,7 @@ export function Nudge({
                 </p>
                 <Button
                   size="sm"
-                  disabled={opening.pending || !terminal}
+                  disabled={opening.pending || !openTarget}
                   aria-busy={opening.pending || undefined}
                   onClick={() => void open()}
                   className="bg-primary text-[12px] text-primary-foreground hover:bg-primary/85"
@@ -107,7 +110,7 @@ export function Nudge({
                   Answer in Orca
                 </Button>
               </div>
-            ) : (
+            ) : terminal ? (
               <ReplyBox
                 agentKey={agent.key}
                 title={agent.title}
@@ -115,9 +118,9 @@ export function Nudge({
                 keyboard={keyboard}
                 hint="Enter sends to this agent"
                 receipt
-                onAnswer={terminal ? () => void open() : undefined}
+                onAnswer={() => void open()}
               />
-            )}
+            ) : null}
             {opening.error && (
               <p role="alert" className="m-0 mt-1 text-[12px] text-amber">
                 Couldn't open in Orca: {opening.error}
@@ -133,7 +136,7 @@ export function Nudge({
             >
               Show in list
             </Button>
-            {terminal && !menu && (
+            {openTarget && !menu && (
               <Button
                 variant="ghost"
                 size="xs"

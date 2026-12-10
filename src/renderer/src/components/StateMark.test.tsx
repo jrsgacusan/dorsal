@@ -1,15 +1,10 @@
 import { act, cleanup, render, waitFor } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { MotionConfig } from "motion/react";
-import { StateMark, type MarkKind } from "./StateMark";
+import { useJavaScriptAnimations } from "../test/motion";
+import { StateMark, markKind, type MarkKind } from "./StateMark";
 
-let savedAnimate: PropertyDescriptor | undefined;
-
-function withoutWebAnimations() {
-  savedAnimate = Object.getOwnPropertyDescriptor(Element.prototype, "animate");
-  vi.stubGlobal("Animation", undefined);
-  Object.defineProperty(Element.prototype, "animate", { value: undefined, configurable: true });
-}
+useJavaScriptAnimations();
 
 function stubMatchMedia(matches: boolean) {
   const query = {
@@ -25,9 +20,6 @@ function stubMatchMedia(matches: boolean) {
 
 afterEach(() => {
   cleanup();
-  if (savedAnimate) Object.defineProperty(Element.prototype, "animate", savedAnimate);
-  else Reflect.deleteProperty(Element.prototype, "animate");
-  savedAnimate = undefined;
   vi.unstubAllGlobals();
 });
 
@@ -37,9 +29,12 @@ describe("StateMark", () => {
     const { container, unmount } = render(<StateMark kind="working" />);
     const arc = container.querySelector('[data-part="arc"]');
     expect(arc?.classList.contains("loop-spin")).toBe(true);
+    expect(container.querySelector('[data-mark="working"] circle')?.getAttribute("opacity")).toBe(
+      "0.35",
+    );
     expect(container.querySelectorAll(".loop-spin")).toHaveLength(1);
     unmount();
-    for (const kind of ["needs-you", "done", "your-turn", "failed"] as MarkKind[]) {
+    for (const kind of ["needs-you", "done", "your-turn", "rate-limited", "failed"] as MarkKind[]) {
       const view = render(<StateMark kind={kind} />);
       expect(view.container.querySelector(".loop-spin")).toBeNull();
       view.unmount();
@@ -55,7 +50,6 @@ describe("StateMark", () => {
 
   it("keeps only the newest mark after quick changes", async () => {
     stubMatchMedia(false);
-    withoutWebAnimations();
     const { container, rerender } = render(<StateMark kind="working" />);
     await act(async () => {
       rerender(<StateMark kind="needs-you" />);
@@ -95,6 +89,11 @@ describe("StateMark", () => {
     await waitFor(() => expect(container.querySelector('[data-mark="working"]')).toBeNull());
     expect(container.querySelectorAll("[data-mark]")).toHaveLength(1);
     expect(container.querySelector('[data-mark="done"]')).not.toBeNull();
+  });
+
+  it("shows a failed mark for a failed agent", () => {
+    expect(markKind("done", true)).toBe("failed");
+    expect(markKind("rate-limited", true)).toBe("rate-limited");
   });
 
   it("keeps the caller's size class on the slot", () => {

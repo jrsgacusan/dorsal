@@ -92,6 +92,80 @@ describe("toAgentRows", () => {
     expect(rows[0]?.state).toBe("working");
   });
 
+  it("keeps a provider-limited agent's session, pane and reported reset message", () => {
+    expect(toAgentRows(loadPs("ps-rate-limit.json"))).toMatchObject([
+      {
+        key: "session-quota",
+        sessionId: "session-quota",
+        terminal: null,
+        openPane: { worktreeId: "repo-api::/work/api/quota", paneKey: "tab-quota:leaf-1" },
+        state: "done",
+        failed: true,
+        rateLimit: { message: "Usage limit reached. Resets at 4 PM." },
+        lastMessage: "Should I retry?",
+      },
+    ]);
+  });
+
+  it.each([undefined, null, "   ", { changed: true }])(
+    "retains a structured rate limit when its reset message is unavailable (%j)",
+    (message) => {
+      const ps = psWith({
+        state: "done",
+        mainAgent: { failure: { error: "rate_limit", message } },
+      });
+      expect(toAgentRows(ps)[0]?.rateLimit).toEqual({ message: null });
+    },
+  );
+
+  it.each([
+    { mainAgent: { outcome: "failure" } },
+    { mainAgent: { failure: { error: "authentication_error" } } },
+    { activity: { status: "failed" } },
+    { programStatus: { state: "error" } },
+  ])("honors explicit errors on completion without assuming a rate limit (%j)", (fields) => {
+    const [row] = toAgentRows(psWith({ state: "done", interrupted: false, ...fields }));
+    expect(row).toMatchObject({ state: "done", failed: true });
+    expect(row).not.toHaveProperty("rateLimit");
+  });
+
+  it("drops stale provider failures when the agent resumes", () => {
+    const ps = loadPs("ps-rate-limit.json");
+    const [row] = toAgentRows({
+      worktrees: ps.worktrees.map((worktree) => ({
+        ...worktree,
+        agents: worktree.agents.map((agent) => ({ ...agent, state: "working" })),
+      })),
+    });
+    expect(row).toMatchObject({ key: "session-quota", state: "working", failed: false });
+    expect(row).not.toHaveProperty("rateLimit");
+  });
+
+  it("does not revive a previous failure after a successful completion", () => {
+    const [row] = toAgentRows(
+      psWith({
+        state: "done",
+        mainAgent: { outcome: "success", failure: { error: "rate_limit" } },
+      }),
+    );
+    expect(row?.failed).toBe(false);
+    expect(row).not.toHaveProperty("rateLimit");
+  });
+
+  it("ignores malformed metadata and discussion of rate limits", () => {
+    const [row] = toAgentRows(
+      psWith({
+        state: "done",
+        mainAgent: { outcome: { code: "failure" }, failure: "rate_limit" },
+        programStatus: [],
+        activity: { title: "Rate limit handling", status: 429 },
+        lastAssistantMessage: "Should we handle rate_limit errors?",
+      }),
+    );
+    expect(row).toMatchObject({ state: "done", failed: false, title: "Rate limit handling" });
+    expect(row).not.toHaveProperty("rateLimit");
+  });
+
   it("parses missing optional fields", () => {
     const rows = toAgentRows(loadPs("ps-missing-optional.json"));
     expect(rows).toHaveLength(3);
@@ -210,6 +284,59 @@ describe("toAgentRows", () => {
       }),
     );
     expect(rows.map((row) => row.terminal)).toEqual([null, null]);
+  });
+
+  it("keeps pane-only navigation separate from terminal and session handles", () => {
+    const [row] = toAgentRows(
+      PsResultSchema.parse({
+        worktrees: [
+          {
+            hostId: "local",
+            worktreeId: "repo::/work/a project",
+            agents: [{ paneKey: "tab-1:leaf-2", state: "working" }],
+          },
+        ],
+      }),
+    );
+    expect(row).toMatchObject({
+      key: "tab-1:leaf-2",
+      openPane: { worktreeId: "repo::/work/a project", paneKey: "tab-1:leaf-2" },
+      sessionId: null,
+      terminal: null,
+    });
+  });
+
+  it.each([
+    { hostId: "remote" },
+    { hostId: undefined },
+    { worktreeId: " " },
+    { worktreeId: undefined },
+    { paneKey: "tab-only" },
+    { paneKey: "tab:" },
+    { paneKey: ":leaf" },
+    { paneKey: "tab:leaf:other" },
+    { paneKey: "tab: leaf" },
+    { paneKey: " " },
+    { paneKey: undefined },
+    { paneKey: 12 },
+    { address: "term_live" },
+  ])("omits an unusable or redundant pane locator (%j)", (overrides) => {
+    const { hostId, worktreeId, paneKey, address } = {
+      hostId: "local",
+      worktreeId: "workspace-a",
+      paneKey: "tab-1:leaf-1",
+      address: null,
+      ...overrides,
+    };
+    const ps = PsResultSchema.parse({
+      worktrees: [
+        { hostId, worktreeId, agents: [{ orcaSessionId: "session-a", paneKey, address }] },
+      ],
+    });
+    const [row] = toAgentRows(ps);
+    expect(row).toBeDefined();
+    expect(row).not.toHaveProperty("openPane");
+    expect(row?.terminal).toBe(address);
   });
 
   it("keys chat agents by orcaSessionId", () => {

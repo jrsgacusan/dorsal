@@ -1,15 +1,17 @@
-export type AgentState = "needs-you" | "your-turn" | "working" | "done";
+export type AgentState = "needs-you" | "your-turn" | "working" | "rate-limited" | "done";
 
 export type AgentRow = {
   key: string;
   state: AgentState;
   failed: boolean;
+  rateLimit?: { message: string | null; source?: "shared-account" };
   title: string;
   repo: string;
   worktree: string;
   lastMessage: string;
   updatedAt: number | null;
   terminal: string | null;
+  openPane?: { worktreeId: string; paneKey: string };
   sessionId: string | null;
   menu: boolean;
   agent: string;
@@ -70,7 +72,13 @@ export type CloseResult = { ok: true } | { ok: false; message: string };
 
 export type ReplyResult = { ok: true } | { ok: false; reason: "menu" | "failed"; message: string };
 
-export const GROUP_ORDER: readonly AgentState[] = ["needs-you", "your-turn", "working", "done"];
+export const GROUP_ORDER: readonly AgentState[] = [
+  "needs-you",
+  "your-turn",
+  "working",
+  "rate-limited",
+  "done",
+];
 
 export type GroupChange = {
   key: string;

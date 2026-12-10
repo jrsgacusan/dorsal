@@ -3,7 +3,6 @@ import { initTRPC } from "@trpc/server";
 import { z } from "zod";
 import type { EventEmitter } from "node:events";
 import type {
-  AgentRow,
   AgentsView,
   ChatView,
   CloseResult,
@@ -123,8 +122,10 @@ const MENU_UNCONFIRMED =
 const SETTLE_READS = 5;
 const SETTLE_MS = 150;
 
-function menuTerminal(row: AgentRow | undefined): string | null {
-  return row && row.menu && row.agent === "claude" && row.terminal ? row.terminal : null;
+function menuTerminal(view: AgentsView, key: string): string | null {
+  if (view.status !== "ready") return null;
+  const row = view.agents.find((agent) => agent.key === key);
+  return row?.menu && row.state !== "rate-limited" && row.agent === "claude" ? row.terminal : null;
 }
 
 const keyboardInput = z.object({ take: z.boolean() });
@@ -178,9 +179,15 @@ export function createAppRouter(deps: RouterDeps) {
         if (view.status !== "ready") {
           return { ok: false, message: "Orca isn't ready yet. Try again in a moment" };
         }
-        const known = view.agents.find((agent) => agent.terminal === input.terminal);
-        if (!known) return { ok: false, message: "That agent is no longer in Orca" };
-        const opened = await deps.orca.openTerminal(input.terminal);
+        const matches = view.agents.filter(
+          (agent) =>
+            agent.terminal === input.terminal || (agent.openPane && agent.key === input.terminal),
+        );
+        const [known] = matches;
+        const target = known?.terminal ?? known?.openPane;
+        if (matches.length !== 1 || !known || !target)
+          return { ok: false, message: "That agent is no longer in Orca" };
+        const opened = await deps.orca.openTerminal(target);
         if (!opened.ok) return { ok: false, message: opened.message };
         try {
           deps.seen.mark(
@@ -264,6 +271,13 @@ export function createAppRouter(deps: RouterDeps) {
         if (!known) {
           return { ok: false, reason: "failed", message: "That agent is no longer in Orca" };
         }
+        if (known.state === "rate-limited") {
+          return {
+            ok: false,
+            reason: "failed",
+            message: "This agent is rate limited. Try again after the limit resets",
+          };
+        }
         if (known.menu) {
           return { ok: false, reason: "menu", message: MENU_MESSAGE };
         }
@@ -280,10 +294,7 @@ export function createAppRouter(deps: RouterDeps) {
       }),
       menu: t.procedure.input(menuInput).query(async ({ input }): Promise<MenuView> => {
         if (!deps.menuSettings.get()) return { status: "off" };
-        const view = deps.poller.current();
-        if (view.status !== "ready") return { status: "none" };
-        const known = view.agents.find((agent) => agent.key === input.key);
-        const terminal = menuTerminal(known);
+        const terminal = menuTerminal(deps.poller.current(), input.key);
         if (!terminal) return { status: "none" };
         const screen = await deps.orca.readScreen(terminal);
         if (!screen.ok) return { status: "error", message: screen.message };
@@ -301,10 +312,8 @@ export function createAppRouter(deps: RouterDeps) {
           if (!deps.menuSettings.get()) {
             return { ok: false, reason: "off", message: "Menu answers are off" };
           }
-          const view = deps.poller.current();
-          if (view.status !== "ready") return changed;
-          const known = view.agents.find((agent) => agent.key === input.key);
-          const terminal = menuTerminal(known);
+          const currentTerminal = () => menuTerminal(deps.poller.current(), input.key);
+          const terminal = currentTerminal();
           if (!terminal) return changed;
           const before = await deps.orca.readScreen(terminal);
           if (!before.ok) return { ok: false, reason: "failed", message: before.message };
@@ -312,7 +321,8 @@ export function createAppRouter(deps: RouterDeps) {
           if (
             !menu ||
             menu.signature !== input.signature ||
-            !menu.options.some((option) => option.key === input.option)
+            !menu.options.some((option) => option.key === input.option) ||
+            currentTerminal() !== terminal
           ) {
             return changed;
           }
@@ -337,6 +347,7 @@ export function createAppRouter(deps: RouterDeps) {
             if (menu.cursor === input.option || latest !== input.option) {
               return { ok: false, reason: "changed", message: MENU_NO_KEY };
             }
+            if (currentTerminal() !== terminal) return unconfirmed;
             const entered = await deps.orca.sendEnter(terminal);
             if (!entered.ok) return unconfirmed;
             return { ok: true };

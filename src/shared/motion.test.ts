@@ -2,6 +2,14 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import {
+  SKIM_MOTION,
+  LOOP_BOB_S,
+  LOOP_RIPPLE_S,
+  LOOP_SHIMMER_S,
+  LOOP_SPIN_S,
+  LOOP_VARS,
+  STATE_POP,
+  STATE_POPOUT,
   CLOSE_MS,
   COLLAPSE_CONTENT_MS,
   COLLAPSE_LAND_MS,
@@ -12,18 +20,11 @@ import {
   FADE_OUT,
   FILLET_FADE_IN,
   INSTANT,
-  LOOP_BOB_S,
-  LOOP_RIPPLE_S,
-  LOOP_SHIMMER_S,
-  LOOP_SPIN_S,
-  LOOP_VARS,
   OPENING_MS,
   OPEN_MS,
   OPEN_SPRING,
   PILL_FADE_IN,
   ROW_STAGGER_S,
-  STATE_POP,
-  STATE_POPOUT,
   rowDelay,
 } from "./motion";
 
@@ -103,7 +104,16 @@ describe("loop settings", () => {
     expect(names.size).toBeGreaterThan(0);
     for (const name of names) expect(Object.keys(LOOP_VARS)).toContain(name);
   });
+});
 
+describe("finite motion settings", () => {
+  it("gives a new question one bounded double breach", () => {
+    expect(SKIM_MOTION.breach.duration).toBe(1.08);
+    expect(
+      SKIM_MOTION.breach.transform.filter((frame) => frame.includes("translateY(-")),
+    ).toHaveLength(2);
+    expect(SKIM_MOTION.breach.transform.at(-1)).toBe("none");
+  });
   it("lands the collapse at 60 to 70% of the open", () => {
     const ratio = COLLAPSE_LAND_MS / OPENING_MS;
     expect(ratio).toBeGreaterThanOrEqual(0.6);

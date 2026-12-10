@@ -141,6 +141,22 @@ describe("Nudge", () => {
     expect(screen.queryByRole("button", { name: "Show in Orca" })).toBeNull();
   });
 
+  it("opens a pane-only nudge without offering terminal writes", async () => {
+    const { onOpen } = mount(1, undefined, undefined, {
+      agent: { ...agent, terminal: null, openPane: { worktreeId: "wt", paneKey: "pane" } },
+    });
+    expect(screen.queryByRole("textbox")).toBeNull();
+    await act(async () => {
+      fireEvent.click(screen.getByRole("button", { name: "Show in Orca" }));
+    });
+    expect(onOpen).toHaveBeenCalledWith(agent.key);
+  });
+
+  it("does not ask for an answer from a rate-limited agent", () => {
+    mount(1, undefined, undefined, { agent: { ...agent, state: "rate-limited", menu: true } });
+    expect(screen.queryByRole("region", { name: "Dorsal nudge" })).toBeNull();
+  });
+
   it("a menu agent shows Answer in Orca and no Show in Orca", () => {
     mount(1, undefined, undefined, { agent: { ...agent, menu: true } });
     expect(screen.getByRole("button", { name: "Answer in Orca" })).not.toBeNull();

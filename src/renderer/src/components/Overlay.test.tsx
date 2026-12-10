@@ -1,3 +1,4 @@
+import { useJavaScriptAnimations } from "../test/motion";
 import {
   act,
   cleanup,
@@ -10,6 +11,7 @@ import {
 import { MotionGlobalConfig } from "motion/react";
 import type { ComponentProps, ElementType, ReactElement } from "react";
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
+import { collapsedLayout } from "../../../main/overlay/placement";
 import type { AgentRow, AgentsView } from "../../../shared/agents";
 import type { Layout } from "../../../shared/layout";
 import {
@@ -26,8 +28,10 @@ import {
   OPEN_SPRING,
   PILL_FADE_IN,
   RELOCATE_DEADLINE_MS,
+  SKIM_MOTION,
 } from "../../../shared/motion";
 import { DEFAULT_APPEARANCE } from "../../../shared/theme";
+import { PULSE } from "@/lib/nudge";
 import { createReplyStore } from "@/lib/replies";
 import { Overlay } from "./Overlay";
 
@@ -36,7 +40,8 @@ const slotProps = vi.hoisted(() => new Map<string, Record<string, unknown>[]>())
 
 const pulseGate = vi.hoisted(() => ({
   hold: false,
-  started: 0,
+  start: vi.fn(),
+  cancel: vi.fn(),
   release: null as (() => void) | null,
 }));
 
@@ -67,12 +72,12 @@ vi.mock("motion/react", async (importOriginal) => {
       () =>
         ((element: Element, keyframes: Record<string, unknown>, options: unknown) => {
           if ("scale" in keyframes) {
-            pulseGate.started += 1;
+            pulseGate.start(element, keyframes, options);
             if (pulseGate.hold) {
               const held = new Promise<undefined>((resolve) => {
                 pulseGate.release = () => resolve(undefined);
               });
-              return Object.assign(held, { cancel: () => undefined, stop: () => undefined });
+              return Object.assign(held, { cancel: pulseGate.cancel, stop: () => undefined });
             }
           }
           return (animate as (...args: unknown[]) => unknown)(element, keyframes, options);
@@ -123,20 +128,25 @@ const NOTCH: Layout = {
 };
 const CAPSULE: Layout = { anchor: "corner", shape: "capsule", maxHeight: 944, notch: null };
 
+useJavaScriptAnimations();
+
 beforeAll(() => {
   MotionGlobalConfig.skipAnimations = true;
 });
 
 beforeEach(() => {
+  pulseGate.hold = false;
+  pulseGate.release = null;
+  pulseGate.start.mockClear();
+  pulseGate.cancel.mockClear();
+  sessionStorage.clear();
   slotProps.clear();
   shapeTransitions.length = 0;
 });
 
 afterEach(() => {
   cleanup();
-  pulseGate.hold = false;
-  pulseGate.started = 0;
-  pulseGate.release = null;
+  vi.unstubAllGlobals();
   vi.useRealTimers();
 });
 
@@ -167,6 +177,22 @@ function renderOverlay(props: Props = {}) {
   return render(
     <Overlay {...BASE} layout={TAB} view={view} setExpanded={() => undefined} {...props} />,
   );
+}
+
+function stubReduce(matches: boolean) {
+  const query = {
+    matches,
+    addEventListener: vi.fn(),
+    removeEventListener: vi.fn(),
+  };
+  vi.stubGlobal(
+    "matchMedia",
+    vi.fn(() => query),
+  );
+  return (next: boolean) => {
+    query.matches = next;
+    for (const [, listener] of query.addEventListener.mock.calls) listener({ matches: next });
+  };
 }
 
 function endTransition(element: Element, propertyName: string) {
@@ -214,6 +240,16 @@ function content() {
   const element = document.querySelector('[data-slot="content"]');
   if (!(element instanceof HTMLElement)) throw new Error("no content");
   return element;
+}
+
+function contentInset(element: Element) {
+  const wrapper = element.closest<HTMLElement>('[data-slot="content"]');
+  return Number.parseFloat(wrapper?.style.paddingTop ?? "");
+}
+
+function scrollHeightLimit(region: HTMLElement) {
+  const viewport = region.querySelector<HTMLElement>('[data-slot="scroll-viewport"]');
+  return Number.parseFloat(viewport?.style.maxHeight ?? "");
 }
 
 function sessionView(): AgentsView {
@@ -590,6 +626,43 @@ describe("Overlay", () => {
     fireEvent.click(screen.getByRole("button", { name: /Show agents/ }));
     const inset = container.querySelector('[data-slot="inset"]') as HTMLElement;
     expect(inset.className.split(" ")).toContain("px-2.5");
+  });
+
+  it.each([
+    { left: 540, right: 730, height: 24 },
+    { left: 670, right: 888, height: 42 },
+  ])("keeps the agent count below an off-center camera with a $height pt safe area", (notch) => {
+    const bounds = { x: 0, y: 0, width: 1440, height: 980 };
+    const layout = collapsedLayout(
+      { id: 1, label: "Built-in", bounds, workArea: bounds, notch },
+      "menu-bar",
+    );
+    renderOverlay({ layout });
+    const pill = screen.getByRole("button", { name: /Show agents/ });
+    expect(contentInset(pill)).toBe(0);
+    expect(pill.querySelector<HTMLElement>('[data-slot="housing"]')?.style.height).toBe(
+      `${notch.height}px`,
+    );
+    expect(pill.querySelector<HTMLElement>('[data-slot="chin"]')?.style.height).toBe("26px");
+    fireEvent.click(pill);
+    const count = screen.getByText("1 agent", { selector: "header span" });
+    expect(contentInset(count)).toBe(notch.height);
+    expect(scrollHeightLimit(screen.getByRole("region", { name: "Dorsal agents" }))).toBe(
+      layout.maxHeight - notch.height - 80,
+    );
+  });
+
+  it.each([TAB, CAPSULE])("keeps the expanded $shape header at its normal height", (layout) => {
+    renderOverlay({ layout });
+    openListAndSettle();
+    expect(contentInset(screen.getByText("1 agent", { selector: "header span" }))).toBe(0);
+  });
+
+  it("keeps settings below the camera and reserves the same space from its viewport", () => {
+    renderOverlay({ layout: NOTCH, settingsRequest: 1 });
+    const settings = screen.getByRole("region", { name: "Settings" });
+    expect(contentInset(settings)).toBe(32);
+    expect(scrollHeightLimit(settings)).toBe(489);
   });
 
   it("open-settings shows the settings view and takes the keyboard", () => {
@@ -1365,6 +1438,65 @@ describe("Overlay", () => {
       expect(screen.getByRole("textbox", { name: "Reply to checkout fix" })).not.toBeNull();
     });
 
+    it("restores replies in the same chat when a limit clears and Orca assigns a new terminal key", async () => {
+      if (chatView.status !== "ready" || !chatView.agents[0]) throw new Error("missing fixture");
+      const original = chatView.agents[0];
+      const limited: AgentRow = {
+        ...original,
+        state: "rate-limited",
+        failed: true,
+        terminal: null,
+        rateLimit: { message: "Resets at 11 pm" },
+      };
+      const replies = createReplyStore(async () => ({ ok: true as const }));
+      const onOpen = vi.fn(async () => ({ ok: true as const }));
+      const { rerender } = await openChat({
+        view: { status: "ready", agents: [limited], at: 1 },
+        replies,
+        onOpen,
+      });
+      expect(screen.queryByRole("textbox")).toBeNull();
+      const restored = { ...original, key: "term_resumed", terminal: "term_resumed" };
+      rerender(
+        <Overlay
+          {...BASE}
+          layout={TAB}
+          setExpanded={() => undefined}
+          view={{ status: "ready", agents: [restored], at: 2 }}
+          replies={replies}
+          onOpen={onOpen}
+        />,
+      );
+      fireEvent.change(screen.getByRole("textbox", { name: "Reply to checkout fix" }), {
+        target: { value: "Continue" },
+      });
+      expect(replies.get("term_resumed").draft).toBe("Continue");
+      fireEvent.click(screen.getByRole("button", { name: "Open in Orca" }));
+      expect(onOpen).toHaveBeenCalledWith("term_resumed");
+      rerender(
+        <Overlay
+          {...BASE}
+          layout={TAB}
+          setExpanded={() => undefined}
+          view={{
+            status: "ready",
+            agents: [{ ...restored, sessionId: "different-session" }],
+            at: 3,
+          }}
+          replies={replies}
+          onOpen={onOpen}
+        />,
+      );
+      expect(screen.queryByRole("textbox")).toBeNull();
+    });
+
+    it("keeps chat below the camera and reserves the same space from the conversation viewport", async () => {
+      await openChat({ layout: NOTCH });
+      const chat = screen.getByRole("region", { name: "Chat with checkout fix" });
+      expect(contentInset(chat)).toBe(32);
+      expect(scrollHeightLimit(chat)).toBe(317);
+    });
+
     it("a draft survives going back to the list and into the chat again", async () => {
       const replies = createReplyStore(async () => ({ ok: true as const }));
       await openChat({ replies });
@@ -1575,10 +1707,11 @@ describe("Overlay", () => {
 
     const nudgeRegion = () => screen.queryByRole("region", { name: "Dorsal nudge" });
 
-    it("shows the nudge with the question when an agent needs you", async () => {
-      nudged();
-      await waitFor(() => expect(nudgeRegion()).not.toBeNull());
-      expect(screen.getByText("Which migration should I keep?")).not.toBeNull();
+    it("shows the nudge and question below the camera when an agent needs you", async () => {
+      nudged({ layout: NOTCH });
+      const region = await screen.findByRole("region", { name: "Dorsal nudge" });
+      expect(contentInset(region)).toBe(32);
+      expect(region.contains(screen.getByText("Which migration should I keep?"))).toBe(true);
     });
 
     it("shows the same nudge again after the overlay hides and reappears", async () => {
@@ -1592,6 +1725,8 @@ describe("Overlay", () => {
       await waitFor(() => expect(nudgeRegion()).toBeNull());
       rerender(<Overlay {...props} visibility={{ visible: true, seq: 2 }} />);
       await waitFor(() => expect(nudgeRegion()).not.toBeNull());
+      expect(pulseGate.start).toHaveBeenCalledTimes(1);
+      expect(nudgeRegion()?.querySelector("[data-gesture]")).toBeNull();
     });
 
     it("the nudge gets a reply box for its agent", async () => {
@@ -1644,58 +1779,103 @@ describe("Overlay", () => {
     });
 
     it("shows the nudge with no pulse when Reduce Motion is on", async () => {
-      vi.stubGlobal(
-        "matchMedia",
-        vi.fn(() => ({
-          matches: true,
-          addEventListener: () => undefined,
-          removeEventListener: () => undefined,
-        })),
-      );
-      try {
-        nudged();
-        await waitFor(() => expect(nudgeRegion()).not.toBeNull());
-        expect(screen.getByText("Which migration should I keep?")).not.toBeNull();
-        expect(pulseGate.started).toBe(0);
-      } finally {
-        vi.unstubAllGlobals();
-      }
+      stubReduce(true);
+      nudged();
+      await waitFor(() => expect(nudgeRegion()).not.toBeNull());
+      expect(screen.getByText("Which migration should I keep?")).not.toBeNull();
+      expect(pulseGate.start).not.toHaveBeenCalled();
+      expect(document.querySelector("[data-gesture]")).toBeNull();
     });
 
-    it("pulses the pill before the nudge opens", async () => {
+    it("opens the nudge quietly if Reduce Motion turns on during the pulse", async () => {
+      const change = stubReduce(false);
       pulseGate.hold = true;
       nudged();
-      await waitFor(() => expect(pulseGate.started).toBe(1));
-      expect(nudgeRegion()).toBeNull();
-      act(() => pulseGate.release?.());
-      await waitFor(() => expect(nudgeRegion()).not.toBeNull());
+      expect(pulseGate.start).toHaveBeenCalledOnce();
+      act(() => change(true));
+      expect(pulseGate.cancel).toHaveBeenCalledOnce();
+      expect(nudgeRegion()).not.toBeNull();
+      await act(async () => pulseGate.release?.());
+      act(() => change(false));
+      expect(nudgeRegion()?.querySelector("[data-gesture]")).toBeNull();
+      expect(pulseGate.start).toHaveBeenCalledOnce();
     });
 
-    it("pulses once per nudge id", async () => {
-      const { rerender } = nudged();
-      await waitFor(() => expect(nudgeRegion()).not.toBeNull());
-      rerender(
-        <Overlay
-          {...BASE}
-          layout={TAB}
-          view={askingView}
-          setExpanded={() => undefined}
-          nudge={null}
-        />,
+    it("pulses the pill three times over 1.8 seconds before Skim breaches inside the nudge", async () => {
+      pulseGate.hold = true;
+      const { container } = nudged();
+      expect(pulseGate.start).toHaveBeenCalledWith(
+        container.querySelector('[data-slot="pulse"]'),
+        { scale: PULSE.scale },
+        PULSE.transition,
       );
-      await waitFor(() => expect(nudgeRegion()).toBeNull());
-      rerender(
-        <Overlay
-          {...BASE}
-          layout={TAB}
-          view={askingView}
-          setExpanded={() => undefined}
-          nudge={nudge}
-        />,
-      );
-      await waitFor(() => expect(nudgeRegion()).not.toBeNull());
-      expect(pulseGate.started).toBe(1);
+      expect(nudgeRegion()).toBeNull();
+      expect(screen.getByRole("button", { name: /Show agents/ })).not.toBeNull();
+      expect(container.querySelector('[data-gesture="breach"]')).toBeNull();
+      vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+      await act(async () => pulseGate.release?.());
+      const mascot = nudgeRegion()?.querySelector('[data-slot="mascot"]');
+      expect(mascot?.getAttribute("data-gesture")).toBe("breach");
+      act(() => {
+        vi.advanceTimersByTime(SKIM_MOTION.breach.duration * 1000 - 1);
+      });
+      expect(mascot?.getAttribute("data-gesture")).toBe("breach");
+      act(() => {
+        vi.advanceTimersByTime(1);
+      });
+      expect(mascot?.getAttribute("data-gesture")).toBeNull();
+      expect(nudgeRegion()).not.toBeNull();
     });
+
+    it("deduplicates the pulse and breach on repeat questions and remembers the breach across remounts", async () => {
+      const { rerender, unmount } = nudged();
+      await waitFor(() =>
+        expect(nudgeRegion()?.querySelector('[data-gesture="breach"]')).toBeTruthy(),
+      );
+      const current = nudgeRegion()?.querySelector('[data-slot="mascot"]');
+      const update = (notification: typeof nudge | null) =>
+        rerender(
+          <Overlay
+            {...BASE}
+            layout={TAB}
+            view={{ ...askingView, at: 2 } as AgentsView}
+            setExpanded={() => undefined}
+            nudge={notification}
+          />,
+        );
+      update(nudge);
+      expect(nudgeRegion()?.querySelector('[data-slot="mascot"]')).toBe(current);
+      update(null);
+      await waitFor(() => expect(nudgeRegion()).toBeNull());
+      update(nudge);
+      await waitFor(() => expect(nudgeRegion()).not.toBeNull());
+      expect(nudgeRegion()?.querySelector("[data-gesture]")).toBeNull();
+      expect(pulseGate.start).toHaveBeenCalledTimes(1);
+      unmount();
+      nudged();
+      await waitFor(() => expect(nudgeRegion()).not.toBeNull());
+      expect(nudgeRegion()?.querySelector("[data-gesture]")).toBeNull();
+    });
+
+    it.each([
+      { enabled: false, still: false },
+      { enabled: true, still: true },
+    ])(
+      "keeps the pulse, question and reply with Skim enabled=$enabled and still=$still",
+      async ({ enabled, still }) => {
+        nudged({
+          appearance: {
+            ...DEFAULT_APPEARANCE,
+            skim: { ...DEFAULT_APPEARANCE.skim, enabled, still },
+          },
+        });
+        await waitFor(() => expect(nudgeRegion()).not.toBeNull());
+        expect(Boolean(nudgeRegion()?.querySelector('[data-slot="mascot"]'))).toBe(enabled);
+        expect(nudgeRegion()?.querySelector("[data-gesture]")).toBeNull();
+        expect(screen.getByRole("textbox", { name: "Reply to checkout fix" })).not.toBeNull();
+        expect(pulseGate.start).toHaveBeenCalledTimes(1);
+      },
+    );
 
     it("showing the nudge never calls setExpanded", async () => {
       const setExpanded = vi.fn();
@@ -1769,19 +1949,37 @@ describe("Overlay", () => {
       nudged({ visibility: { visible: false, seq: 1 } });
       await act(async () => undefined);
       expect(nudgeRegion()).toBeNull();
-      expect(pulseGate.started).toBe(0);
+      expect(pulseGate.start).not.toHaveBeenCalled();
+      expect(document.querySelector("[data-gesture]")).toBeNull();
       expect(screen.getByRole("button", { name: /Show agents/ })).not.toBeNull();
     });
 
-    it("does not open the nudge over the list when the pulse ends after the list opened", async () => {
+    it("cancels the pulse when the user dismisses the pending nudge by opening the list", async () => {
       pulseGate.hold = true;
       const onDismissNudge = vi.fn();
       nudged({ onDismissNudge });
-      await waitFor(() => expect(pulseGate.started).toBe(1));
+      expect(pulseGate.start).toHaveBeenCalledTimes(1);
       fireEvent.click(screen.getByRole("button", { name: /Show agents/ }));
       expect(onDismissNudge).toHaveBeenCalledTimes(1);
-      act(() => pulseGate.release?.());
-      await act(async () => undefined);
+      expect(pulseGate.cancel).toHaveBeenCalledOnce();
+      await act(async () => pulseGate.release?.());
+      expect(nudgeRegion()).toBeNull();
+      expect(screen.getByRole("region", { name: "Dorsal agents" })).not.toBeNull();
+    });
+
+    it("leaves the list open when a new question arrives while reading", async () => {
+      const { rerender } = renderOverlay();
+      fireEvent.click(screen.getByRole("button", { name: /Show agents/ }));
+      await screen.findByRole("region", { name: "Dorsal agents" });
+      rerender(
+        <Overlay
+          {...BASE}
+          layout={TAB}
+          view={askingView}
+          setExpanded={() => undefined}
+          nudge={nudge}
+        />,
+      );
       expect(nudgeRegion()).toBeNull();
       expect(screen.getByRole("region", { name: "Dorsal agents" })).not.toBeNull();
     });
@@ -1892,26 +2090,6 @@ describe("Overlay", () => {
 });
 
 describe("loops", () => {
-  function stubReduce(matches: boolean) {
-    const query = {
-      matches,
-      addEventListener: vi.fn(),
-      removeEventListener: vi.fn(),
-    };
-    vi.stubGlobal(
-      "matchMedia",
-      vi.fn(() => query),
-    );
-    return (next: boolean) => {
-      query.matches = next;
-      for (const [, listener] of query.addEventListener.mock.calls) listener({ matches: next });
-    };
-  }
-
-  afterEach(() => {
-    vi.unstubAllGlobals();
-  });
-
   it("runs loops while visible", () => {
     stubReduce(false);
     renderOverlay();

@@ -64,6 +64,22 @@ describe("summarize", () => {
     expect(summarize(ready("working", "working", "working")).sentence).toBe("3 agents working");
   });
 
+  it("names the limit before a generic failure or unread turn", () => {
+    const limited = { ...agent("rate-limited", 0), failed: true };
+    const failed = { ...agent("done", 1), failed: true };
+    const summary = summarize({
+      status: "ready",
+      at: 0,
+      agents: [failed, limited, agent("your-turn", 2)],
+    });
+    expect(summary.sentence).toBe("1 agent reached its rate limit");
+    expect(summary.pill).toEqual({ tone: "limited", text: "Limit reached" });
+    expect(summarize(ready("rate-limited", "rate-limited")).sentence).toBe(
+      "2 agents reached their rate limits",
+    );
+    expect(summarize(ready("needs-you", "rate-limited")).pill.needCount).toBe(1);
+  });
+
   it("says all agents are done", () => {
     const summary = summarize(ready("done", "done", "done", "done"));
     expect(summary.sentence).toBe("All 4 agents done");
@@ -74,6 +90,19 @@ describe("summarize", () => {
     expect(summarize(ready("done")).sentence).toBe("1 agent done");
   });
 
+  it("surfaces a failure after needs-you and working, ahead of unread and done", () => {
+    const failed = { ...agent("done", 0), failed: true };
+    const mixed = (state: AgentState) =>
+      summarize({ status: "ready", agents: [failed, agent(state, 1)], at: 1 });
+    expect(mixed("needs-you").mood).toBe("needs-you");
+    expect(mixed("working").mood).toBe("busy");
+    for (const state of ["your-turn", "done"] as const) {
+      expect(mixed(state).mood).toBe("error");
+      expect(mixed(state).pill.text).toBe("Run failed");
+    }
+    expect(summarize(ready()).mood).toBe("sleeping");
+    expect(summarize(ready("your-turn")).mood).toBe("idle");
+  });
   it("says no agents are running", () => {
     const summary = summarize(ready());
     expect(summary.sentence).toBe("No agents running in Orca");

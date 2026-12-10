@@ -1,6 +1,8 @@
 import { EventEmitter } from "node:events";
 import type { AgentRow, AgentsView } from "../../shared/agents";
 import {
+  createSharedClaudeQuota,
+  type ClaudeQuotaWindow,
   isOrcaDown,
   staleRenames,
   toAgentRows,
@@ -16,7 +18,11 @@ import { isBusyState, pollPlan, type OverlayMode } from "./plan";
 type Scheduled = { cancel(): void };
 
 export type PollerDeps = {
-  runner: { run<K extends "ps" | "status">(key: K): Promise<OrcaResult<OrcaResultFor<K>>> };
+  runner: {
+    run<K extends "ps" | "status" | "claudeAccounts">(
+      key: K,
+    ): Promise<OrcaResult<OrcaResultFor<K>>>;
+  };
   refreshMs?: number;
   log?: (line: string) => void;
   now?: () => number;
@@ -69,6 +75,18 @@ export function createPoller(deps: PollerDeps) {
   let lastPs: PsResult | null = null;
   let lastRows: AgentRow[] | null = null;
   let lastReady: AgentRow[] | null = null;
+  let sharedQuota: ClaudeQuotaWindow | null = null;
+  const readSharedQuota = createSharedClaudeQuota(async () => {
+    const accounts = await deps.runner.run("claudeAccounts").catch((error: unknown) => {
+      console.error("Claude account lookup failed", error);
+      return null;
+    });
+    return (
+      accounts?.ok === true &&
+      accounts.result.accounts.length === 0 &&
+      accounts.result.activeAccountId === null
+    );
+  });
 
   function publish(next: AgentsView) {
     const changed = withoutTime(next) !== withoutTime(view);
@@ -142,7 +160,7 @@ export function createPoller(deps: PollerDeps) {
   }
 
   function rowsFor(ps: PsResult): AgentRow[] {
-    return toAgentRows(ps, titlesOf(storedRenames()));
+    return toAgentRows(ps, titlesOf(storedRenames()), sharedQuota, now());
   }
 
   async function readView(): Promise<AgentsView> {
@@ -158,6 +176,7 @@ export function createPoller(deps: PollerDeps) {
         worktree.agents.some((agent) => isBusyState(agent.state)),
       );
       dropStaleRenames(ps.result, readAt);
+      sharedQuota = await readSharedQuota(ps.result, now());
       lastPs = ps.result;
       lastRows = rowsFor(ps.result);
       return { status: "ready", agents: classifyRows(lastRows, seen), at: now() };

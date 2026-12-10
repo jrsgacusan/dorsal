@@ -26,6 +26,24 @@ function mount(
 }
 
 describe("AppearanceSettings", () => {
+  it("changes Skim's finish, visibility and still mode without changing the theme", () => {
+    const { onChange } = mount();
+    fireEvent.click(screen.getByRole("radio", { name: "Blueprint" }));
+    expect(onChange).toHaveBeenLastCalledWith({
+      ...DEFAULT_APPEARANCE,
+      skim: { ...DEFAULT_APPEARANCE.skim, finish: "Blueprint" },
+    });
+    fireEvent.click(screen.getByRole("switch", { name: "Show Skim" }));
+    expect(onChange).toHaveBeenLastCalledWith({
+      ...DEFAULT_APPEARANCE,
+      skim: { ...DEFAULT_APPEARANCE.skim, enabled: false },
+    });
+    fireEvent.click(screen.getByRole("switch", { name: "Keep Skim still" }));
+    expect(onChange).toHaveBeenLastCalledWith({
+      ...DEFAULT_APPEARANCE,
+      skim: { ...DEFAULT_APPEARANCE.skim, still: true },
+    });
+  });
   it("picking a theme card calls onChange with its id", () => {
     const { onChange } = mount();
     fireEvent.click(screen.getByRole("radio", { name: "Ocean theme" }));

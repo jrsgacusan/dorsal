@@ -15,7 +15,36 @@ export const CLOSE_SPRING = {
 } as const;
 export const INSTANT = { duration: 0 } as const;
 export const FADE_OUT = { duration: 0.1, ease: "easeOut" } as const;
-export const MASCOT_ENTER = { duration: 0.3, ease: "easeOut" } as const;
+export const SKIM_MOTION = {
+  start: { duration: 0.28, transform: ["none", "rotate(-10deg) translateY(-2px)", "none"] },
+  breach: {
+    duration: 1.08,
+    transform: [
+      "none",
+      "translateY(3px) scale(1.12,.84)",
+      "translateY(-10px) rotate(-11deg) scale(.9,1.12)",
+      "translateY(2px) scale(1.13,.83)",
+      "translateY(-7px) rotate(9deg) scale(.95,1.06)",
+      "translateY(1px) scale(1.06,.94)",
+      "none",
+    ],
+  },
+  nod: {
+    duration: 0.46,
+    transform: ["none", "rotate(-10deg) translateY(-3px)", "rotate(7deg)", "none"],
+  },
+  flinch: {
+    duration: 0.36,
+    transform: ["none", "rotate(-12deg)", "rotate(7deg)", "rotate(-3deg)", "none"],
+  },
+  salute: { duration: 0.32, transform: ["none", "rotate(-8deg) translateY(-2px)", "none"] },
+  launch: {
+    duration: 0.6,
+    transform: ["translateY(8px) scale(1.05,.79)", "translateY(-4px) scale(.96,1.05)", "none"],
+  },
+  sleep: { duration: 0.4, transform: ["rotate(6deg) translateY(-3px)", "rotate(-4deg)", "none"] },
+};
+export type SkimGesture = keyof typeof SKIM_MOTION;
 export const FADE_IN = { duration: 0.16, delay: 0.28, ease: "easeOut" } as const;
 export const FILLET_FADE_IN = { duration: FADE_IN.duration, ease: FADE_IN.ease } as const;
 export const PILL_FADE_IN = {

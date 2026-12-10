@@ -2,7 +2,10 @@ import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { AgentRow, AgentState, AgentsView } from "../../../shared/agents";
 import type { Layout } from "../../../shared/layout";
+import { useJavaScriptAnimations } from "../test/motion";
 import { Pill } from "./Pill";
+
+useJavaScriptAnimations();
 
 const TAB: Layout = { anchor: "menu-bar", shape: "tab", maxHeight: 600, notch: null };
 const NOTCH: Layout = {
@@ -95,6 +98,19 @@ describe("Pill", () => {
     expect(screen.getByRole("button").querySelector('[data-slot="counter"]')).toBeNull();
   });
 
+  it("shows working and limited counts together, then the limit mark when work stops", () => {
+    const props = { layout: TAB, expanded: false, onToggle: () => undefined };
+    const { rerender } = render(<Pill {...props} view={ready("working", "rate-limited")} />);
+    expect(
+      screen.getByRole("button", { name: /1 agent working, 1 rate limited/ }).textContent,
+    ).toContain("1 working · 1 limited");
+    rerender(<Pill {...props} view={ready("rate-limited")} />);
+    const button = screen.getByRole("button", { name: /1 agent reached its rate limit/ });
+    expect(button.textContent).toContain("Limit reached");
+    expect(button.querySelector('[data-mark="rate-limited"]')).not.toBeNull();
+    expect(button.querySelector('[data-slot="counter"]')).toBeNull();
+  });
+
   it("shows Orca not running", () => {
     render(
       <Pill
@@ -125,6 +141,10 @@ describe("Pill", () => {
     const mascot = button.querySelector('[data-slot="mascot"]');
     expect(mascot).not.toBeNull();
     expect(mascot?.getAttribute("data-mood")).toBe("done");
+    expect(mascot?.getAttribute("height")).toBe("28");
+    expect(mascot?.getAttribute("viewBox")).toBe("0 -3 64 64");
+    expect(button.classList.contains("flex")).toBe(true);
+    expect(button.classList.contains("h-[34px]")).toBe(true);
     expect(button.querySelector('svg circle[stroke="var(--color-done)"]')).not.toBeNull();
   });
 
@@ -162,7 +182,7 @@ describe("Pill", () => {
     expect(mascot?.getAttribute("data-mood")).toBe("needs-you");
   });
 
-  it("gives the mascot the needs-you mood when Orca can't be read", () => {
+  it("distinguishes a read error from a question", () => {
     render(
       <Pill
         layout={TAB}
@@ -172,7 +192,7 @@ describe("Pill", () => {
       />,
     );
     const mascot = screen.getByRole("button").querySelector('[data-slot="mascot"]');
-    expect(mascot?.getAttribute("data-mood")).toBe("needs-you");
+    expect(mascot?.getAttribute("data-mood")).toBe("error");
   });
 
   it("gives the notch mascot the pill's mood", () => {
@@ -182,6 +202,8 @@ describe("Pill", () => {
     const chin = screen.getByRole("button").querySelector('[data-slot="chin"]');
     const mascot = chin?.querySelector('[data-slot="mascot"]');
     expect(mascot?.getAttribute("data-mood")).toBe("busy");
+    expect(mascot?.getAttribute("height")).toBe("24");
+    expect(mascot?.classList.contains("size-6")).toBe(true);
   });
 
   it("the notch pill is the notch's width with content in the chin", () => {
@@ -240,7 +262,7 @@ describe("Pill", () => {
     expect(screen.getByRole("button").className.split(" ")).toContain("h-[34px]");
   });
 
-  it("spins the working mark and moves the mascot while an agent works", () => {
+  it("rotates the working arc and lets busy Skim bob and ripple", () => {
     const { container } = render(
       <Pill layout={TAB} view={ready("working")} expanded={false} onToggle={() => undefined} />,
     );

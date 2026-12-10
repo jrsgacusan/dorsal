@@ -1,0 +1,2897 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <meta name="color-scheme" content="dark" />
+    <title>Skim on the desktop · Dorsal</title>
+    <style>
+      * {
+        box-sizing: border-box;
+      }
+      body {
+        margin: 0;
+        color: #f5f3e8;
+        background: #10171b;
+        font:
+          15px/1.48 -apple-system,
+          BlinkMacSystemFont,
+          "SF Pro Text",
+          Inter,
+          "Helvetica Neue",
+          sans-serif;
+        -webkit-font-smoothing: antialiased;
+      }
+      button,
+      input,
+      select {
+        font: inherit;
+      }
+      button,
+      select {
+        cursor: default;
+      }
+      button {
+        color: inherit;
+      }
+      button:focus-visible,
+      input:focus-visible,
+      select:focus-visible,
+      a:focus-visible {
+        outline: 2px solid #ffab81;
+        outline-offset: 3px;
+      }
+      button {
+        border: 0;
+        background: none;
+      }
+      button:disabled {
+        opacity: 0.44;
+      }
+      a {
+        color: inherit;
+      }
+      h1,
+      h2,
+      h3,
+      p,
+      figure,
+      ol,
+      ul {
+        margin: 0;
+      }
+      .wrap {
+        max-width: 1340px;
+        padding: 0 clamp(18px, 4.5vw, 70px);
+        margin: auto;
+      }
+      .topbar {
+        height: 65px;
+        border-bottom: 1px solid #354249;
+      }
+      .topbar .wrap,
+      .brand,
+      .navlinks,
+      .topline,
+      .section-heading,
+      .meter,
+      .screenbar,
+      .source,
+      .studiofoot,
+      .placement-line,
+      .rail-label,
+      .op-head,
+      .inline-ctrl,
+      .spec th,
+      .log li,
+      .tour {
+        display: flex;
+        align-items: center;
+      }
+      .topbar .wrap {
+        height: 100%;
+        justify-content: space-between;
+      }
+      .brand {
+        gap: 16px;
+      }
+      .brand svg {
+        width: 126px;
+        height: 30px;
+      }
+      .brand span {
+        border-left: 1px solid #49585e;
+        padding-left: 15px;
+        color: #afbbc0;
+        font-size: 13px;
+      }
+      .navlinks {
+        gap: 19px;
+        font-size: 12px;
+      }
+      .navlinks a {
+        text-decoration: none;
+        color: #c7d1d0;
+      }
+      .navlinks a:hover {
+        text-decoration: underline;
+      }
+      .intro {
+        margin: 36px 0 22px;
+      }
+      .topline,
+      .section-heading,
+      .studiofoot,
+      .rail-label,
+      .op-head,
+      .inline-ctrl {
+        justify-content: space-between;
+        gap: 12px;
+      }
+      h1 {
+        font-weight: 600;
+        letter-spacing: -0.073em;
+        font-size: clamp(43px, 5.3vw, 73px);
+        line-height: 1.04;
+      }
+      h1 em {
+        font-family: Georgia, serif;
+        font-weight: 400;
+        color: #ff986c;
+      }
+      h2 {
+        font-size: 24px;
+        letter-spacing: -0.045em;
+        font-weight: 625;
+      }
+      .intro p {
+        max-width: 710px;
+        color: #b6c2c5;
+        margin-top: 10px;
+      }
+      .tour {
+        gap: 8px;
+        border-radius: 22px;
+        background: #f4f0df;
+        color: #182a32;
+        font-size: 13px;
+        white-space: nowrap;
+        padding: 10px 16px;
+        font-weight: 650;
+      }
+      .tour:hover {
+        background: #ffdcc4;
+      }
+      .mono,
+      .rail-label,
+      .screenbar,
+      .source,
+      .meter,
+      .log time {
+        font:
+          10px/1.4 ui-monospace,
+          "SF Mono",
+          Menlo,
+          monospace;
+        letter-spacing: 0.09em;
+        text-transform: uppercase;
+      }
+      .studio {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) 315px;
+        border: 1px solid #44545a;
+        border-radius: 16px;
+        overflow: hidden;
+        background: #172126;
+      }
+      .board {
+        min-width: 0;
+        display: flex;
+        flex-direction: column;
+      }
+      .screenbar {
+        padding: 12px 18px;
+        gap: 10px;
+        color: #a8b9bf;
+        background: #1b292e;
+      }
+      .screenbar strong {
+        color: #e3eae4;
+        font-weight: 500;
+        margin-right: auto;
+      }
+      .display-lamp {
+        width: 7px;
+        height: 7px;
+        background: #8cbbac;
+        border-radius: 50%;
+      }
+      .desktop {
+        position: relative;
+        min-height: 350px;
+        flex: 1;
+        overflow: hidden;
+        background: #88aaa7;
+        isolation: isolate;
+      }
+      .wallpaper {
+        position: absolute;
+        inset: 0;
+        width: 100%;
+        height: 100%;
+        pointer-events: none;
+      }
+      .menu {
+        height: 25px;
+        display: flex;
+        align-items: center;
+        gap: 13px;
+        padding: 0 14px;
+        background: #c8d4c69c;
+        color: #203e41;
+        position: relative;
+        font-size: 11px;
+      }
+      .menu strong {
+        font-size: 12px;
+      }
+      .menu .tray-set {
+        margin-left: auto;
+        display: flex;
+        align-items: center;
+        gap: 8px;
+      }
+      .menu svg {
+        width: 18px;
+        height: 18px;
+      }
+      .marker-tray {
+        font:
+          700 10px ui-monospace,
+          monospace;
+        background: #d8eccd;
+        color: #173c39;
+        border-radius: 50%;
+        width: 16px;
+        height: 16px;
+        display: grid;
+        place-items: center;
+      }
+      .app-position {
+        position: absolute;
+        inset: 0 0 auto;
+        display: grid;
+        justify-items: center;
+        pointer-events: none;
+        z-index: 1;
+      }
+      .app {
+        --tab: #0a0a0b;
+        --fg: #f2f2f5;
+        --secondary: #b4b6be;
+        --tertiary: #93959c;
+        --field: #1c1d21;
+        --line: #333438;
+        --quiet: #242529;
+        --needs: #f5b544;
+        --working: #6b97f2;
+        --turn: #b4b6be;
+        --done: #71747d;
+        --failed: #ee7c73;
+        position: relative;
+        pointer-events: auto;
+        color: var(--fg);
+        background: var(--tab);
+        border-radius: 0 0 18px 18px;
+        font:
+          13px/1.45 -apple-system,
+          BlinkMacSystemFont,
+          "SF Pro Text",
+          Inter,
+          "Helvetica Neue",
+          sans-serif;
+        user-select: none;
+      }
+      .shell-layer:before,
+      .shell-layer:after {
+        content: "";
+        position: absolute;
+        top: 0;
+        width: 10px;
+        height: 10px;
+        pointer-events: none;
+      }
+      .shell-layer:before {
+        right: 100%;
+        background: radial-gradient(circle at 0 100%, transparent 10px, var(--tab) 10.5px);
+      }
+      .shell-layer:after {
+        left: 100%;
+        background: radial-gradient(circle at 100% 100%, transparent 10px, var(--tab) 10.5px);
+      }
+      .app[data-mode="pill"] {
+        border-radius: 0 0 16px 16px;
+      }
+      .app button {
+        color: inherit;
+      }
+      .app button:focus-visible,
+      .app input:focus-visible,
+      .app select:focus-visible {
+        outline-color: #8fb4ff;
+      }
+      .pill {
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        gap: 8px;
+        min-width: 176px;
+        max-width: 288px;
+        height: 34px;
+        padding: 0 12px 0 10px;
+        font-size: 12.5px;
+        line-height: 18px;
+        font-weight: 500;
+        color: var(--secondary) !important;
+      }
+      .badge {
+        min-width: 18px;
+        line-height: 18px;
+        text-align: center;
+        display: inline-block;
+        border-radius: 22px;
+        padding: 0 6px;
+        background: var(--needs);
+        color: #2d2414;
+        font-size: 11px;
+        font-weight: 600;
+      }
+      .amber {
+        color: var(--needs);
+      }
+      .soft {
+        color: var(--tertiary);
+      }
+      .app-header {
+        height: 44px;
+        padding: 0 12px;
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        color: var(--secondary);
+        font:
+          500 12.5px -apple-system,
+          BlinkMacSystemFont,
+          sans-serif;
+      }
+      .push {
+        margin-left: auto;
+      }
+      .icon-button {
+        display: grid;
+        place-items: center;
+        width: 27px;
+        height: 27px;
+        border-radius: 7px;
+        color: var(--secondary);
+      }
+      .icon-button:hover,
+      .tiny-action:hover {
+        background: #343539;
+      }
+      .icon-button svg,
+      .tiny-action svg {
+        width: 15px;
+        height: 15px;
+      }
+      .tiny-action {
+        background: var(--quiet);
+        font-size: 11.5px;
+        border-radius: 7px;
+        padding: 4px 8px;
+        display: inline-flex;
+        align-items: center;
+        gap: 4px;
+      }
+      .list-panel,
+      .chat-panel,
+      .prefs-panel {
+        width: 400px;
+      }
+      .nudge-panel {
+        width: 380px;
+      }
+      .app-content {
+        padding: 6px;
+      }
+      .group-label {
+        font-size: 11px;
+        letter-spacing: 0.025em;
+        font-weight: 600;
+        padding: 8px 12px 4px;
+        color: var(--tertiary);
+        text-transform: uppercase;
+      }
+      .group-label.question {
+        color: var(--needs);
+      }
+      .row {
+        display: flex;
+        align-items: start;
+        gap: 10px;
+        padding: 8px 12px;
+        width: 100%;
+        border-radius: 10px;
+        text-align: left;
+      }
+      .row:hover,
+      .row:focus-visible {
+        background: #1f2024;
+      }
+      .state-mark {
+        position: relative;
+        width: 16px;
+        height: 16px;
+        display: block;
+        flex: none;
+        margin-top: 1px;
+      }
+      .state-mark svg {
+        position: absolute;
+        inset: 0;
+        width: 100%;
+        height: 100%;
+      }
+      .working-arc {
+        transform-origin: 8px 8px;
+      }
+      .row .preview {
+        position: relative;
+      }
+      .shine {
+        display: none;
+        position: absolute;
+        inset: 0 auto 0 0;
+        width: 30%;
+        overflow: hidden;
+        pointer-events: none;
+        mask-image: linear-gradient(90deg, transparent, black 50%, transparent);
+      }
+      .shine-text {
+        display: block;
+        width: 333.334%;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        color: var(--fg);
+      }
+      @keyframes spin {
+        to {
+          transform: rotate(360deg);
+        }
+      }
+      @keyframes bob {
+        to {
+          transform: translateY(-2px);
+        }
+      }
+      @keyframes ripple {
+        to {
+          transform: translateX(16px);
+        }
+      }
+      @keyframes shine {
+        from {
+          transform: translateX(-100%);
+        }
+        70%,
+        100% {
+          transform: translateX(333.334%);
+        }
+      }
+      @keyframes shine-text {
+        from {
+          transform: translateX(30%);
+        }
+        70%,
+        100% {
+          transform: translateX(-100%);
+        }
+      }
+      @media (prefers-reduced-motion: no-preference) {
+        [data-loops] .state-mark[data-kind="working"] .working-arc {
+          animation: spin 1s linear infinite;
+        }
+        [data-loops] .row:is([data-state="working"], :hover, :focus-visible) .shine {
+          display: block;
+          animation: shine 2.4s ease-in-out infinite;
+        }
+        [data-loops] .row:is([data-state="working"], :hover, :focus-visible) .shine-text {
+          animation: shine-text 2.4s ease-in-out infinite;
+        }
+        [data-loops] .skim[data-busy-motion] .float {
+          animation: bob 2.4s ease-in-out infinite alternate;
+        }
+        [data-loops] .skim[data-busy-motion] .ripple {
+          animation: ripple 1.6s linear infinite;
+        }
+      }
+      .pill .state-mark {
+        width: 14px;
+        height: 14px;
+        margin: 0;
+      }
+      .row-body {
+        flex: 1;
+        min-width: 0;
+      }
+      .row-top {
+        display: flex;
+        align-items: baseline;
+        gap: 8px;
+        white-space: nowrap;
+      }
+      .row-top strong {
+        font-size: 13px;
+        font-weight: 550;
+        overflow: hidden;
+        text-overflow: ellipsis;
+      }
+      .place {
+        font:
+          11px ui-monospace,
+          Menlo,
+          monospace;
+        color: var(--tertiary);
+        overflow: hidden;
+        text-overflow: ellipsis;
+      }
+      .age {
+        font-size: 11px;
+        color: var(--tertiary);
+        margin-left: auto;
+      }
+      .preview {
+        font-size: 12.5px;
+        line-height: 17px;
+        color: var(--secondary);
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+      }
+      .nudge-body {
+        padding: 0 12px 12px;
+        display: flex;
+        gap: 10px;
+      }
+      .nudge-body .preview {
+        white-space: normal;
+        user-select: text;
+      }
+      .reply {
+        display: flex;
+        gap: 7px;
+        align-items: center;
+        padding: 6px 6px 6px 12px;
+        background: var(--field);
+        border: 1px solid var(--line);
+        border-radius: 12px;
+        margin-top: 10px;
+      }
+      .reply input {
+        min-width: 0;
+        flex: 1;
+        background: transparent;
+        border: 0;
+        color: var(--fg);
+        font-size: 13px;
+      }
+      .send {
+        height: 25px;
+        width: 25px;
+        display: grid;
+        place-items: center;
+        border-radius: 50%;
+        background: #e9e9ec;
+        color: #16171b !important;
+      }
+      .hint {
+        font-size: 11px;
+        color: var(--tertiary);
+        margin: 5px 0;
+      }
+      .actions {
+        display: flex;
+        gap: 8px;
+        margin-top: 8px;
+      }
+      .empty {
+        display: flex;
+        align-items: center;
+        gap: 12px;
+        padding: 16px;
+        color: var(--secondary);
+      }
+      .empty small {
+        font-size: 12px;
+      }
+      .empty .slot {
+        width: 52px;
+        height: 52px;
+        flex: none;
+      }
+      .chat-head {
+        height: 52px;
+        gap: 4px;
+        padding: 0 5px;
+      }
+      .chat-title {
+        display: grid;
+      }
+      .chat-title small {
+        display: flex;
+        gap: 5px;
+        align-items: center;
+        color: var(--tertiary);
+        font-size: 11px;
+      }
+      .chat-title .state-mark {
+        width: 11px;
+        height: 11px;
+      }
+      .chat-body {
+        padding: 4px 12px 12px;
+      }
+      .chat-body .user-msg {
+        margin: 6px 0 12px auto;
+        background: #26272b;
+        width: fit-content;
+        max-width: 300px;
+        padding: 8px 12px;
+        border-radius: 12px 12px 4px 12px;
+      }
+      .transcript {
+        line-height: 1.5;
+        user-select: text;
+      }
+      .prefs-body {
+        padding: 0 16px 16px;
+        display: grid;
+        gap: 9px;
+      }
+      .prefs-body h4 {
+        font-size: 11px;
+        text-transform: uppercase;
+        letter-spacing: 0.04em;
+        color: var(--tertiary);
+        margin: 0;
+      }
+      .prefs-body .setting {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 12px;
+        font-size: 13px;
+      }
+      .prefs-body select {
+        border: 1px solid var(--line);
+        background: var(--field);
+        color: var(--fg);
+        border-radius: 6px;
+        padding: 4px 6px;
+      }
+      .prefs-body [role="switch"] {
+        appearance: none;
+        box-sizing: border-box;
+        flex: none;
+        width: 36px;
+        height: 20px;
+        display: flex;
+        align-items: center;
+        margin: 0;
+        padding: 2px;
+        border: 0;
+        border-radius: 999px;
+        background: var(--line);
+      }
+      .prefs-body [role="switch"]::before {
+        content: "";
+        width: 16px;
+        height: 16px;
+        border-radius: 50%;
+        background: var(--fg);
+      }
+      .prefs-body [role="switch"]:checked {
+        justify-content: flex-end;
+        background: var(--fg);
+      }
+      .prefs-body [role="switch"]:checked::before {
+        background: var(--tab);
+      }
+      .pref-preview {
+        background: var(--field);
+        border: 1px solid var(--line);
+        border-radius: 10px;
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        padding: 7px 12px;
+      }
+      .pref-preview small {
+        color: var(--tertiary);
+      }
+      .caption-pin {
+        position: relative;
+        display: flex;
+        align-items: center;
+        gap: 7px;
+        margin-top: 10px;
+        color: #f5f4e5;
+        background: #163740e8;
+        border: 1px solid #b7d0c76b;
+        border-radius: 20px;
+        padding: 4px 9px 4px 4px;
+        font-size: 11px;
+        line-height: 16px;
+        pointer-events: none;
+      }
+      .caption-pin:before {
+        content: "";
+        position: absolute;
+        bottom: 100%;
+        left: 16px;
+        height: 11px;
+        width: 1px;
+        background: #183637;
+      }
+      .number {
+        display: inline-grid;
+        place-items: center;
+        width: 19px;
+        height: 19px;
+        border-radius: 50%;
+        background: #ff9a70;
+        color: #172b31;
+        font:
+          700 11px ui-monospace,
+          monospace;
+        flex: none;
+      }
+      .caption-pin .number {
+        width: 16px;
+        height: 16px;
+        font-size: 10px;
+      }
+      .studiofoot {
+        background: #172328;
+        padding: 12px 16px;
+        font-size: 12px;
+        color: #cfdbdb;
+        border-top: 1px solid #425054;
+      }
+      .studiofoot span:last-child {
+        color: #a8babf;
+      }
+      .inspector {
+        border-left: 1px solid #43535a;
+        padding: 16px 17px;
+        display: flex;
+        flex-direction: column;
+        gap: 13px;
+      }
+      .rail-label {
+        color: #bdcbd0;
+      }
+      .rail-label span {
+        color: #e3a686;
+      }
+      .detail {
+        display: flex;
+        align-items: center;
+        gap: 12px;
+        background: radial-gradient(ellipse at left, #244657, #192c34);
+        border: 1px solid #40565d;
+        border-radius: 10px;
+        padding: 7px 10px;
+        min-height: 86px;
+      }
+      .detail svg {
+        flex: none;
+      }
+      .detail p {
+        font-size: 12px;
+        color: #b6c7c9;
+      }
+      .detail strong {
+        display: block;
+        font-size: 16px;
+        font-weight: 570;
+        letter-spacing: -0.025em;
+      }
+      .events {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 5px;
+      }
+      .events button,
+      .nav-surface button,
+      .controls button,
+      .replay {
+        border: 1px solid #43545a;
+        border-radius: 6px;
+        background: #203038;
+        color: #d9e0df;
+        text-align: left;
+        padding: 6px 9px;
+        font-size: 12px;
+      }
+      .events button:hover,
+      .nav-surface button:hover,
+      .controls button:hover,
+      .replay:hover {
+        background: #31444c;
+      }
+      .events button[data-event="needs"] {
+        color: #ffbe97;
+      }
+      .nav-surface {
+        display: flex;
+        align-items: center;
+        gap: 5px;
+        flex-wrap: wrap;
+        padding: 13px 0 0;
+      }
+      .nav-surface button {
+        background: transparent;
+      }
+      .nav-surface button[aria-pressed="true"] {
+        color: #1d3137;
+        background: #e6e7d8;
+        border-color: #e6e7d8;
+      }
+      .controls {
+        display: flex;
+        gap: 5px;
+        flex-wrap: wrap;
+      }
+      .recorder {
+        margin-top: 16px;
+        border: 1px solid #374950;
+        border-radius: 12px;
+        padding: 15px 18px;
+        background: #152025;
+      }
+      .recorder p {
+        color: #aebdc2;
+        font-size: 12px;
+      }
+      .log {
+        list-style: none;
+        padding: 0;
+        margin: 10px 0 0;
+        display: grid;
+        gap: 4px;
+      }
+      .log li {
+        gap: 12px;
+        font-size: 13px;
+        min-height: 20px;
+        color: #e1e5df;
+      }
+      .log time {
+        color: #eeab8e;
+        min-width: 40px;
+      }
+      .recorder .rail-label {
+        margin-bottom: 3px;
+      }
+      .section {
+        margin: 36px 0;
+      }
+      .placements {
+        display: grid;
+        grid-template-columns: repeat(3, 1fr);
+        gap: 10px;
+        margin-top: 13px;
+      }
+      .placement {
+        border: 1px solid #374950;
+        border-radius: 10px;
+        background: #172126;
+        padding: 13px 15px;
+        text-align: left;
+      }
+      .placement-line {
+        gap: 8px;
+        font-size: 14px;
+        font-weight: 600;
+      }
+      .placement p,
+      .notes li,
+      .reject li,
+      .fine {
+        color: #b4c2c4;
+        font-size: 13px;
+      }
+      .placement p {
+        margin: 7px 0 0;
+      }
+      .placement:hover {
+        background: #213037;
+      }
+      .table-wrap {
+        margin-top: 13px;
+        overflow: clip;
+        border: 1px solid #39494e;
+        border-radius: 10px;
+      }
+      table {
+        border-collapse: collapse;
+        width: 100%;
+        min-width: 750px;
+        text-align: left;
+        font-size: 13px;
+      }
+      th {
+        background: #1d2a30;
+        color: #d5dedc;
+        font-weight: 500;
+      }
+      th,
+      td {
+        padding: 9px 13px;
+        vertical-align: top;
+        border-bottom: 1px solid #344148;
+      }
+      tbody tr:last-child td {
+        border-bottom: 0;
+      }
+      td {
+        color: #b9c7c8;
+      }
+      td:first-child,
+      td:nth-child(4) {
+        color: #f3f1e3;
+      }
+      .two {
+        display: grid;
+        grid-template-columns: 1fr 1.35fr;
+        gap: 30px;
+      }
+      .notes,
+      .reject {
+        padding-left: 18px;
+        line-height: 1.55;
+      }
+      .two li {
+        margin-top: 10px;
+      }
+      .two b {
+        color: #e3e9df;
+      }
+      code {
+        font-size: 0.9em;
+        color: #dbdfd9;
+      }
+      .source {
+        gap: 12px;
+        flex-wrap: wrap;
+        margin: 26px 0 32px;
+        padding-top: 16px;
+        border-top: 1px solid #3a474d;
+        color: #aebcc1;
+      }
+      .source a {
+        text-decoration: none;
+        color: #dbe5e0;
+      }
+      .defs {
+        position: absolute;
+        width: 0;
+        height: 0;
+        overflow: hidden;
+      }
+      .slot {
+        display: block;
+        width: 32px;
+        height: 32px;
+        flex: none;
+        overflow: hidden;
+      }
+      .pill .slot {
+        width: 28px;
+        height: 28px;
+      }
+      .skim {
+        display: block;
+        width: 100%;
+        height: 100%;
+        --coat: #d5eeea;
+        --seam: #143448;
+        --cap: #ff8e5f;
+        --belly: #81bdd0;
+        --eye: #102b3b;
+      }
+      .skim[data-finish="risograph"] {
+        --coat: #ffe5b7;
+        --seam: #52334e;
+        --cap: #ff7077;
+        --belly: #e0a0ae;
+        --eye: #3e2941;
+      }
+      .skim[data-finish="blueprint"] {
+        --coat: #224860;
+        --seam: #a8e4f0;
+        --cap: #ffb478;
+        --belly: #376983;
+        --eye: #d6faff;
+      }
+      .skim[data-finish="phosphor"] {
+        --coat: #0d3531;
+        --seam: #86f4c1;
+        --cap: #e5ff8b;
+        --belly: #205f52;
+        --eye: #e3ffa7;
+      }
+      .skim[data-finish="die-cut"] {
+        --coat: #a7c8f3;
+        --seam: #f8efdb;
+        --cap: #ff895c;
+        --belly: #7296bd;
+        --eye: #193b50;
+      }
+      .skim .ink {
+        stroke: var(--seam);
+        stroke-width: 2.2;
+        stroke-linejoin: round;
+      }
+      .skim .line {
+        fill: none;
+        stroke: var(--eye);
+        stroke-width: 2;
+        stroke-linecap: round;
+        stroke-linejoin: round;
+      }
+      .skim .rest {
+        transform-origin: 32px 48px;
+      }
+      .skim[data-pose="working"] .rest {
+        transform: rotate(-6deg);
+      }
+      .skim[data-pose="sleeping"] .rest {
+        transform: translateY(4px) rotate(-9deg) scale(1, 0.91);
+      }
+      .skim .mouth,
+      .skim .special,
+      .skim .cheer,
+      .skim .slumber,
+      .skim .wake,
+      .skim .wide,
+      .skim .wobble,
+      .skim .cut {
+        display: none;
+      }
+      .skim[data-pose="waiting"] .wide,
+      .skim[data-pose="error"] .wobble,
+      .skim[data-pose="done"] .cheer,
+      .skim[data-pose="sleeping"] .slumber,
+      .skim[data-pose="working"] .wake {
+        display: inline;
+      }
+      .skim[data-pose="sleeping"] .face,
+      .skim[data-pose="error"] .face,
+      .skim[data-pose="done"] .face,
+      .skim[data-pose="waiting"] .grin {
+        display: none;
+      }
+      .skim[data-finish="risograph"] .cut,
+      .skim[data-finish="blueprint"] .cut,
+      .skim[data-finish="phosphor"] .cut {
+        display: inline;
+      }
+      .skim[data-finish="die-cut"] .ink {
+        stroke-width: 3.3;
+      }
+      .skim .body {
+        transform-origin: 32px 49px;
+      }
+      .skim .water {
+        transform-origin: 31px 54px;
+      }
+      .lens-slot {
+        width: 88px;
+        height: 88px;
+        flex: none;
+      }
+      .meter {
+        color: #bad0d1;
+        letter-spacing: 0.04em;
+      }
+      .meter b {
+        font-weight: 500;
+        color: #e3efdf;
+      }
+      .sr {
+        position: absolute;
+        clip-path: inset(50%);
+        width: 1px;
+        height: 1px;
+        overflow: hidden;
+      }
+      .app svg {
+        pointer-events: none;
+      }
+      .app [hidden],
+      [hidden] {
+        display: none !important;
+      }
+      .app[data-mode="settings"] .skim {
+        width: 42px;
+        height: 42px;
+      }
+      .fine {
+        margin-top: 8px;
+      }
+      @media (max-width: 920px) {
+        .studio {
+          grid-template-columns: minmax(0, 1fr) 260px;
+        }
+        .inspector {
+          padding: 12px;
+        }
+        .menu .extra {
+          display: none;
+        }
+        .placements {
+          grid-template-columns: 1fr 1fr;
+        }
+        .two {
+          grid-template-columns: 1fr;
+          gap: 22px;
+        }
+      }
+      @media (max-width: 740px) {
+        .studio {
+          grid-template-columns: minmax(0, 1fr);
+        }
+        .desktop {
+          height: 350px;
+          flex: auto;
+        }
+        .inspector {
+          border-top: 1px solid #43535a;
+          border-left: 0;
+          display: grid;
+          grid-template-columns: 1fr 1fr;
+          align-items: start;
+        }
+        .inspector .rail-label {
+          grid-column: 1/-1;
+        }
+        .inspector .events {
+          grid-column: 1/-1;
+          grid-template-columns: repeat(3, 1fr);
+        }
+        .detail {
+          grid-column: 1/-1;
+        }
+        .controls {
+          grid-column: 1/-1;
+        }
+        .brand span {
+          display: none;
+        }
+        .topline {
+          align-items: start;
+          flex-wrap: wrap;
+        }
+        .intro {
+          margin-top: 25px;
+        }
+        .intro p {
+          font-size: 14px;
+        }
+        .topbar {
+          height: 53px;
+        }
+        .studiofoot {
+          font-size: 11px;
+        }
+      }
+      @media (max-width: 840px) {
+        table {
+          min-width: 0;
+        }
+        thead {
+          position: absolute;
+          clip-path: inset(50%);
+          height: 1px;
+          width: 1px;
+          overflow: hidden;
+        }
+        tbody tr {
+          display: grid;
+          padding: 10px 12px;
+          border-bottom: 1px solid #344148;
+        }
+        tbody tr:last-child {
+          border: 0;
+        }
+        td {
+          display: grid;
+          grid-template-columns: 7em 1fr;
+          gap: 8px;
+          border: 0;
+          padding: 3px 0;
+        }
+        td::before {
+          content: attr(data-label);
+          color: #afbdc0;
+        }
+      }
+      @media (max-width: 480px) {
+        .menu .extra,
+        .menu .hide-small {
+          display: none;
+        }
+        .list-panel,
+        .nudge-panel,
+        .prefs-panel,
+        .chat-panel {
+          max-width: calc(100vw - 60px);
+        }
+        .placements {
+          grid-template-columns: 1fr;
+        }
+        .navlinks {
+          gap: 10px;
+        }
+        .intro h1 {
+          font-size: 43px;
+        }
+        .intro .tour {
+          margin-top: 4px;
+        }
+        .screenbar {
+          padding: 9px 12px;
+        }
+        .studiofoot {
+          align-items: flex-start;
+          flex-wrap: wrap;
+          gap: 3px;
+        }
+        .table-wrap {
+          max-width: 100%;
+        }
+        .inspector .events {
+          grid-template-columns: repeat(2, 1fr);
+        }
+      }
+      .skim .flipper {
+        transform-origin: 16px 43px;
+      }
+      .nudge-panel .slot,
+      .nudge-panel .skim,
+      .lens-slot .skim {
+        overflow: visible;
+      }
+      .app .pref-preview .state-mark {
+        width: 24px;
+        height: 24px;
+      }
+      .preview {
+        display: block;
+      }
+      .lens-slot {
+        display: grid;
+        place-items: center;
+      }
+      .app .pref-preview .skim {
+        display: block;
+        flex: none;
+      }
+      .app {
+        background: transparent;
+        isolation: isolate;
+        transform-origin: center top;
+      }
+      .shell-layer {
+        position: absolute;
+        inset: 0;
+        z-index: -1;
+        pointer-events: none;
+        border-radius: inherit;
+        background: var(--tab);
+        transform-origin: 50% 0;
+      }
+    </style>
+  </head>
+  <body>
+    <svg class="defs" aria-hidden="true">
+      <defs>
+        <symbol id="logo" viewBox="0 0 275 64">
+          <g transform="translate(1 0) scale(1)">
+            <path d="M9 43C15 26 29 13 49 8c-6 13-7 22 3 30-12-1-22 7-43 5Z" fill="#f7f4e7" />
+            <path
+              d="M35.6 13.15Q41.8 9.6 49 8q-1.3 2.85-2.26 5.42-5.18 1.25-11.14-.27Z"
+              fill="#ff8658"
+            />
+            <path
+              d="M5 49c17 4 31-2 44-4 5-1 9 0 12 1-9 0-14 6-26 9-10 3-22 2-30-2Z"
+              fill="#ff8658"
+            />
+          </g>
+          <g transform="translate(71 7) scale(1)">
+            <path
+              d="M4 45 10 5h17c14 0 21 8 20 19-1 14-11 21-25 21Zm12-9h7c8 0 13-5 14-12 1-7-3-10-10-10h-7Z M46 31c1-11 9-18 20-18s17 7 15 17c-1 10-9 17-20 17-11 0-17-6-15-16Zm10-1c-.8 5 1.5 8 6 8s8-3 9-8c.8-5-1.3-8-6-8s-8 3-9 8Z M81 45l5-31h9l-.5 5c3-4 7-6 13-6l-2 10c-8-1-12 2-13 9l-2 13Z M100 41l5-7c3 3 7 4 11 4 3 0 5-1 5-3 0-1-2-2-6-3-7-1-11-4-10-10 1-6 7-10 16-10 6 0 11 2 14 5l-5 6c-3-2-6-3-10-3-3 0-5 1-5 2s2 2 6 3c8 2 11 5 10 10-1 7-7 12-17 12-6 0-11-2-14-6Z M134 30c1-10 8-17 17-17 5 0 8 2 10 5l1-4h9l-5 31h-9l.3-3.5c-3 3-7 5-11 5-9 0-14-7-12-16.5Zm10 0c-1 5 1.5 8 6 8s8-4 9-8c.8-5-1.6-8-6-8s-8 3-9 8Z M172 45l7-41 10-3-7 44Z"
+              fill="#f7f4e7"
+              fill-rule="evenodd"
+            />
+          </g>
+        </symbol>
+        <symbol id="tray" viewBox="0 0 24 24">
+          <path
+            fill="currentColor"
+            d="M6 17.5C7.6 12.4 10.6 6.9 16.6 5.2c-1.2 4.2-.6 8.7 2.4 12.3Z"
+          />
+          <path
+            d="M2.5 20.5c1.6-1.2 3.2-1.2 4.8 0s3.2 1.2 4.8 0 3.2-1.2 4.8 0 3.2 1.2 4.8 0"
+            stroke="currentColor"
+            stroke-width="2"
+            stroke-linecap="round"
+            fill="none"
+          />
+        </symbol>
+        <symbol id="up" viewBox="0 0 16 16">
+          <g
+            stroke="currentColor"
+            fill="none"
+            stroke-width="1.6"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+          >
+            <path d="m3 10 5-5 5 5" />
+          </g>
+        </symbol>
+        <symbol id="back" viewBox="0 0 16 16">
+          <g
+            stroke="currentColor"
+            fill="none"
+            stroke-width="1.6"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+          >
+            <path d="m10 3-5 5 5 5" />
+          </g>
+        </symbol>
+        <symbol id="close" viewBox="0 0 16 16">
+          <g
+            stroke="currentColor"
+            fill="none"
+            stroke-width="1.6"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+          >
+            <path d="m4 4 8 8m0-8-8 8" />
+          </g>
+        </symbol>
+        <symbol id="sliders" viewBox="0 0 16 16">
+          <g
+            stroke="currentColor"
+            fill="none"
+            stroke-width="1.6"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+          >
+            <path d="M2 5h5m3 0h4M2 11h8m3 0h1m-5-8v4m2 2v4" />
+          </g>
+        </symbol>
+        <symbol id="dialog" viewBox="0 0 16 16">
+          <g
+            stroke="currentColor"
+            fill="none"
+            stroke-width="1.6"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+          >
+            <path d="M3 2h10q1 0 1 2v5q0 2-2 2H7l-4 3v-3H2V4q0-2 1-2Z" />
+          </g>
+        </symbol>
+        <clipPath id="tip-cut">
+          <path
+            d="M6 41C8 32 16 21 27 13 36 7 44 4 49 4c2 0 2 1 1 3-5 10-6 16-2 22 3 4 8 6 9 11 2 9-7 13-20 14-12 1-25 0-29-4-3-2-3-6-2-9Z"
+          />
+        </clipPath>
+        <clipPath id="wake-clip"><rect x="8" y="50" width="44" height="8" /></clipPath>
+        <g id="far-arm">
+          <path
+            d="M47 39q6-3 11-9 3-3 4-1 1 6-8 14l-5 2Z"
+            fill="var(--belly)"
+            stroke="var(--seam)"
+            stroke-width="1.6"
+          />
+        </g>
+        <g id="coat">
+          <path
+            d="M6 41C8 32 16 21 27 13 36 7 44 4 49 4c2 0 2 1 1 3-5 10-6 16-2 22 3 4 8 6 9 11 2 9-7 13-20 14-12 1-25 0-29-4-3-2-3-6-2-9Z"
+            fill="var(--coat)"
+            stroke="var(--seam)"
+            stroke-width="1.7"
+          />
+          <g clip-path="url(#tip-cut)">
+            <path
+              d="M34 4 53 0l-2 10q-7 1-15-2Z M29 11q8 5 20 6l1-3q-9 0-17-5Z"
+              fill="var(--cap)"
+            />
+            <path d="M2 48q33 8 57-7l-2 19H2Z" fill="var(--belly)" />
+          </g>
+        </g>
+        <g
+          id="ink-detail"
+          clip-path="url(#tip-cut)"
+          stroke="var(--seam)"
+          opacity=".5"
+          stroke-width=".9"
+        >
+          <path d="m9 42 8-8m-5 11 8-8m-4 11 7-7m17 9 7-7m-2 9 7-7" />
+        </g>
+        <g id="eyes" fill="var(--eye)">
+          <ellipse cx="30" cy="34" rx="3.5" ry="4.7" />
+          <ellipse cx="44" cy="32" rx="3" ry="4.1" />
+          <g fill="var(--coat)">
+            <circle cx="31" cy="32.5" r="1" />
+            <circle cx="45" cy="30.5" r=".9" />
+          </g>
+        </g>
+        <path
+          id="grin"
+          d="M34 40q3 3 6-1"
+          fill="none"
+          stroke="var(--eye)"
+          stroke-width="1.9"
+          stroke-linecap="round"
+        />
+        <g id="closed" fill="none" stroke="var(--eye)" stroke-width="2" stroke-linecap="round">
+          <path d="M26 34q4 3 7-1m7-2q3 3 6-1m-12 9q2 1 4 0" />
+        </g>
+        <g id="happy" fill="none" stroke="var(--eye)" stroke-width="2" stroke-linecap="round">
+          <path d="M26 34q4-5 7-1m7-2q3-4 6-1m-13 9q4 7 8-1Z" />
+        </g>
+        <ellipse id="ooh" cx="37" cy="40" rx="2.2" ry="2.8" fill="var(--eye)" />
+        <g id="oops" fill="none" stroke="var(--eye)" stroke-width="2" stroke-linecap="round">
+          <path d="m26 30 6 6m-6 0 6-6m8-2 5 5m-5 0 5-5m-12 13 3-2 2 1 2-2" />
+        </g>
+        <g id="near-arm">
+          <path
+            d="M22 44q-5 7-14 9-4 1-4-2 1-4 8-11"
+            fill="var(--belly)"
+            stroke="var(--seam)"
+            stroke-width="1.7"
+            stroke-linecap="round"
+          />
+        </g>
+      </defs>
+    </svg>
+    <header class="topbar">
+      <div class="wrap">
+        <div class="brand">
+          <svg role="img" aria-label="Dorsal"><use href="#logo" /></svg><span>Brand studio</span>
+        </div>
+        <nav class="navlinks">
+          <a href="#placements">Placements</a><a href="#behavior">Behavior</a
+          ><a href="#builder">Build notes</a>
+        </nav>
+      </div>
+    </header>
+    <main class="wrap">
+      <div class="intro">
+        <div class="topline">
+          <h1>Skim on <em>your Mac.</em></h1>
+          <button class="tour" id="tour">▶ &nbsp; Watch 30 s of a busy session</button>
+        </div>
+        <p>
+          Skim bobs beside the agent count while work is underway. When a question arrives, the pill
+          pulses before Skim breaches twice beside the reply field.
+        </p>
+      </div>
+      <div class="studio">
+        <section class="board" aria-label="Actual-size Dorsal overlay">
+          <div class="screenbar">
+            <span class="display-lamp"></span><strong>Desktop preview</strong
+            ><span>Menu bar · Midnight</span>
+          </div>
+          <div class="desktop" id="desktop">
+            <svg
+              class="wallpaper"
+              viewBox="0 0 900 480"
+              preserveAspectRatio="xMidYMid slice"
+              aria-hidden="true"
+            >
+              <defs>
+                <linearGradient id="sky" x2=".3" y2="1">
+                  <stop stop-color="#85a3ab" />
+                  <stop offset=".66" stop-color="#cbd1b6" />
+                  <stop offset="1" stop-color="#edcc9f" />
+                </linearGradient>
+                <linearGradient id="sea" x2=".22" y2="1">
+                  <stop stop-color="#688e8b" />
+                  <stop offset="1" stop-color="#2d5e69" />
+                </linearGradient>
+                <pattern id="grain" width="6" height="6" patternUnits="userSpaceOnUse">
+                  <circle cx="1" cy="2" r=".65" fill="#294f5a" opacity=".19" />
+                  <circle cx="4" cy="5" r=".56" fill="#fffbea" opacity=".21" />
+                </pattern>
+              </defs>
+              <rect width="900" height="480" fill="url(#sky)" />
+              <circle cx="675" cy="189" r="45" fill="#f4dfad" />
+              <path
+                d="M0 252q115-15 179-36c71-23 114 5 190 10 62 4 119-25 182-31 58-6 119 20 178 7s117-37 171-47v108H0Z"
+                fill="#8aaba3"
+              />
+              <path
+                d="M0 239q107 0 175-11c85-13 170 12 249 13s135-19 211-16 166-20 265-43v78H0Z"
+                fill="#759790"
+              />
+              <path d="M0 248h900v232H0Z" fill="url(#sea)" />
+              <g fill="none" stroke="#f3e4b9" opacity=".53" stroke-linecap="round">
+                <path
+                  d="M632 253h69m-100 5h77m-54 7h87m-110 7h43m7 0h27m-78 8h74m-79 10h38m-53 12h35m-33 10h12"
+                />
+              </g>
+              <path
+                d="M0 250c77-17 118-58 187-70l-15 13 30 1-28 11 22 1c-24 16-49 26-63 35 20 5 41 6 71 9-66 10-108 15-140 20l63 6L0 299Z"
+                fill="#4d7373"
+              />
+              <path
+                d="M900 228c-78 22-123 43-175 55-48 11-71 23-112 29 39 3 59 3 87 10-85 13-152 24-224 46 100 0 168 7 224 19-101 15-168 35-209 49l409 44Z"
+                fill="#46696c"
+              />
+              <path
+                d="M0 345c93-14 153-6 212 15l-49 4 76 16c57 10 96 17 146 37l-50 4 66 15 136 44H0Z"
+                fill="#315760"
+              />
+              <path d="M0 391c78-4 119 11 167 31l-43 1 101 31 52 26H0Z" fill="#254a53" />
+              <rect width="900" height="480" fill="url(#grain)" />
+            </svg>
+            <div class="menu" aria-label="Simulated macOS menu bar">
+              <strong>Finder</strong><span class="hide-small">File</span
+              ><span class="extra">Edit</span><span class="extra">View</span
+              ><span class="tray-set"
+                ><span class="marker-tray">6</span
+                ><svg aria-label="Dorsal monochrome tray mark"><use href="#tray" /></svg
+                ><span class="hide-small">Thu</span> 9:41</span
+              >
+            </div>
+            <div class="app-position">
+              <div class="app" id="app" data-mode="pill"></div>
+              <div class="caption-pin" id="pin"></div>
+            </div>
+          </div>
+          <div class="studiofoot">
+            <span id="dimensions"></span
+            ><span id="motion-status" class="meter" aria-live="off"></span>
+          </div>
+        </section>
+        <aside class="inspector" aria-label="Simulation controls">
+          <div class="rail-label">Gesture detail <span id="scale"></span></div>
+          <div class="detail">
+            <div class="lens-slot" id="lens"></div>
+            <div>
+              <strong id="pose-label"></strong>
+              <p id="reason"></p>
+            </div>
+          </div>
+          <div class="rail-label">Agent events</div>
+          <div class="events" id="events"></div>
+          <div class="rail-label">Interactions</div>
+          <div class="controls" id="interactions"></div>
+        </aside>
+      </div>
+      <nav class="nav-surface" id="surfaces" aria-label="Inspect a surface"></nav>
+      <section class="recorder" aria-label="Session record">
+        <div class="op-head">
+          <div class="rail-label">Session record</div>
+          <span class="meter" id="clock"></span>
+        </div>
+        <ol class="log" id="log" aria-live="polite"></ol>
+      </section>
+      <section class="section" id="placements">
+        <h2>Where Skim lives</h2>
+        <p class="fine">Select a placement to see it at its working size.</p>
+        <div class="placements" id="placement-list"></div>
+      </section>
+      <section class="section" id="behavior">
+        <h2>Motion by event</h2>
+        <p class="fine">
+          The shell opens in 360 ms and closes in 225 ms. macOS Reduce Motion shows each state
+          immediately. Keep Skim still quiets the mascot while activity indicators continue.
+        </p>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Event</th>
+                <th>Surface</th>
+                <th>Gesture</th>
+                <th>Duration</th>
+                <th>Playback</th>
+                <th>Reduced motion</th>
+              </tr>
+            </thead>
+            <tbody id="behavior-rows"></tbody>
+          </table>
+        </div>
+      </section>
+      <section class="section two" id="builder">
+        <div>
+          <h2>Rejected ideas</h2>
+          <ul class="reject" id="reject"></ul>
+        </div>
+        <div>
+          <h2>Implementation notes</h2>
+          <ul class="notes" id="notes"></ul>
+        </div>
+      </section>
+      <footer class="source">
+        Design history <a href="https://github.com/jrsgacusan/dorsal/issues/1">#1 · Overlay</a
+        ><a href="https://github.com/jrsgacusan/dorsal/issues/13">#13 · Fin</a
+        ><a href="https://github.com/jrsgacusan/dorsal/issues/17">#17 · Native motion</a
+        ><a href="https://github.com/jrsgacusan/dorsal/issues/36">#36 · Working motion</a>
+      </footer>
+    </main>
+    <script>
+      const $ = (id) => document.getElementById(id);
+      const media = matchMedia("(prefers-reduced-motion: reduce)");
+      const finishes = ["Enamel", "Risograph", "Blueprint", "Phosphor", "Die-cut"];
+      const prefs = { enabled: true, finish: "Enamel", still: false };
+      const groups = ["needs", "turn", "working", "done"];
+      const groupNames = {
+        needs: "Needs you",
+        turn: "Your turn",
+        working: "Working",
+        done: "Done",
+        failed: "Failed",
+      };
+      const messages = {
+        working: "Checking the sidebar layout.",
+        needs: "Should the compact layout be the default?",
+        done: "The layout is ready to review.",
+        failed: "The layout check exited with an error.",
+        turn: "I left a comparison in the worktree.",
+      };
+      const defaultAgents = () => [
+        {
+          key: "keys",
+          title: "Keyboard shortcuts",
+          branch: "shortcuts",
+          state: "done",
+          message: "The shortcut bindings are ready.",
+        },
+        {
+          key: "sidebar",
+          title: "Sidebar layout",
+          branch: "sidebar",
+          state: "done",
+          message: messages.done,
+        },
+        {
+          key: "theme",
+          title: "Theme contrast",
+          branch: "theme",
+          state: "done",
+          message: "All color pairs passed.",
+        },
+      ];
+      let agents = defaultAgents(),
+        mode = "pill",
+        view = "ready",
+        selected = "sidebar",
+        draft = "",
+        shownReply = "";
+      let sequence = 0,
+        timers = [],
+        playing = false,
+        started = performance.now(),
+        firstInstall = false,
+        lastHover = -Infinity;
+      let currentAnimations = [],
+        motionToken = 0,
+        busy = false;
+      let nudgePulse = null;
+      let studioVisible = true;
+      const gestureNames = {
+        start: "Forward dip",
+        breach: "Double breach",
+        done: "Happy nod",
+        error: "One flinch",
+        hello: "Flipper salute",
+        launch: "Surface",
+        sleep: "Tuck in",
+      };
+      const choreography = {
+        start: { ms: 280, frames: ["none", "rotate(-10deg) translateY(-2px)", "none"] },
+        breach: {
+          ms: 1080,
+          frames: [
+            "none",
+            "translateY(3px) scale(1.12,.84)",
+            "translateY(-10px) rotate(-11deg) scale(.9,1.12)",
+            "translateY(2px) scale(1.13,.83)",
+            "translateY(-7px) rotate(9deg) scale(.95,1.06)",
+            "translateY(1px) scale(1.06,.94)",
+            "none",
+          ],
+        },
+        done: {
+          ms: 460,
+          frames: ["none", "rotate(-10deg) translateY(-3px)", "rotate(7deg)", "none"],
+        },
+        error: {
+          ms: 360,
+          frames: ["none", "rotate(-12deg)", "rotate(7deg)", "rotate(-3deg)", "none"],
+        },
+        hello: { ms: 320, frames: ["none", "rotate(-8deg) translateY(-2px)", "none"] },
+        launch: {
+          ms: 600,
+          frames: ["translateY(8px) scale(1.05,.79)", "translateY(-4px) scale(.96,1.05)", "none"],
+        },
+        sleep: { ms: 400, frames: ["rotate(6deg) translateY(-3px)", "rotate(-4deg)", "none"] },
+      };
+      const placementInfo = [
+        [
+          "pill",
+          "Collapsed pill",
+          "A centered 28 px fin fits the 34 px pill. On a notched display, a 24 px fin fits the 26 px chin.",
+        ],
+        [
+          "nudge",
+          "Nudge header",
+          "The pill pulses three times, then the question opens. Skim breaches twice while the reply field stays in place.",
+        ],
+        [
+          "list",
+          "List header",
+          "One small lookout greets a deliberate open and bobs while agents work. Each working row has a blue arc and a shimmer across its preview.",
+        ],
+        [
+          "empty",
+          "Empty panel",
+          "One 52 px sleeping fin sits beside the existing empty message. It takes the header mascot’s place.",
+        ],
+        [
+          "settings",
+          "Appearance",
+          "A still 42 px sample lets you pick the finish and see what the off switch removes.",
+        ],
+        [
+          "tray",
+          "Menu bar",
+          "The 18 px monochrome template identifies Dorsal in light and dark menu bars.",
+        ],
+      ];
+      const behavior = [
+        [
+          "First launch",
+          "Pill",
+          "Surface into the idle pose",
+          "600 ms",
+          "Once per install",
+          "Show the idle pose",
+        ],
+        [
+          "First agent starts",
+          "Pill",
+          "Dip into the working pose",
+          "280 ms",
+          "Once on aggregate change",
+          "Working pose and still blue mark",
+        ],
+        [
+          "Work in progress",
+          "Working mark / list preview / busy Skim",
+          "Rotate the blue arc, shimmer across the preview, bob Skim and ripple its wake",
+          "1 s per turn · 2.4 s shimmer · 2.4 s per bob direction · 1.6 s ripple",
+          "Repeat while working and visible",
+          "Still arc, text and fin",
+        ],
+        [
+          "State or group changes",
+          "State mark / list row",
+          "Fade and shrink the old mark, pop in the new mark and slide a regrouped row into place",
+          "120 ms out · 220 ms in · 360 ms slide",
+          "Once per change",
+          "Update mark and row immediately",
+        ],
+        [
+          "Agent asks for input",
+          "Pill → Nudge",
+          "Pulse the shell three times, then open the question and breach twice",
+          "1,800 ms pulse · 1,080 ms breach",
+          "Once per new nudge ID",
+          "Static alert, badge + question",
+        ],
+        [
+          "Needs you while reading",
+          "List / chat",
+          "Update the count, pop the mark and move the row into Needs you",
+          "220 ms mark entrance · 360 ms row slide",
+          "Once per change",
+          "Update immediately",
+        ],
+        [
+          "Agent returns a message",
+          "Pill / list",
+          "Show Your turn and pop the new mark",
+          "220 ms mark entrance",
+          "Once per change",
+          "Same label and pose",
+        ],
+        [
+          "Last agent finishes",
+          "Pill",
+          "Happy nod",
+          "460 ms",
+          "Once on all-done transition",
+          "Settled smile + check",
+        ],
+        [
+          "Agent fails / read fails",
+          "Pill",
+          "Flinch when the summary becomes failed",
+          "360 ms",
+          "Once per error transition",
+          "Slash + failed label / read-error text",
+        ],
+        [
+          "Pill hover / open populated list",
+          "Pill / header",
+          "Lift a flipper",
+          "320 ms",
+          "Once per entry or open",
+          "Keep current pose",
+        ],
+        [
+          "No agents",
+          "Pill / empty panel",
+          "Tuck into the sleeping pose",
+          "400 ms",
+          "Once on entry to empty",
+          "Closed eyes + empty text",
+        ],
+        [
+          "Repeat poll",
+          "Current surface",
+          "Keep current playback and row positions",
+          "No new gesture",
+          "Working indicators keep their rhythm",
+          "Same static state",
+        ],
+        [
+          "Overlay hidden",
+          "Everywhere",
+          "Stop loops and cancel one-shot motion",
+          "Immediate",
+          "Only active working loops resume on reveal",
+          "Keep the current state",
+        ],
+      ];
+      const rejected = [
+        [
+          "Mascots in every row.",
+          "The existing 16 px circle, question, slash and check let you scan many agents. A face per row competes with the titles.",
+        ],
+        [
+          "Skim as a chat avatar or typing indicator.",
+          "The transcript belongs to its Claude or Codex agent. RichChat’s existing Working label and tool marks say who is doing what.",
+        ],
+        [
+          "Motion for settled agents.",
+          "The rotating mark identifies working agents. Other rows show the same preview shimmer when you hover or focus them.",
+        ],
+        [
+          "Flashing tray frames and duplicate alerts.",
+          "A monochrome tray mark stays recognizable. The Nudge alone carries the urgent gesture.",
+        ],
+        [
+          "Celebration per completed row.",
+          "Background completions can arrive in batches. Only the collapsed transition to all done gets a nod.",
+        ],
+        [
+          "A character in the theme editor or reply box.",
+          "Color editing and answering a specific agent both need the full space and a stable keyboard target.",
+        ],
+      ];
+      const builder = [
+        [
+          "Evolve Mascot.tsx.",
+          "Use 28 px in the 34 px pill, 32 px in panel headers, and 24 px in the notch chin. Place expanded headers below the display’s camera-safe inset. The empty panel uses a 52 px fin and Appearance previews it at 42 px.",
+        ],
+        [
+          "Dispatch at Overlay.",
+          "Use the existing pushed view and group changes. Compare semantic state, deduplicate key + updatedAt on entry to needs-you, and use the newest eligible nudge. An identical snapshot, remount or reveal cannot replay an event. A fresh install records the launch once. Cancel stale gestures on hide, replacement, dismissal and motion changes.",
+        ],
+        [
+          "Keep attention local.",
+          "A new question at the pill gets the original 1.8 s shell pulse. Then the Nudge opens with one double breach. While a panel is open, update the agent’s mark and group there. Needs-you outranks busy, then actionable failure, your turn and done. Keep counts, question text and announcements available with Skim off.",
+        ],
+        [
+          "Keep list geometry stable.",
+          "Keep row keys, heights, group order and keyboard focus stable. Pop a mark when its state changes and slide a row when it changes groups. All groups share a hover highlight and preview shimmer. Every row shows Edit, Open in Orca and Close in that order. Unavailable actions are dimmed. Clicking a row opens its saved conversation.",
+        ],
+        [
+          "Motion and lint.",
+          "Keep #17’s anchored 360 ms open and 225 ms close. Use the shared motion timings for state pops, row slides and one-shot mascot gestures. Scope the working spin, preview shimmer, fin bob and wake ripple to loops.css under [data-loops]. Remove the gate while hidden or when macOS Reduce Motion is on.",
+        ],
+        [
+          "Preferences and access.",
+          "Keep Skim still suppresses its bob, ripple and gestures. The blue arc, row shimmer, state pops, row slides and Nudge pulse still follow the system preference. Both Appearance switches use a 36 × 20 px track with a 16 px thumb inset by 2 px. Their labels and Space toggle the setting.",
+        ],
+        [
+          "Tests for the port.",
+          "Update Mascot, Pill, Overlay, Nudge, AgentList, StateMark, styles, AppearanceSettings and persistence tests. Cover fresh launch versus remount, concurrent nudges, stable working rows, visibility, settings migration, immediate cancellation, and a hidden mascot with a usable reply. Recheck the five-minute quiet-CPU budget from #13.",
+        ],
+      ];
+      function svgIcon(id, size = 16) {
+        return (
+          '<svg width="' +
+          size +
+          '" height="' +
+          size +
+          '" aria-hidden="true"><use href="#' +
+          id +
+          '"/></svg>'
+        );
+      }
+      function mark(kind) {
+        const color = {
+          needs: "needs",
+          working: "working",
+          turn: "turn",
+          done: "done",
+          failed: "failed",
+          off: "done",
+        }[kind];
+        const detail = {
+          needs: "M6.2 6.3a1.9 1.9 0 1 1 2.7 1.7c-.6.3-.9.7-.9 1.3M8 11.2v.1",
+          done: "m5.2 8.2 2 2 3.6-4",
+          turn: "m5.2 8.2 2 2 3.6-4",
+          failed: "m3.6 12.4 8.8-8.8",
+          working: "M8 1.75a6.25 6.25 0 0 1 6.25 6.25",
+          off: "",
+        }[kind];
+        return (
+          '<span class="state-mark" data-kind="' +
+          kind +
+          '" aria-hidden="true"><svg viewBox="0 0 16 16" fill="none" stroke="var(--' +
+          color +
+          ')" stroke-linecap="round" stroke-linejoin="round"><circle cx="8" cy="8" r="6.25" stroke-width="1.5"' +
+          (kind === "working" ? ' opacity=".35"' : "") +
+          "/><path " +
+          (kind === "working" ? 'class="working-arc" ' : "") +
+          'd="' +
+          detail +
+          '" stroke-width="' +
+          (kind === "working" ? 2.25 : 1.5) +
+          '"/></svg></span>'
+        );
+      }
+      function summary() {
+        if (view === "error") return { label: "Orca error", pose: "error", kind: "failed" };
+        if (view === "loading") return { label: "Loading", pose: "idle", kind: "off" };
+        const count = (kind) => agents.filter((a) => a.state === kind).length;
+        if (count("needs"))
+          return {
+            label: "need you",
+            pose: "waiting",
+            kind: "needs",
+            n: count("needs"),
+            working: count("working"),
+          };
+        if (count("working"))
+          return { label: count("working") + " working", pose: "working", kind: "working" };
+        if (count("failed")) return { label: "Run failed", pose: "error", kind: "failed" };
+        if (count("turn")) return { label: "Your turn", pose: "idle", kind: "turn" };
+        if (agents.length) return { label: "All done", pose: "done", kind: "done" };
+        return { label: "No agents", pose: "sleeping", kind: "off" };
+      }
+      function actor(pose) {
+        const working = pose === "working";
+        const busyMotion = working && !prefs.still && mode !== "settings";
+        return (
+          '<svg class="skim" viewBox="' +
+          (mode === "pill" ? "0 -3 64 64" : "0 0 64 64") +
+          '" data-finish="' +
+          prefs.finish.toLowerCase() +
+          '" data-pose="' +
+          pose +
+          '" ' +
+          (busyMotion ? "data-busy-motion " : "") +
+          'aria-hidden="true"><g class="rest"><g class="float"><g class="body"><use href="#far-arm"/><use href="#coat"/><use href="#ink-detail" class="cut"/><use href="#eyes" class="face"/><use href="#grin" class="face grin"/><use href="#closed" class="slumber"/><use href="#happy" class="cheer"/><use href="#ooh" class="wide"/><use href="#oops" class="wobble"/><g class="flipper"><use href="#near-arm"/></g></g></g></g><g class="water" fill="none" stroke="var(--belly)" stroke-width="2" stroke-linecap="round">' +
+          (working
+            ? '<g clip-path="url(#wake-clip)"><path class="ripple" d="M-16 54q4-3 8 0t8 0t8 0t8 0t8 0t8 0t8 0t8 0t8 0"/></g>'
+            : '<path d="M8 53q10 3 21 2m9-1q9-1 14-3"/>') +
+          "</g></svg>"
+        );
+      }
+      function slot(pose) {
+        return prefs.enabled ? '<span class="slot">' + actor(pose) + "</span>" : "";
+      }
+      function badge(n) {
+        return '<span class="badge">' + n + "</span>";
+      }
+      function iconButton(action, label, icon) {
+        return (
+          '<button class="icon-button" data-action="' +
+          action +
+          '" aria-label="' +
+          label +
+          '">' +
+          svgIcon(icon) +
+          "</button>"
+        );
+      }
+      function primary() {
+        return agents.find((agent) => agent.key === "sidebar");
+      }
+      function selectedAgent() {
+        return agents.find((agent) => agent.key === selected) || agents[0];
+      }
+      function pill(s) {
+        return (
+          '<button class="pill" data-action="open" aria-label="Dorsal: ' +
+          s.label +
+          '. Show agents">' +
+          slot(s.pose) +
+          (s.n ? badge(s.n) : mark(s.kind)) +
+          '<span class="' +
+          (s.n ? "amber" : "") +
+          '">' +
+          s.label +
+          "</span>" +
+          (s.working ? '<span class="soft">' + s.working + " working</span>" : "") +
+          "</button>"
+        );
+      }
+      function row(agent) {
+        return (
+          '<button class="row" data-action="row" data-key="' +
+          agent.key +
+          '" data-state="' +
+          agent.state +
+          '">' +
+          mark(agent.state) +
+          '<span class="row-body"><span class="row-top"><strong>' +
+          agent.title +
+          '</strong><span class="place">dorsal · ' +
+          agent.branch +
+          '</span><span class="age">now</span></span><span class="preview">' +
+          agent.message +
+          '<span class="shine" aria-hidden="true"><span class="shine-text">' +
+          agent.message +
+          "</span></span>" +
+          "</span></span></button>"
+        );
+      }
+      function groupFor(state) {
+        return state === "failed" ? "done" : state;
+      }
+      function list(s) {
+        const empty = view === "ready" && !agents.length;
+        let out =
+          '<section class="list-panel" aria-label="Dorsal agents"><div class="app-header">' +
+          (empty ? "" : slot(s.pose)) +
+          (s.n ? badge(s.n) + " need you" : "Agents") +
+          '<span class="push soft">' +
+          (view === "ready" ? agents.length + " agents" : "") +
+          "</span>" +
+          iconButton("settings", "Open appearance settings", "sliders") +
+          iconButton("pill", "Collapse to the tab", "up") +
+          '</div><div class="app-content">';
+        if (view !== "ready" || empty)
+          out +=
+            '<div class="empty">' +
+            (empty ? slot("sleeping") : "") +
+            "<span>" +
+            (empty
+              ? "No agents running in Orca"
+              : view === "loading"
+                ? "Loading agents…"
+                : "Can’t read Orca<br><small>The local agent list is unavailable.</small>") +
+            "</span></div>";
+        else
+          for (const kind of groups) {
+            const group = agents.filter((agent) => groupFor(agent.state) === kind);
+            if (group.length)
+              out +=
+                '<div class="group-label ' +
+                (kind === "needs" ? "question" : "") +
+                '">' +
+                groupNames[kind] +
+                " " +
+                group.length +
+                "</div>" +
+                group.map(row).join("");
+          }
+        return out + "</div></section>";
+      }
+      function replyBox(agent, hint) {
+        return (
+          '<form class="reply" data-reply="' +
+          agent.key +
+          '"><input aria-label="Reply to ' +
+          agent.title +
+          '" placeholder="Reply to ' +
+          agent.title +
+          '" autocomplete="off"><button class="send" aria-label="Send simulated reply" disabled>↑</button></form><p class="hint">' +
+          hint +
+          "</p>"
+        );
+      }
+      function nudge(s) {
+        const a = agents.find((agent) => agent.state === "needs");
+        return (
+          '<section class="nudge-panel" aria-label="Dorsal nudge"><div class="app-header">' +
+          slot("waiting") +
+          badge(s.n) +
+          '<span class="amber">' +
+          (s.n === 1 ? "needs you" : "need you") +
+          '</span><span class="push"></span>' +
+          iconButton("pill", "Dismiss nudge", "up") +
+          '</div><div class="nudge-body">' +
+          mark("needs") +
+          '<div class="row-body"><div class="row-top"><strong>' +
+          a.title +
+          '</strong><span class="place">dorsal · ' +
+          a.branch +
+          '</span><span class="age">now</span></div><p class="preview">' +
+          a.message +
+          "</p>" +
+          replyBox(a, "Enter sends to this agent") +
+          '<div class="actions"><button class="tiny-action" data-action="open">Show in list</button><button class="tiny-action" data-action="orca">↗ Show in Orca</button></div></div></div></section>'
+        );
+      }
+      function chat() {
+        const a = selectedAgent();
+        return (
+          '<section class="chat-panel"><div class="app-header chat-head">' +
+          iconButton("open", "Back to all agents", "back") +
+          '<div class="chat-title"><strong>' +
+          a.title +
+          "</strong><small>" +
+          mark(a.state) +
+          groupNames[a.state] +
+          " · dorsal · " +
+          a.branch +
+          '</small></div><span class="push"></span><button class="tiny-action" data-action="orca">↗ Open in Orca</button></div><div class="chat-body"><p class="user-msg">Review the change.</p><details><summary class="hint">' +
+          (a.state === "working" ? "◌ Working" : "✓ Worked for 12s") +
+          '</summary><p class="hint">Read the worktree diff</p></details><p class="transcript">' +
+          a.message +
+          "</p>" +
+          replyBox(a, "Enter sends to this agent") +
+          '<p class="hint" id="sent"></p></div></section>'
+        );
+      }
+      function settings(s) {
+        return (
+          '<section class="prefs-panel"><div class="app-header">Settings<span class="push"></span>' +
+          iconButton("open", "Close settings", "close") +
+          '</div><div class="prefs-body"><h4>Appearance</h4><div class="setting"><span>Theme</span><span class="soft">Midnight · Dark</span></div><h4>Mascot</h4><div class="pref-preview">' +
+          (prefs.enabled ? actor(s.pose) : mark("done")) +
+          "<div><strong>Skim</strong><br><small>" +
+          s.label +
+          '</small></div></div><label class="setting">Show Skim<input type="checkbox" role="switch" id="enabled" ' +
+          (prefs.enabled ? "checked" : "") +
+          '></label><label class="setting">Finish<select id="finish" ' +
+          (prefs.enabled ? "" : "disabled") +
+          ">" +
+          finishes
+            .map(
+              (name) =>
+                "<option " + (prefs.finish === name ? "selected" : "") + ">" + name + "</option>",
+            )
+            .join("") +
+          '</select></label><label class="setting">Keep Skim still<input id="still" type="checkbox" role="switch" ' +
+          (prefs.still ? "checked" : "") +
+          '></label><small class="hint">' +
+          (media.matches
+            ? "macOS Reduce Motion is on."
+            : "Follows macOS Reduce Motion in every finish.") +
+          "</small></div></section>"
+        );
+      }
+      const poses = {
+        waiting: "Attention",
+        working: "Working",
+        done: "All done",
+        error: "Oops",
+        sleeping: "Sleeping",
+        idle: "On watch",
+      };
+      function position(s) {
+        if (mode === "settings") return 5;
+        if (mode === "nudge") return 2;
+        if (mode === "list") return !agents.length && view === "ready" ? 4 : 3;
+        if (mode === "chat") return 0;
+        return 1;
+      }
+      const shortReasons = [
+        "The speaking agent keeps its identity.",
+        "Status fits the existing slot.",
+        "The question stays readable through the breach.",
+        "One lookout serves the whole list.",
+        "An empty list has room for the sleeping pose.",
+        "The swatch previews the selected finish.",
+      ];
+      function stopMotion() {
+        motionToken++;
+        for (const anim of currentAnimations) anim.cancel();
+        currentAnimations = [];
+        busy = false;
+      }
+      function rest() {
+        busy = false;
+        const working =
+          motionAllowed() &&
+          $("app").querySelector('.state-mark[data-kind="working"], [data-busy-motion]');
+        $("motion-status").textContent = working ? "Working indicators active" : "At rest";
+      }
+      function motionAllowed() {
+        return studioVisible && !document.hidden && !media.matches;
+      }
+      function captureMarks() {
+        const marks = new Map();
+        for (const mark of $("app").querySelectorAll(".state-mark")) {
+          const row = mark.closest(".row");
+          marks.set(row?.dataset.key ?? "", {
+            kind: mark.dataset.kind,
+            icon: mark.firstElementChild,
+            rowTop: row?.getBoundingClientRect().top,
+          });
+        }
+        return marks;
+      }
+      function animateChangedMarks(previous) {
+        for (const mark of $("app").querySelectorAll(".state-mark")) {
+          const row = mark.closest(".row");
+          const old = previous.get(row?.dataset.key ?? "");
+          if (!old || old.kind === mark.dataset.kind) continue;
+          mark.firstElementChild.animate(
+            [
+              { opacity: 0, transform: "scale(.6)" },
+              { opacity: 1, transform: "scale(1)" },
+            ],
+            { duration: 220, easing: "cubic-bezier(.2,.8,.3,1.25)" },
+          );
+          mark.append(old.icon);
+          const exit = old.icon.animate(
+            [
+              { opacity: 1, transform: "scale(1)" },
+              { opacity: 0, transform: "scale(.8)" },
+            ],
+            { duration: 120, easing: "ease-in", fill: "forwards" },
+          );
+          exit.onfinish = exit.oncancel = () => old.icon.remove();
+          if (row && groupFor(old.kind) !== groupFor(mark.dataset.kind)) {
+            const delta = old.rowTop - row.getBoundingClientRect().top;
+            if (delta)
+              row.animate(
+                [{ transform: "translateY(" + delta + "px)" }, { transform: "translateY(0)" }],
+                { duration: 360, easing: "cubic-bezier(.34,1.3,.64,1)" },
+              );
+          }
+        }
+      }
+      function render() {
+        const oldMode = $("app").dataset.mode;
+        const previousMarks = oldMode === mode && motionAllowed() ? captureMarks() : null;
+        const focusedRow = document.activeElement?.closest(".row")?.dataset.key;
+        if (nudgePulse) {
+          nudgePulse.cancel();
+          nudgePulse = null;
+        }
+        document.documentElement.toggleAttribute("data-loops", motionAllowed());
+        const bounds = $("app").querySelector(".shell-layer")?.getBoundingClientRect();
+        const activeReply = document.activeElement?.closest(".reply")?.dataset.reply;
+        const selection = activeReply
+          ? [document.activeElement.selectionStart, document.activeElement.selectionEnd]
+          : null;
+        stopMotion();
+        const s = summary(),
+          pos = position(s);
+        $("app").dataset.mode = mode;
+        $("app").innerHTML =
+          mode === "pill"
+            ? pill(s)
+            : mode === "nudge"
+              ? nudge(s)
+              : mode === "list"
+                ? list(s)
+                : mode === "chat"
+                  ? chat()
+                  : settings(s);
+        const layer = document.createElement("span");
+        layer.className = "shell-layer";
+        layer.setAttribute("aria-hidden", "true");
+        $("app").prepend(layer);
+        if (previousMarks) animateChangedMarks(previousMarks);
+        if (focusedRow && mode === "list" && oldMode === mode)
+          $("app")
+            .querySelector('[data-key="' + focusedRow + '"]')
+            ?.focus({ preventScroll: true });
+        if (bounds && oldMode !== mode && motionAllowed()) {
+          const target = layer.getBoundingClientRect();
+          const closing = mode === "pill";
+          layer.animate(
+            [
+              {
+                transform:
+                  "scale(" +
+                  bounds.width / target.width +
+                  "," +
+                  bounds.height / target.height +
+                  ")",
+              },
+              { transform: "scale(1)" },
+            ],
+            {
+              duration: closing ? 225 : 360,
+              easing: closing ? "cubic-bezier(.4,0,.6,1)" : "cubic-bezier(.34,1.3,.64,1)",
+            },
+          );
+          layer.nextElementSibling.animate([{ opacity: 0.2 }, { opacity: 1 }], {
+            duration: 160,
+            delay: closing ? 0 : 100,
+            fill: "backwards",
+          });
+        }
+        const input = $("app").querySelector(".reply input");
+        if (input) {
+          input.value = draft;
+          if (
+            activeReply &&
+            input.closest("form")?.dataset.reply === activeReply &&
+            oldMode === mode
+          ) {
+            input.focus({ preventScroll: true });
+            if (selection) input.setSelectionRange(selection[0], selection[1]);
+          }
+          $("app").querySelector(".send").disabled = !draft.trim();
+        }
+        if ($("sent")) $("sent").textContent = shownReply;
+        $("pin").innerHTML = pos
+          ? '<span class="number">' + pos + "</span>" + placementInfo[pos - 1][1]
+          : "Agent chat · text and state mark";
+        if (!prefs.enabled && pos && pos !== 5)
+          $("pin").innerHTML = '<span class="number">' + pos + "</span> Skim hidden";
+        $("lens").innerHTML =
+          prefs.enabled && pos ? actor(s.pose) : svgIcon(pos ? "tray" : "dialog", 32);
+        $("scale").textContent = pos
+          ? prefs.enabled
+            ? pos === 4
+              ? "52 px · ×1.7"
+              : pos === 5
+                ? "42 px · ×2.1"
+                : pos === 1
+                  ? "28 px · ×3.14"
+                  : "32 px · ×2.75"
+            : "Off"
+          : "Chat";
+        $("pose-label").textContent = pos
+          ? prefs.enabled
+            ? poses[s.pose]
+            : "Skim hidden"
+          : "Agent transcript";
+        $("reason").textContent =
+          !prefs.enabled && pos ? "State labels and marks stay visible." : shortReasons[pos];
+        $("dimensions").textContent =
+          mode === "pill"
+            ? "Tab · " + Math.round($("app").getBoundingClientRect().width) + " × 34 px"
+            : mode === "nudge"
+              ? "Nudge · 380 px / 44 px header"
+              : mode === "chat"
+                ? "Chat · 400 px / 52 px header"
+                : mode === "settings"
+                  ? "Appearance · 400 px / 44 px header"
+                  : "Agent list · 400 px / 44 px header";
+        $("surfaces")
+          .querySelectorAll("button")
+          .forEach((btn) => btn.setAttribute("aria-pressed", String(btn.value === mode)));
+        rest();
+      }
+      function perform(key) {
+        stopMotion();
+        rest();
+        if (
+          !key ||
+          !prefs.enabled ||
+          prefs.still ||
+          !motionAllowed() ||
+          mode === "chat" ||
+          mode === "settings"
+        )
+          return false;
+        const nodes = [...document.querySelectorAll("#app .skim,#lens .skim")];
+        if (!nodes.length) return false;
+        const token = motionToken,
+          { frames, ms } = choreography[key],
+          opts = { duration: ms, easing: "ease-in-out", iterations: 1 };
+        for (const node of nodes) {
+          currentAnimations.push(
+            node.querySelector(".body").animate(
+              frames.map((transform) => ({ transform })),
+              opts,
+            ),
+          );
+          if (key === "hello")
+            currentAnimations.push(
+              node
+                .querySelector(".flipper")
+                .animate(
+                  [
+                    { transform: "none" },
+                    { transform: "rotate(38deg)" },
+                    { transform: "rotate(16deg)" },
+                    { transform: "none" },
+                  ],
+                  opts,
+                ),
+            );
+          if (key === "breach")
+            currentAnimations.push(
+              node.querySelector(".water").animate(
+                [
+                  { transform: "scaleX(.7)", opacity: 0.2 },
+                  { transform: "scaleX(1.22)", opacity: 1 },
+                  { transform: "scaleX(.82)", opacity: 0.4 },
+                  { transform: "scaleX(1.23)", opacity: 1 },
+                  { transform: "none", opacity: 1 },
+                ],
+                opts,
+              ),
+            );
+        }
+        busy = true;
+        $("motion-status").textContent = gestureNames[key] + " · " + ms + " ms";
+        Promise.all(currentAnimations.map((a) => a.finished)).then(
+          () => {
+            if (token === motionToken) {
+              currentAnimations = [];
+              rest();
+            }
+          },
+          () => {},
+        );
+        return true;
+      }
+      function record(text) {
+        const elapsed = Math.min(
+          playing ? 30 : 999,
+          Math.floor((performance.now() - started) / 1000),
+        );
+        const entry = document.createElement("li"),
+          stamp = document.createElement("time");
+        stamp.textContent = Math.floor(elapsed / 60) + ":" + String(elapsed % 60).padStart(2, "0");
+        entry.append(stamp, document.createTextNode(text));
+        $("log").prepend(entry);
+        while ($("log").children.length > 3) $("log").lastChild.remove();
+        $("clock").textContent = playing ? "Playing · " + elapsed + " / 30 s" : "Manual";
+      }
+      function navigate(next, source = "button") {
+        if (next === "chat" && !agents.length) {
+          record("Open a session before choosing chat.");
+          return;
+        }
+        if (next === mode) {
+          record("Already here. Playback continues.");
+          return;
+        }
+        mode = next;
+        draft = "";
+        shownReply = "";
+        render();
+        const gesture =
+          next === "list" && agents.length && view === "ready" && source !== "back"
+            ? "hello"
+            : null;
+        if (gesture) perform(gesture);
+        record(
+          next === "list"
+            ? "Opened the list. " +
+                (gesture && busy ? "One header salute." : "Showing current agent activity.")
+            : "Opened " + next + ". The last gesture is cleared.",
+        );
+      }
+      function openNudge(breach) {
+        mode = "nudge";
+        render();
+        const played = breach && perform("breach");
+        record(played ? "Question opened. Skim breaches twice." : "Question opened for reply.");
+      }
+      function startNudge() {
+        if (!motionAllowed()) {
+          openNudge(false);
+          return;
+        }
+        const pulse = $("app").animate(
+          [1, 1.05, 1, 1.05, 1, 1.05, 1].map((scale) => ({
+            transform: "scale(" + scale + ")",
+            easing: "ease-in-out",
+          })),
+          { duration: 1800 },
+        );
+        nudgePulse = pulse;
+        $("motion-status").textContent = "Nudge pulse · 1,800 ms";
+        record("New question from Sidebar. The pill pulses three times.");
+        pulse.onfinish = () => {
+          if (nudgePulse !== pulse) return;
+          nudgePulse = null;
+          openNudge(true);
+        };
+      }
+      function eventStep(id) {
+        if (id === "poll") {
+          record("Same snapshot. Slots, marks and playback are untouched.");
+          return;
+        }
+        if (id === "hover") {
+          if (
+            mode !== "pill" ||
+            summary().pose === "waiting" ||
+            busy ||
+            performance.now() - lastHover < 1200
+          ) {
+            record("Hover ignored while busy, already greeted, or outside the quiet pill.");
+            return;
+          }
+          lastHover = performance.now();
+          const played = perform("hello");
+          record(
+            played
+              ? "Pointer entered the pill. One salute."
+              : "Pointer entered. Skim skipped the salute.",
+          );
+          return;
+        }
+        if (id === "open") {
+          navigate("list");
+          return;
+        }
+        if (id === "launch") {
+          firstInstall = true;
+          sequence++;
+          view = "loading";
+          agents = [];
+          mode = "pill";
+          draft = "";
+          shownReply = "";
+          render();
+          perform("launch");
+          record("Fresh-install simulation. Skim surfaces once; the initial poll is quiet.");
+          const seq = sequence;
+          setTimeout(() => {
+            if (sequence !== seq || !firstInstall) return;
+            view = "ready";
+            render();
+            record("Initial snapshot arrived. No agents; no second entrance.");
+          }, 820);
+          return;
+        }
+        const previous = summary().pose,
+          oldMode = mode;
+        const target = primary();
+        const nextState = {
+          work: "working",
+          needs: "needs",
+          finish: "done",
+          fail: "failed",
+          message: "turn",
+        }[id];
+        if (view === "ready" && target && nextState === target.state) {
+          record("Unchanged agent state. No second gesture or nudge.");
+          return;
+        }
+        if (
+          (id === "transport" && view === "error") ||
+          (id === "empty" && !agents.length && view === "ready") ||
+          (id === "idle" &&
+            agents.length &&
+            agents.every((a) => a.state === "done") &&
+            view === "ready")
+        ) {
+          record("Same snapshot. The current surface stays still.");
+          return;
+        }
+        sequence++;
+        firstInstall = false;
+        view = id === "transport" ? "error" : "ready";
+        if (id === "empty" || id === "transport") {
+          agents = [];
+        } else {
+          if (!agents.length) agents = defaultAgents();
+          if (id === "idle") {
+            agents = agents.map((a) => ({
+              ...a,
+              state: "done",
+              message: a.key === "sidebar" ? messages.done : a.message,
+            }));
+          } else if (nextState) {
+            const a = primary();
+            a.state = nextState;
+            a.message = messages[nextState];
+          }
+        }
+        if ((mode === "chat" && !agents.length) || (mode === "nudge" && summary().kind !== "needs"))
+          mode = mode === "chat" ? "list" : "pill";
+        const newNudge = id === "needs" && oldMode === "pill";
+        const current = summary().pose;
+        if (mode !== oldMode) {
+          draft = "";
+          shownReply = "";
+        }
+        render();
+        if (newNudge) {
+          startNudge();
+          return;
+        }
+        let gesture = null;
+        if (previous !== current && (mode === "pill" || (mode === "list" && id === "empty")))
+          gesture = { working: "start", done: "done", error: "error", sleeping: "sleep" }[current];
+        const played = perform(gesture);
+        const what = {
+          work: "Sidebar started working",
+          needs: "New question from Sidebar",
+          finish: "Sidebar finished",
+          fail: "Sidebar run failed",
+          message: "Sidebar left a message",
+          idle: "All sessions settled",
+          empty: "No sessions remain",
+          transport: "Orca read failed",
+        }[id];
+        record(
+          what + ". " + (played ? gestureNames[gesture] + " once." : "Updated agent activity."),
+        );
+      }
+      function stopTour() {
+        for (const timer of timers) clearTimeout(timer);
+        timers = [];
+        playing = false;
+        $("tour").textContent = "▶  Watch 30 s of a busy session";
+        $("tour").setAttribute("aria-pressed", "false");
+        $("clock").textContent = "Manual";
+      }
+      function manual() {
+        if (playing) stopTour();
+      }
+      const schedule = [
+        [0, "work"],
+        [3, "poll"],
+        [6, "poll"],
+        [8, "needs"],
+        [11, "poll"],
+        [13, "open"],
+        [15, "work"],
+        [18, "poll"],
+        [20, "pill"],
+        [23, "finish"],
+        [26, "poll"],
+        [29, "poll"],
+      ];
+      function tour() {
+        if (playing) {
+          stopTour();
+          record("Playback stopped. Manual events are ready.");
+          return;
+        }
+        sequence++;
+        firstInstall = false;
+        mode = "pill";
+        agents = defaultAgents();
+        view = "ready";
+        draft = "";
+        shownReply = "";
+        lastHover = -Infinity;
+        started = performance.now();
+        playing = true;
+        render();
+        $("log").replaceChildren();
+        $("tour").textContent = "■  Stop session";
+        $("tour").setAttribute("aria-pressed", "true");
+        for (const [seconds, id] of schedule) {
+          const step = () => (id === "pill" ? navigate("pill") : eventStep(id));
+          if (seconds) timers.push(setTimeout(step, seconds * 1000));
+          else step();
+        }
+        timers.push(
+          setTimeout(() => {
+            record("30 s complete. All work finished. Repeat polls preserved playback.");
+            stopTour();
+            $("clock").textContent = "Finished · 30 / 30 s";
+          }, 30000),
+        );
+      }
+      const eventLabels = {
+        work: "Starts working",
+        needs: "Needs you",
+        finish: "Agent finishes",
+        fail: "Agent fails",
+        message: "New message",
+        idle: "All idle",
+        empty: "No agents",
+        transport: "Orca read error",
+      };
+      function addActions(target, labels) {
+        for (const [id, label] of Object.entries(labels)) {
+          const b = document.createElement("button");
+          b.dataset.event = id;
+          b.textContent = label;
+          b.onclick = () => {
+            manual();
+            eventStep(id);
+          };
+          $(target).append(b);
+        }
+      }
+      addActions("events", eventLabels);
+      addActions("interactions", {
+        hover: "Hover pill",
+        open: "Open panel",
+        launch: "First launch",
+        poll: "Repeat poll",
+      });
+      for (const [id, label] of [
+        ["pill", "Pill"],
+        ["list", "Agent list"],
+        ["chat", "Chat"],
+        ["settings", "Appearance"],
+      ]) {
+        const b = document.createElement("button");
+        b.value = id;
+        b.textContent = label;
+        b.onclick = () => {
+          manual();
+          navigate(id);
+        };
+        $("surfaces").append(b);
+      }
+      for (const [index, [id, title, why]] of placementInfo.entries()) {
+        const b = document.createElement("button");
+        b.className = "placement";
+        b.dataset.place = id;
+        b.innerHTML =
+          '<span class="placement-line"><span class="number">' +
+          (index + 1) +
+          "</span>" +
+          title +
+          "</span><p>" +
+          why +
+          "</p>";
+        b.onclick = () => {
+          manual();
+          if (id === "nudge") {
+            if (mode === "nudge" || nudgePulse) {
+              record("This question already has a nudge.");
+            } else {
+              if (primary()?.state === "needs") eventStep("work");
+              if (mode !== "pill") navigate("pill");
+              eventStep("needs");
+            }
+          } else if (id === "empty") {
+            eventStep("empty");
+            navigate("list");
+          } else if (id === "tray") {
+            navigate("pill");
+            record("Tray template. A question never animates the menu bar.");
+          } else if (id === "list") {
+            if (!agents.length) eventStep("work");
+            navigate("list");
+          } else navigate(id);
+          $("desktop").scrollIntoView({ block: "center", behavior: "instant" });
+        };
+        $("placement-list").append(b);
+      }
+      const columns = Array.from(
+        document.querySelectorAll("#behavior th"),
+        (header) => header.textContent,
+      );
+      $("behavior-rows").innerHTML = behavior
+        .map(
+          (row) =>
+            "<tr>" +
+            row
+              .map((cell, index) => '<td data-label="' + columns[index] + '">' + cell + "</td>")
+              .join("") +
+            "</tr>",
+        )
+        .join("");
+      for (const [id, items] of [
+        ["reject", rejected],
+        ["notes", builder],
+      ])
+        $(id).innerHTML = items
+          .map(([lead, detail]) => "<li><b>" + lead + "</b> " + detail + "</li>")
+          .join("");
+      $("app").addEventListener("click", (e) => {
+        const b = e.target.closest("[data-action]");
+        if (!b) return;
+        manual();
+        const action = b.dataset.action;
+        if (action === "row") {
+          selected = b.dataset.key;
+          navigate("chat");
+          return;
+        }
+        if (action === "orca") {
+          record("The live app would open this terminal in Orca.");
+          return;
+        }
+        navigate(action === "open" ? "list" : action, mode === "chat" ? "back" : "button");
+      });
+      $("app").addEventListener("pointerover", (e) => {
+        const b = e.target.closest(".pill");
+        if (!playing && b && e.pointerType === "mouse" && !b.contains(e.relatedTarget))
+          eventStep("hover");
+      });
+      $("app").addEventListener("input", (e) => {
+        if (e.target.matches(".reply input")) {
+          draft = e.target.value;
+          $("app").querySelector(".send").disabled = !draft.trim();
+        }
+      });
+      $("app").addEventListener("submit", (e) => {
+        e.preventDefault();
+        if (!draft.trim()) return;
+        manual();
+        const key = e.target.dataset.reply;
+        draft = "";
+        shownReply =
+          "Simulated reply sent to " + (agents.find((a) => a.key === key)?.title || key) + ".";
+        if (mode === "nudge") eventStep("work");
+        else render();
+        record(shownReply || "Simulated reply sent to Sidebar layout.");
+      });
+      $("app").addEventListener("change", (e) => {
+        manual();
+        if (e.target.id === "enabled") prefs.enabled = e.target.checked;
+        else if (e.target.id === "still") prefs.still = e.target.checked;
+        else if (e.target.id === "finish") prefs.finish = e.target.value;
+        else return;
+        const id = e.target.id;
+        render();
+        $(id)?.focus();
+        record("Appearance updated. The new setting applies immediately.");
+      });
+      document.addEventListener("keydown", (e) => {
+        if (e.key === "Escape" && mode !== "pill") {
+          manual();
+          navigate(mode === "chat" || mode === "settings" ? "list" : "pill", "back");
+        }
+      });
+      media.addEventListener("change", () => {
+        if (nudgePulse) openNudge(false);
+        else render();
+        record(
+          media.matches
+            ? "Reduce Motion is on. All motion has stopped."
+            : "Reduce Motion is off. Visible working indicators resume.",
+        );
+      });
+      function updateVisibility() {
+        document.documentElement.toggleAttribute("data-loops", motionAllowed());
+        if (!studioVisible || document.hidden) {
+          if (document.hidden) stopTour();
+          stopMotion();
+          if (nudgePulse) openNudge(false);
+          for (const anim of $("app").getAnimations({ subtree: true })) anim.cancel();
+        }
+        if (!busy && !nudgePulse) rest();
+      }
+      document.addEventListener("visibilitychange", updateVisibility);
+      new IntersectionObserver(([entry]) => {
+        studioVisible = entry.isIntersecting;
+        updateVisibility();
+      }).observe(document.querySelector(".studio"));
+      $("tour").onclick = tour;
+      render();
+      record("Three sessions are done. No active animations.");
+    </script>
+  </body>
+</html>

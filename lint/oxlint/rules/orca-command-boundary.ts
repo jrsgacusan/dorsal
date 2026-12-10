@@ -98,6 +98,14 @@ function isAllowlisted(elements: ReadonlyArray<ESTree.Node | null>): boolean {
   const first = staticString(elements[0]);
   const second = staticString(elements[1]);
   if (first === "status") return true;
+  if (first === "account")
+    return (
+      second === "list" &&
+      elements.length === 5 &&
+      staticString(elements[2]) === "--agent" &&
+      staticString(elements[3]) === "claude" &&
+      staticString(elements[4]) === "--json"
+    );
   if (first === "worktree") return second === "ps";
   if (first === "agent") return second === "list" || second === "read" || second === "show";
   if (first === "terminal")
@@ -109,6 +117,19 @@ function isAllowlisted(elements: ReadonlyArray<ESTree.Node | null>): boolean {
       second === "close"
     );
   return false;
+}
+
+function isWorktreeTerminalLookup(elements: ReadonlyArray<ESTree.Node | null>): boolean {
+  return (
+    elements.length === 5 &&
+    staticString(elements[0]) === "terminal" &&
+    staticString(elements[1]) === "list" &&
+    staticString(elements[2]) === "--worktree" &&
+    elements[3] != null &&
+    elements[3].type !== "SpreadElement" &&
+    !staticString(elements[3])?.startsWith("--") &&
+    staticString(elements[4]) === "--json"
+  );
 }
 
 function looksLikeOrcaBinary(value: string): boolean {
@@ -124,7 +145,7 @@ export const orcaCommandBoundary = defineRule({
         "Only the Orca module and the system module may import child_process.",
       deepImport: "Import the Orca module through its index, not a file inside it.",
       notAllowlisted:
-        "Only the read commands status, worktree ps, agent list, agent read and agent show, and terminal read, terminal switch, terminal send, terminal rename and terminal close, are allowed in the Orca module.",
+        "Allowed commands are status, worktree ps, agent list/read/show, account list --agent claude --json, terminal list --worktree, and single-terminal read/switch/send/rename/close.",
       bannedVerb: "The Orca module never uses launch, create, rm, hooks or install.",
       markRead: "Dorsal never changes Orca's own unread flag.",
       wholeTab: "Dorsal closes one terminal pane only, never a whole tab or workspace.",
@@ -210,7 +231,11 @@ export const orcaCommandBoundary = defineRule({
           context.report({ messageId: "markRead", node });
           return;
         }
-        if (elements.some((element) => WHOLE_TAB_FLAGS.has(staticString(element) ?? ""))) {
+        const terminalLookup = isWorktreeTerminalLookup(elements);
+        if (
+          !terminalLookup &&
+          elements.some((element) => WHOLE_TAB_FLAGS.has(staticString(element) ?? ""))
+        ) {
           context.report({ messageId: "wholeTab", node });
           return;
         }
@@ -218,7 +243,8 @@ export const orcaCommandBoundary = defineRule({
           context.report({ messageId: "outsideModule", node });
           return;
         }
-        if (!isAllowlisted(elements)) context.report({ messageId: "notAllowlisted", node });
+        if (!terminalLookup && !isAllowlisted(elements))
+          context.report({ messageId: "notAllowlisted", node });
       },
     };
   },

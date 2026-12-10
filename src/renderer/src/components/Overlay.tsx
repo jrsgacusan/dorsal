@@ -9,7 +9,12 @@ import type {
   OpenResult,
   RenameResult,
 } from "../../../shared/agents";
-import type { DisplayOption, Layout, Placement } from "../../../shared/layout";
+import {
+  expandedNotchInset,
+  type DisplayOption,
+  type Layout,
+  type Placement,
+} from "../../../shared/layout";
 import type { Appearance, Palette, SystemAppearance } from "../../../shared/theme";
 import type { VisibilityState } from "../../../shared/visibility";
 import {
@@ -42,8 +47,9 @@ import type { MenuControl } from "@/hooks/useMenu";
 import type { ReplyStore } from "@/lib/replies";
 import { useClickThrough } from "@/hooks/useClickThrough";
 import { usePrefersReducedMotion } from "@/hooks/usePrefersReducedMotion";
+import { SkimContext, useSkim } from "@/hooks/useSkim";
 import { PULSE, shouldPulse } from "@/lib/nudge";
-import { countStates } from "@/lib/summary";
+import { countStates, summarize } from "@/lib/summary";
 
 const SETTINGS_CHROME = 68;
 const CONTROL =
@@ -54,6 +60,14 @@ type SwitchTarget = "chat" | "list";
 
 function takesKeyboard(mode: Mode): boolean {
   return mode === "list" || mode === "settings" || mode === "chat";
+}
+
+function currentChatRow(agents: AgentRow[], selected: AgentRow): AgentRow | undefined {
+  const places = agents.filter((agent) => agent.sessionId === selected.sessionId);
+  return (
+    places.find((agent) => agent.key === selected.key) ??
+    (places.length === 1 ? places[0] : undefined)
+  );
 }
 
 const CAPSULE_SHADOW =
@@ -302,12 +316,13 @@ export function Overlay({
 
   const [chatKey, setChatKey] = useState<string | null>(null);
   const lastChatAgent = useRef<AgentRow | null>(null);
+  const selectedChat = chatKey === null ? null : lastChatAgent.current;
   const liveChatAgent =
-    chatKey !== null && view.status === "ready"
-      ? view.agents.find((agent) => agent.key === chatKey)
-      : undefined;
+    selectedChat && view.status === "ready" ? currentChatRow(view.agents, selectedChat) : undefined;
   if (liveChatAgent) lastChatAgent.current = liveChatAgent;
-  const chatAgent = chatKey === null ? null : (liveChatAgent ?? lastChatAgent.current);
+  const chatAgent =
+    liveChatAgent ??
+    (selectedChat && { ...selectedChat, terminal: null, openPane: undefined, menu: false });
   const chatSession =
     mode === "chat" || switching?.to === "chat" ? (chatAgent?.sessionId ?? null) : null;
 
@@ -410,6 +425,27 @@ export function Overlay({
   const nudgeId = nudge?.id ?? null;
   const nudgeIdRef = useRef(nudgeId);
   nudgeIdRef.current = nudgeId;
+  const { mood } = summarize(view);
+  const surface =
+    mode === "list"
+      ? view.status === "ready" && view.agents.length === 0
+        ? "empty"
+        : "header"
+      : mode === "pill" || mode === "nudge"
+        ? mode
+        : null;
+  const skim = useSkim(
+    {
+      surface: leaving ? null : surface,
+      mood,
+      loading: view.status === "loading",
+      visible,
+      placement: layout.anchor + "-" + layout.shape,
+      nudgeId,
+    },
+    appearance.skim,
+    reduceMotion,
+  );
 
   const nudgeShownFor = useRef<string | null>(null);
 
@@ -550,8 +586,9 @@ export function Overlay({
     change("list");
   }
   const fillets = layout.shape !== "capsule" && !(layout.shape === "notch" && mode === "pill");
+  const contentInset = mode === "pill" ? 0 : expandedNotchInset(layout);
 
-  return (
+  const frame = (
     <div
       data-slot="frame"
       className="dorsal-shape w-full"
@@ -625,6 +662,7 @@ export function Overlay({
                     <motion.div
                       key={mode === "chat" ? "list" : mode}
                       data-slot="content"
+                      style={{ paddingTop: contentInset }}
                       inert={leaving}
                       layout
                       transition={shapeTransition}
@@ -647,7 +685,7 @@ export function Overlay({
                           system={system}
                           onAppearanceChange={onAppearanceChange}
                           onDraft={onDraft}
-                          maxHeight={layout.maxHeight - SETTINGS_CHROME}
+                          maxHeight={Math.max(0, layout.maxHeight - SETTINGS_CHROME - contentInset)}
                           onClose={collapse}
                         />
                       )}
@@ -712,4 +750,5 @@ export function Overlay({
       <Announcer view={view} />
     </div>
   );
+  return <SkimContext.Provider value={skim}>{frame}</SkimContext.Provider>;
 }

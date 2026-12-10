@@ -1,5 +1,6 @@
 import { execFile as nodeExecFile } from "node:child_process";
 import { z } from "zod";
+import type { AgentRow } from "../../shared/agents";
 import { findOrcaBinary } from "./binary";
 import {
   agentReadArgs,
@@ -13,6 +14,7 @@ import {
   replyArgs,
   screenReadArgs,
   switchTerminalArgs,
+  terminalListArgs,
   type OrcaCommand,
 } from "./commands";
 import {
@@ -23,10 +25,12 @@ import {
   RenameResultSchema,
   RESULT_SCHEMAS,
   SendResultSchema,
+  TerminalListResultSchema,
   TerminalReadResultSchema,
   type AgentReadResult,
   type AgentShowResult,
   type OrcaResultFor,
+  type TerminalListResult,
 } from "./schema";
 
 export type OrcaFailure = {
@@ -142,7 +146,42 @@ export function createOrcaRunner(
     });
   }
 
-  async function openTerminal(handle: string): Promise<{ ok: true } | OrcaFailure> {
+  function listTerminals(worktreeId: string): Promise<OrcaResult<TerminalListResult>> {
+    const binary = findBinary();
+    if (!binary) return Promise.resolve(failure("not-installed", "Orca CLI not found"));
+    return invoke(
+      "terminal list",
+      binary,
+      terminalListArgs(worktreeId),
+      TerminalListResultSchema,
+    ) as Promise<OrcaResult<TerminalListResult>>;
+  }
+
+  async function openTerminal(
+    target: string | NonNullable<AgentRow["openPane"]>,
+  ): Promise<{ ok: true } | OrcaFailure> {
+    let handle: string;
+    if (typeof target === "string") {
+      handle = target;
+    } else {
+      const listed = await listTerminals(target.worktreeId);
+      if (!listed.ok) return listed;
+      const matches = listed.result.terminals.filter(
+        (terminal) =>
+          terminal.worktreeId === target.worktreeId &&
+          terminal.executionHostId === "local" &&
+          terminal.connected === true &&
+          terminal.orphaned === false &&
+          terminal.tabId &&
+          terminal.leafId &&
+          `${terminal.tabId}:${terminal.leafId}` === target.paneKey,
+      );
+      const found = matches[0]?.handle;
+      if (matches.length !== 1 || !found || !/^term_[A-Za-z0-9][A-Za-z0-9_-]*$/.test(found)) {
+        return failure("orca", "Couldn't locate that agent's terminal in Orca");
+      }
+      handle = found;
+    }
     const binary = findBinary();
     if (!binary) return failure("not-installed", "Orca CLI not found");
     const switched = await invoke(
@@ -297,6 +336,7 @@ export function createOrcaRunner(
 
   return {
     run,
+    listTerminals,
     openTerminal,
     renameTerminal,
     closeTerminal,

@@ -20,7 +20,7 @@ import {
   type OpenResult,
   type RenameResult,
 } from "../../../shared/agents";
-import type { Layout } from "../../../shared/layout";
+import { expandedNotchInset, type Layout } from "../../../shared/layout";
 import {
   COLLAPSE_ROW_FADE,
   FADE_IN,
@@ -31,17 +31,21 @@ import {
 } from "../../../shared/motion";
 import { usePrefersReducedMotion } from "@/hooks/usePrefersReducedMotion";
 import { useRename, type RenameControl } from "@/hooks/useRename";
-import { markKind, StateMark } from "@/components/StateMark";
+import { markKind, StateMark, type MarkKind } from "@/components/StateMark";
 import { RenameField } from "@/components/RenameField";
 import { Button } from "@/components/ui/button";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { MessagePreview } from "@/components/MessagePreview";
 import { relativeTime } from "@/lib/relativeTime";
 import { plainText } from "@/lib/plainText";
-import { countStates } from "@/lib/summary";
+import { Mascot } from "./Mascot";
+import { countStates, orcaOpenTarget, summarize } from "@/lib/summary";
 
-const FADE =
-  "opacity-0 group-hover:opacity-100 group-focus-within:opacity-100 transition-opacity duration-150 ease-out motion-reduce:transition-none";
+const ROW_ACTIONS =
+  "pointer-events-none absolute right-0 flex items-center gap-1.5 opacity-0 transition-opacity duration-150 ease-out group-hover:pointer-events-auto group-hover:static group-hover:opacity-100 group-focus-within:pointer-events-auto group-focus-within:static group-focus-within:opacity-100 motion-reduce:transition-none";
+
+const ACTION_BUTTON =
+  "bg-quiet text-[11.5px] text-text-1 hover:bg-quiet-hover aria-disabled:text-text-3";
 
 const DOUBLE_CLICK_MS = 250;
 const CONFIRM_MS = 5000;
@@ -53,22 +57,17 @@ const CAPSULE_INSET = 16;
 const SCROLL_PADDING = 12;
 const SHADOW_ROOM = 24;
 
-export const GROUP_LABEL: Record<AgentState, string> = {
+export const GROUP_LABEL: Record<MarkKind, string> = {
   "needs-you": "Needs you",
   "your-turn": "Your turn",
+  "rate-limited": "Limit reached",
+  failed: "Failed",
   working: "Working",
   done: "Done",
 };
 
-const STATE_WORDS: Record<AgentState, string> = {
-  "needs-you": "needs you",
-  "your-turn": "your turn",
-  working: "working",
-  done: "done",
-};
-
 export function bodyMaxHeight(layout: Layout): number {
-  const inset = layout.anchor === "corner" ? CAPSULE_INSET : 0;
+  const inset = layout.anchor === "corner" ? CAPSULE_INSET : expandedNotchInset(layout);
   return Math.max(0, layout.maxHeight - HEADER_HEIGHT - SCROLL_PADDING - SHADOW_ROOM - inset);
 }
 
@@ -108,7 +107,9 @@ type RowProps = {
 
 const noKeyboard = () => undefined;
 
-const ROW_FIELDS: Record<keyof AgentRow, true> = {
+type ScalarField = Exclude<keyof AgentRow, "openPane" | "rateLimit">;
+
+const ROW_FIELDS: Record<ScalarField, true> = {
   key: true,
   state: true,
   failed: true,
@@ -123,11 +124,15 @@ const ROW_FIELDS: Record<keyof AgentRow, true> = {
   agent: true,
 };
 
-const ROW_FIELD_NAMES = Object.keys(ROW_FIELDS) as (keyof AgentRow)[];
+const ROW_FIELD_NAMES = Object.keys(ROW_FIELDS) as ScalarField[];
 
 function sameRow(previous: RowProps, next: RowProps): boolean {
   return (
     ROW_FIELD_NAMES.every((field) => previous.agent[field] === next.agent[field]) &&
+    previous.agent.rateLimit?.message === next.agent.rateLimit?.message &&
+    previous.agent.rateLimit?.source === next.agent.rateLimit?.source &&
+    previous.agent.openPane?.paneKey === next.agent.openPane?.paneKey &&
+    previous.agent.openPane?.worktreeId === next.agent.openPane?.worktreeId &&
     previous.time === next.time &&
     previous.onOpen === next.onOpen &&
     previous.onClose === next.onClose &&
@@ -213,14 +218,15 @@ const Row = memo(function Row({
   useEffect(() => () => clearTimeout(chatTimer.current), []);
 
   const terminal = agent.terminal;
+  const openTarget = orcaOpenTarget(agent);
 
   async function open() {
-    if (!terminal || inFlight.current) return;
+    if (!openTarget || inFlight.current) return;
     inFlight.current = true;
     setOpening((current) => ({ ...current, pending: true }));
     let error: string | null = null;
     try {
-      const result = await onOpen(terminal);
+      const result = await onOpen(openTarget);
       if (!result.ok) error = result.message;
     } catch (thrown) {
       error = thrown instanceof Error ? thrown.message : "Unknown error";
@@ -266,7 +272,8 @@ const Row = memo(function Row({
     if (step === "confirm") cancelConfirm();
   }
 
-  function openChat() {
+  function visitRow() {
+    onSeen(agent);
     if (agent.sessionId) onChat(agent.key);
   }
 
@@ -274,25 +281,22 @@ const Row = memo(function Row({
     if (editing) return;
     if (
       event.target instanceof Element &&
-      event.target.closest("button, input, [data-close-confirm]")
+      event.target.closest("button, input, [data-close-confirm], [data-row-actions]")
     ) {
       return;
     }
     if (window.getSelection()?.toString()) return;
     const onTitle =
+      terminal !== null &&
       onStartRename !== undefined &&
       event.target instanceof Element &&
       event.target.closest('[data-slot="row-title"]') !== null;
     if (!onTitle) {
-      onSeen(agent);
-      openChat();
+      visitRow();
       return;
     }
     clearTimeout(chatTimer.current);
-    chatTimer.current = setTimeout(() => {
-      onSeen(agent);
-      openChat();
-    }, DOUBLE_CLICK_MS);
+    chatTimer.current = setTimeout(visitRow, DOUBLE_CLICK_MS);
   }
 
   function startRename() {
@@ -311,15 +315,22 @@ const Row = memo(function Row({
     if (event.target !== event.currentTarget) return;
     if (event.key !== "Enter" && event.key !== " ") return;
     event.preventDefault();
-    onSeen(agent);
-    openChat();
+    visitRow();
   }
 
   const entrance = reduceMotion ? { opacity: 0 } : { opacity: 0, y: 4 };
   const place = [agent.repo, agent.worktree].filter(Boolean).join(" · ");
   const done = agent.state === "done";
+  const limited = agent.state === "rate-limited";
+  const message = limited ? agent.rateLimit?.message : preview;
+  const kind = markKind(agent.state, agent.failed);
   const bright = agent.state !== "done";
-  const confirming = step === "confirm" || step === "closing";
+  const confirming = Boolean(terminal) && (step === "confirm" || step === "closing");
+  const previewProps = {
+    text: message ?? "",
+    needsYou: agent.state === "needs-you",
+    clamp: limited ? "wrap-anywhere" : "line-clamp-2",
+  };
   const labelIds = [`${id}-title`, `${id}-state`];
   if (place) labelIds.push(`${id}-place`);
   if (time) labelIds.push(`${id}-time`);
@@ -339,55 +350,141 @@ const Row = memo(function Row({
       onClick={onClick}
       onKeyDown={onKeyDown}
       aria-labelledby={labelIds.join(" ")}
-      aria-describedby={preview ? `${id}-message` : undefined}
-      className={`group relative flex gap-2.5 rounded-[10px] px-3 py-2 outline-hidden hover:bg-row-hover focus-visible:bg-row-hover focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-offset-2 focus-visible:outline-focus${step === "closing" ? " opacity-60" : ""}`}
+      aria-describedby={message ? `${id}-message` : undefined}
+      className={`group relative flex gap-2.5 rounded-[10px] px-3 py-2 outline-hidden hover:bg-row-hover focus-within:bg-row-hover focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-offset-2 focus-visible:outline-focus${step === "closing" ? " opacity-60" : ""}`}
     >
-      <StateMark kind={markKind(agent.state, agent.failed)} className="mt-px shrink-0" />
+      <StateMark kind={kind} className="mt-px shrink-0" />
       <div className="min-w-0 flex-1">
-        <div className="flex items-baseline gap-2">
-          {rename && editing ? (
-            <RenameField rename={rename} current={agent.title} className="min-w-0 flex-1" />
-          ) : (
-            <span
-              id={`${id}-title`}
-              data-slot="row-title"
-              onDoubleClick={startRename}
-              className={`truncate text-[13px] ${bright ? "font-semibold text-text-1" : "font-medium text-text-2"}`}
-            >
-              {agent.title}
-            </span>
-          )}
-          <span id={`${id}-state`} className="sr-only">
-            {agent.failed ? "failed" : STATE_WORDS[agent.state]}
-          </span>
-          {place && (
-            <span id={`${id}-place`} className="truncate font-mono text-[11px] text-text-3">
-              {place}
-            </span>
-          )}
-          <span
-            id={`${id}-time`}
-            className={`ml-auto shrink-0 text-[11px] text-text-3 tabular-nums group-hover:invisible group-focus-within:invisible${confirming ? " invisible" : ""}`}
-          >
-            {time}
-          </span>
-        </div>
-        {preview && (
-          <MessagePreview
-            id={`${id}-message`}
-            text={preview}
-            needsYou={agent.state === "needs-you"}
-            clamp="line-clamp-2"
-            className={`relative text-[12.5px] select-text leading-[17px] ${done ? "text-text-3" : "text-text-2"}`}
-          >
-            {agent.state === "working" && (
-              <span aria-hidden="true" data-slot="shine" className="loop-shine select-none">
-                <span className="loop-shine-text line-clamp-2 text-text-1">{preview}</span>
+        <div className="flex items-center gap-2">
+          <div className="flex min-w-0 flex-1 items-baseline gap-2">
+            {terminal && rename && editing ? (
+              <RenameField rename={rename} current={agent.title} className="min-w-0 flex-1" />
+            ) : (
+              <span
+                id={`${id}-title`}
+                data-slot="row-title"
+                onDoubleClick={startRename}
+                className={`truncate text-[13px] ${bright ? "font-semibold text-text-1" : "font-medium text-text-2"}`}
+              >
+                {agent.title}
               </span>
             )}
-          </MessagePreview>
+            <span id={`${id}-state`} className="sr-only">
+              {GROUP_LABEL[kind].toLowerCase()}
+            </span>
+            {place && (
+              <span
+                id={`${id}-place`}
+                className="max-w-1/2 truncate font-mono text-[11px] text-text-3"
+              >
+                {place}
+              </span>
+            )}
+          </div>
+          <div className="relative ml-auto grid h-6 shrink-0 items-center justify-items-end">
+            <span
+              id={`${id}-time`}
+              className={`col-start-1 row-start-1 text-[11px] text-text-3 tabular-nums${editing ? "" : " group-hover:invisible group-focus-within:invisible"}${confirming ? " invisible" : ""}`}
+            >
+              {time}
+            </span>
+            {!editing &&
+              (confirming ? (
+                <div
+                  data-close-confirm=""
+                  onKeyDown={onConfirmKeyDown}
+                  className="col-start-1 row-start-1 flex items-center gap-2"
+                >
+                  <span className="text-[11.5px] text-text-1">
+                    Close agent? <span className="text-text-3">This stops it.</span>
+                  </span>
+                  <Button
+                    ref={cancelRef}
+                    variant="ghost"
+                    size="xs"
+                    focusableWhenDisabled
+                    disabled={step === "closing"}
+                    onClick={cancelConfirm}
+                    className="bg-quiet text-[11.5px] text-text-1 hover:bg-quiet-hover"
+                  >
+                    Cancel
+                  </Button>
+                  <Button
+                    variant="destructive"
+                    size="xs"
+                    focusableWhenDisabled
+                    disabled={step === "closing"}
+                    aria-busy={step === "closing" || undefined}
+                    onClick={() => void close()}
+                    className="text-[11.5px]"
+                  >
+                    {step === "closing" ? "Closing…" : "Close"}
+                  </Button>
+                </div>
+              ) : (
+                <div data-row-actions="" className={`col-start-1 row-start-1 ${ROW_ACTIONS}`}>
+                  <Button
+                    variant="ghost"
+                    size="icon-xs"
+                    disabled={!terminal || !onStartRename}
+                    aria-label={`Edit title: ${agent.title}`}
+                    onClick={startRename}
+                    className={ACTION_BUTTON}
+                  >
+                    <Pencil aria-hidden="true" />
+                  </Button>
+                  <Button
+                    variant="ghost"
+                    size="xs"
+                    focusableWhenDisabled={opening.pending && Boolean(openTarget)}
+                    disabled={!openTarget || opening.pending}
+                    aria-busy={opening.pending || undefined}
+                    aria-label={`Open in Orca: ${agent.title}`}
+                    onClick={() => void open()}
+                    className={ACTION_BUTTON}
+                  >
+                    <ArrowUpRight aria-hidden="true" />
+                    Open in Orca
+                  </Button>
+                  <Button
+                    ref={closeButtonRef}
+                    variant="ghost"
+                    size="icon-xs"
+                    disabled={!terminal}
+                    aria-label={`Close agent: ${agent.title}`}
+                    onClick={() => setClosing({ step: "confirm" })}
+                    className={ACTION_BUTTON}
+                  >
+                    <X aria-hidden="true" />
+                  </Button>
+                </div>
+              ))}
+          </div>
+        </div>
+        {message && (
+          <div className="relative overflow-hidden text-[12.5px] leading-[17px]">
+            <MessagePreview
+              {...previewProps}
+              id={`${id}-message`}
+              className={`select-text ${done ? "text-text-3" : "text-text-2"}`}
+            />
+            <div
+              aria-hidden="true"
+              data-slot="shine"
+              className={`loop-shine select-none${agent.state === "working" ? "" : " hidden group-hover:block group-focus-within:block"}`}
+            >
+              <div className="loop-shine-text">
+                <MessagePreview {...previewProps} className="text-text-1" />
+              </div>
+            </div>
+          </div>
         )}
-        {opening.error && terminal && (
+        {limited && agent.rateLimit?.source === "shared-account" && preview && (
+          <p className="m-0 truncate text-[12px] leading-[17px] text-text-3 select-text">
+            {preview}
+          </p>
+        )}
+        {opening.error && openTarget && (
           <p role="alert" className="m-0 flex items-center gap-2 text-[12px] text-amber">
             <span className="line-clamp-2">Couldn't open in Orca: {opening.error}</span>
             <Button
@@ -402,7 +499,7 @@ const Row = memo(function Row({
             </Button>
           </p>
         )}
-        {closing.step === "error" && (
+        {terminal && closing.step === "error" && (
           <p role="alert" className="m-0 flex items-center gap-2 text-[12px] text-amber">
             <span className="line-clamp-2">Couldn't close: {closing.message}</span>
             <Button
@@ -417,89 +514,7 @@ const Row = memo(function Row({
           </p>
         )}
       </div>
-      {editing ? null : confirming ? (
-        <div
-          data-close-confirm=""
-          onKeyDown={onConfirmKeyDown}
-          className="absolute top-2 right-2.5 flex items-center gap-2 rounded-lg bg-row-hover pl-2"
-        >
-          <span className="text-[11.5px] text-text-1">
-            Close agent? <span className="text-text-3">This stops it.</span>
-          </span>
-          <Button
-            ref={cancelRef}
-            variant="ghost"
-            size="xs"
-            focusableWhenDisabled
-            disabled={step === "closing"}
-            onClick={cancelConfirm}
-            className="bg-quiet text-[11.5px] text-text-1 hover:bg-quiet-hover"
-          >
-            Cancel
-          </Button>
-          <Button
-            variant="destructive"
-            size="xs"
-            focusableWhenDisabled
-            disabled={step === "closing"}
-            aria-busy={step === "closing" || undefined}
-            onClick={() => void close()}
-            className="text-[11.5px]"
-          >
-            {step === "closing" ? "Closing…" : "Close"}
-          </Button>
-        </div>
-      ) : (
-        <div className={`absolute top-2 right-2.5 flex items-center gap-2 ${FADE}`}>
-          {!terminal && (
-            <span id={`${id}-no-terminal`} className="text-[11px] text-text-3">
-              No terminal yet
-            </span>
-          )}
-          {onStartRename && (
-            <Button
-              variant="ghost"
-              size="icon-xs"
-              focusableWhenDisabled
-              disabled={!terminal}
-              aria-label={`Rename session: ${agent.title}`}
-              aria-describedby={terminal ? undefined : `${id}-no-terminal`}
-              onClick={startRename}
-              className="bg-quiet text-text-1 hover:bg-quiet-hover aria-disabled:text-text-3"
-            >
-              <Pencil aria-hidden="true" />
-            </Button>
-          )}
-          <Button
-            variant="ghost"
-            size="xs"
-            focusableWhenDisabled
-            disabled={opening.pending || !terminal}
-            aria-busy={opening.pending || undefined}
-            aria-label={`Open in Orca: ${agent.title}`}
-            aria-describedby={terminal ? undefined : `${id}-no-terminal`}
-            onClick={() => void open()}
-            className="bg-quiet text-[11.5px] text-text-1 hover:bg-quiet-hover aria-disabled:text-text-3"
-          >
-            <ArrowUpRight aria-hidden="true" />
-            Open in Orca
-          </Button>
-          <Button
-            ref={closeButtonRef}
-            variant="ghost"
-            size="icon-xs"
-            focusableWhenDisabled
-            disabled={!terminal}
-            aria-label={`Close agent: ${agent.title}`}
-            aria-describedby={terminal ? undefined : `${id}-no-terminal`}
-            onClick={() => setClosing({ step: "confirm" })}
-            className="bg-quiet text-text-1 hover:bg-quiet-hover aria-disabled:text-text-3"
-          >
-            <X aria-hidden="true" />
-          </Button>
-        </div>
-      )}
-      {step === "confirm" && !reduceMotion && (
+      {!editing && terminal && step === "confirm" && !reduceMotion && (
         <motion.div
           aria-hidden="true"
           initial={{ scaleX: 1 }}
@@ -623,7 +638,13 @@ function Body({
     case "error":
       return <Message heading="Can't read Orca" detail={view.message} />;
     case "ready":
-      if (view.agents.length === 0) return <Message heading="No agents running in Orca" />;
+      if (view.agents.length === 0)
+        return (
+          <div className="flex items-center gap-3 px-4 py-4 text-[13px] text-text-2">
+            <Mascot mood="sleeping" size={52} surface="empty" />
+            No agents running in Orca
+          </div>
+        );
       return (
         <LayoutGroup>
           {GROUP_ORDER.map((state, position) => (
@@ -719,7 +740,9 @@ export function AgentList({
       setRenaming(null);
       return;
     }
-    const present = view.status === "ready" && view.agents.some((agent) => agent.key === renaming);
+    const present =
+      view.status === "ready" &&
+      view.agents.some((agent) => agent.key === renaming && agent.terminal);
     if (!present) rename.cancel();
   });
 
@@ -758,6 +781,9 @@ export function AgentList({
       className="relative mx-auto w-[400px] text-text-1 outline-hidden"
     >
       <header className="flex h-11 items-center gap-2 px-3 text-[12.5px] font-medium text-text-2">
+        {(view.status !== "ready" || view.agents.length > 0) && (
+          <Mascot mood={summarize(view).mood} surface="header" />
+        )}
         {needs > 0 ? (
           <>
             <span className="min-w-[18px] rounded-full bg-amber-counter px-1.5 text-center text-[11px] leading-[18px] font-semibold text-amber-counter-bg tabular-nums">

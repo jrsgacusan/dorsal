@@ -1,0 +1,1553 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="color-scheme" content="dark" />
+    <title>Skim · Dorsal Brand Studio</title>
+    <style>
+      * {
+        box-sizing: border-box;
+      }
+      :root {
+        color-scheme: dark;
+        --paper: #f5f4e9;
+        --muted: #abbbc3;
+        --rule: #37434a;
+        --orange: #ff865a;
+        --duration: 1.65s;
+      }
+      body {
+        margin: 0;
+        background: #10171b;
+        color: var(--paper);
+        font:
+          15px/1.45 -apple-system,
+          BlinkMacSystemFont,
+          "Inter",
+          Arial,
+          sans-serif;
+        -webkit-font-smoothing: antialiased;
+      }
+      button,
+      select,
+      input {
+        font: inherit;
+      }
+      button {
+        cursor: default;
+      }
+      button,
+      a,
+      input,
+      select {
+        touch-action: manipulation;
+      }
+      button:focus-visible,
+      a:focus-visible,
+      input:focus-visible,
+      select:focus-visible {
+        outline: 3px solid #ffad82;
+        outline-offset: 4px;
+      }
+      a {
+        color: inherit;
+      }
+      button {
+        color: inherit;
+      }
+      header {
+        height: 70px;
+        border-bottom: 1px solid var(--rule);
+      }
+      .shell {
+        max-width: 1320px;
+        margin: auto;
+        padding: 0 clamp(20px, 4.6vw, 74px);
+      }
+      nav {
+        height: 100%;
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+      }
+      .brand {
+        display: inline-flex;
+        align-items: center;
+        gap: 9px;
+        text-decoration: none;
+        font-size: 25px;
+        font-weight: 760;
+        letter-spacing: -1.5px;
+      }
+      .brand svg {
+        width: 133px;
+        height: 31px;
+      }
+      .sr-only {
+        position: absolute;
+        width: 1px;
+        height: 1px;
+        overflow: hidden;
+        clip-path: inset(50%);
+      }
+      .brand small {
+        border-left: 1px solid var(--rule);
+        margin-left: 8px;
+        padding-left: 16px;
+        font:
+          13px -apple-system,
+          BlinkMacSystemFont,
+          sans-serif;
+        color: var(--muted);
+        letter-spacing: 0;
+      }
+      .library {
+        font-size: 13px;
+        text-decoration: none;
+      }
+      .library:hover {
+        text-decoration: underline;
+      }
+      .library span {
+        margin-left: 7px;
+        color: var(--orange);
+      }
+      .intro {
+        display: flex;
+        align-items: end;
+        justify-content: space-between;
+        gap: 24px;
+        margin: 38px 0 25px;
+      }
+      h1,
+      h2,
+      h3,
+      p {
+        margin: 0;
+      }
+      h1 {
+        font-size: clamp(44px, 5.8vw, 81px);
+        letter-spacing: -0.07em;
+        line-height: 0.98;
+        font-weight: 600;
+      }
+      h1 em {
+        font-family: Georgia, serif;
+        font-weight: normal;
+        letter-spacing: -0.075em;
+        color: #ff976a;
+      }
+      .intro p {
+        color: var(--muted);
+        max-width: 580px;
+        font-size: 15px;
+        margin-top: 13px;
+      }
+      .tour {
+        border-radius: 28px;
+        padding: 10px 17px;
+        background: var(--paper);
+        color: #122329;
+        border: 0;
+        font-size: 13px;
+        font-weight: 650;
+        white-space: nowrap;
+      }
+      .studio {
+        display: grid;
+        grid-template-columns: minmax(0, 1.7fr) minmax(290px, 1fr);
+        border: 1px solid #435057;
+        border-radius: 19px;
+        overflow: hidden;
+        background: #192226;
+      }
+      .stage {
+        min-height: 405px;
+        position: relative;
+        isolation: isolate;
+        overflow: hidden;
+        background: radial-gradient(ellipse at 56% 51%, #23546d, #113449 52%, #092737);
+        display: grid;
+        place-items: center;
+      }
+      .chart {
+        position: absolute;
+        inset: 0;
+        width: 100%;
+        height: 100%;
+        pointer-events: none;
+      }
+      .stage-top,
+      .stage-bottom {
+        position: absolute;
+        z-index: 1;
+        left: 22px;
+        right: 22px;
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 12px;
+        pointer-events: none;
+      }
+      .stage-top {
+        top: 19px;
+      }
+      .stage-bottom {
+        bottom: 18px;
+      }
+      .signal {
+        display: inline-flex;
+        align-items: center;
+        gap: 7px;
+        color: #fff1d6;
+        background: #112a35;
+        border: 1px solid #698491;
+        border-radius: 30px;
+        padding: 5px 10px;
+        font-size: 12px;
+        font-weight: 600;
+      }
+      .signal:before {
+        content: "";
+        height: 7px;
+        width: 7px;
+        border-radius: 50%;
+        background: var(--tone);
+      }
+      .mono,
+      .stage-bottom,
+      .stage-flavor {
+        font:
+          10px/1.4 ui-monospace,
+          SFMono-Regular,
+          Menlo,
+          monospace;
+        letter-spacing: 0.12em;
+        text-transform: uppercase;
+      }
+      .stage-bottom,
+      .stage-flavor {
+        color: #c2dce1;
+      }
+      .stage-bottom svg {
+        width: 54px;
+        height: 12px;
+      }
+      .actor-button {
+        width: min(81%, 445px);
+        padding: 0;
+        background: none;
+        border: 0;
+        border-radius: 50%;
+        position: relative;
+        z-index: 1;
+      }
+      .actor {
+        width: 100%;
+        height: auto;
+        display: block;
+        overflow: visible;
+      }
+      .rack {
+        padding: 22px;
+        border-left: 1px solid #435057;
+        display: flex;
+        flex-direction: column;
+        justify-content: space-between;
+        gap: 18px;
+      }
+      .rack section + section {
+        border-top: 1px solid var(--rule);
+        padding-top: 16px;
+      }
+      .rack h2,
+      .rack label {
+        font-size: 13px;
+        font-weight: 650;
+      }
+      .choices {
+        margin-top: 9px;
+        display: grid;
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+        gap: 5px;
+      }
+      .choices button {
+        border: 1px solid #3c4c53;
+        background: #202d32;
+        color: #d5dfe0;
+        border-radius: 7px;
+        padding: 7px 1px;
+        font-size: 12px;
+      }
+      .choices button:hover {
+        background: #2e4047;
+      }
+      .choices button[aria-pressed="true"] {
+        background: #f2eddb;
+        border-color: #f2eddb;
+        color: #11242c;
+      }
+      .flavors {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 6px;
+        margin-top: 9px;
+      }
+      .flavors button {
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        border: 1px solid #45545b;
+        border-radius: 20px;
+        background: transparent;
+        padding: 5px 9px;
+        font-size: 12px;
+      }
+      .flavors button[aria-pressed="true"] {
+        border-color: var(--paper);
+        background: #2a393f;
+      }
+      .chip {
+        width: 12px;
+        height: 12px;
+        border-radius: 50%;
+        background: var(--swatch);
+        border: 1px solid #ffffff71;
+      }
+      .speed-row,
+      .motion-row {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 12px;
+      }
+      .speed-row output {
+        font:
+          12px ui-monospace,
+          monospace;
+        color: var(--muted);
+      }
+      input[type="range"] {
+        width: 100%;
+        accent-color: #ff9671;
+        margin: 12px 0 16px;
+      }
+      .motion-row {
+        font-size: 12px;
+        color: var(--muted);
+      }
+      select {
+        border: 1px solid #526168;
+        border-radius: 6px;
+        padding: 4px 6px;
+        background: #1b292e;
+        color: var(--paper);
+        font-size: 12px;
+      }
+      .context {
+        padding: 30px 0 40px;
+      }
+      .context h2 {
+        font-size: 24px;
+        letter-spacing: -0.05em;
+      }
+      .examples {
+        display: grid;
+        grid-template-columns: 1.08fr 1fr 1.12fr;
+        gap: 14px;
+        margin-top: 13px;
+      }
+      .example {
+        border: 1px solid var(--rule);
+        border-radius: 12px;
+        padding: 15px;
+        background: #172126;
+      }
+      .example h3 {
+        font:
+          10px ui-monospace,
+          monospace;
+        text-transform: uppercase;
+        letter-spacing: 0.12em;
+        color: var(--muted);
+        margin-bottom: 14px;
+      }
+      .overlay,
+      .toast,
+      .menubar {
+        border: 1px solid #4b5a61;
+        background: #26343a;
+        border-radius: 12px;
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        padding: 7px 12px;
+        min-height: 49px;
+      }
+      .overlay {
+        border-radius: 25px;
+      }
+      .mini {
+        width: 44px;
+        flex: none;
+      }
+      .mini .water {
+        display: none;
+      }
+      .example strong,
+      .example small {
+        display: block;
+      }
+      .example strong {
+        font-size: 12px;
+      }
+      .example small {
+        font-size: 11px;
+        color: #bfcbd0;
+      }
+      .dot {
+        border-radius: 100%;
+        width: 7px;
+        height: 7px;
+        background: var(--tone);
+        margin-left: auto;
+      }
+      .menubar {
+        min-height: 33px;
+        border-radius: 7px;
+        justify-content: flex-end;
+        gap: 12px;
+        font-size: 12px;
+        font-weight: 600;
+        color: #ebf0ed;
+      }
+      .tray {
+        width: 18px;
+        height: 18px;
+      }
+      .menubar time {
+        white-space: nowrap;
+      }
+      .toast .app-tile {
+        width: 30px;
+        height: 30px;
+        display: grid;
+        place-items: center;
+        border-radius: 8px;
+        background: #163d55;
+      }
+      .toast .app-tile svg {
+        width: 23px;
+        height: 23px;
+      }
+      @media (max-width: 900px) {
+        .stage {
+          min-height: 365px;
+        }
+        .rack {
+          padding: 17px;
+        }
+        .examples {
+          grid-template-columns: 1fr 1fr;
+        }
+        .example:last-child {
+          grid-column: 1/-1;
+        }
+      }
+      @media (max-width: 680px) {
+        header {
+          height: 56px;
+        }
+        .intro {
+          margin: 25px 0 20px;
+          align-items: start;
+          flex-wrap: wrap;
+          gap: 14px;
+        }
+        .intro p {
+          font-size: 14px;
+        }
+        .studio {
+          grid-template-columns: 1fr;
+        }
+        .stage {
+          min-height: 300px;
+        }
+        .actor-button {
+          width: min(78%, 350px);
+        }
+        .rack {
+          border-left: 0;
+          border-top: 1px solid var(--rule);
+        }
+        .examples {
+          grid-template-columns: 1fr;
+        }
+        .brand small {
+          display: none;
+        }
+      }
+      .actor {
+        --shell: #bde8ed;
+        --shell-fill: url(#enamel);
+        --edge: #102e45;
+        --under: #5795ae;
+        --tip: #ff8353;
+        --cream: #fff5dc;
+        --wing: #87bfd1;
+        --pupil: #0c2536;
+        --sea: #7bdaec;
+        --curl: #ddeff1;
+        --line: 3.7;
+      }
+      .body,
+      .paddle {
+        transform-box: view-box;
+        transform-origin: 175px 204px;
+      }
+      .body {
+        animation: var(--move) var(--duration) ease-in-out infinite;
+      }
+      .paddle {
+        transform-origin: 122px 179px;
+        animation: paddle var(--duration) ease-in-out infinite;
+      }
+      .back-paddle {
+        transform-origin: 220px 170px;
+        animation: paddle var(--duration) ease-in-out infinite reverse;
+      }
+      .skin {
+        fill: var(--shell-fill);
+        stroke: var(--edge);
+        stroke-width: var(--line);
+        stroke-linejoin: round;
+      }
+      .arm {
+        fill: var(--wing);
+        stroke: var(--edge);
+        stroke-width: var(--line);
+        stroke-linejoin: round;
+      }
+      .mark {
+        fill: var(--tip);
+      }
+      .eyes {
+        transform-origin: 182px 163px;
+      }
+      .expression,
+      .effect {
+        display: none;
+      }
+      .smile {
+        fill: none;
+        stroke: var(--pupil);
+        stroke-width: 3.8;
+        stroke-linecap: round;
+      }
+      .actor[data-state="idle"] {
+        --move: swim;
+      }
+      .actor[data-state="working"] {
+        --move: type;
+      }
+      .actor[data-state="waiting"] {
+        --move: breach;
+      }
+      .actor[data-state="done"] {
+        --move: spin;
+      }
+      .actor[data-state="error"] {
+        --move: stumble;
+      }
+      .actor[data-state="sleeping"] {
+        --move: sleep;
+      }
+      .actor[data-state="message"] {
+        --move: listen;
+      }
+      .actor[data-state="loading"] {
+        --move: dive;
+      }
+      .actor[data-state="greeting"] {
+        --move: salute;
+      }
+      [data-state="idle"] .idle,
+      [data-state="working"] .working,
+      [data-state="waiting"] .waiting,
+      [data-state="done"] .done,
+      [data-state="error"] .error,
+      [data-state="sleeping"] .sleeping,
+      [data-state="message"] .message,
+      [data-state="loading"] .loading,
+      [data-state="greeting"] .greeting {
+        display: inline;
+      }
+      [data-state="sleeping"] .eyes,
+      [data-state="done"] .eyes,
+      [data-state="error"] .eyes {
+        display: none;
+      }
+      [data-state="working"] .eyes {
+        transform: scaleY(0.76) translateX(4px);
+      }
+      [data-state="greeting"] .paddle {
+        animation: wave var(--duration) ease-in-out infinite;
+      }
+      [data-state="working"] .paddle {
+        animation: tap calc(var(--duration) * 0.33) ease-in-out infinite;
+      }
+      .ripple {
+        transform-origin: 174px 223px;
+        animation: ripple var(--duration) ease-out infinite;
+      }
+      .effect {
+        animation: emit var(--duration) ease-out infinite;
+        transform-origin: 180px 165px;
+      }
+      .effects {
+        fill: none;
+        stroke: var(--sea);
+        stroke-width: 4;
+        stroke-linecap: round;
+        stroke-linejoin: round;
+      }
+      .dark-line {
+        stroke: var(--edge);
+        stroke-linejoin: round;
+        stroke-linecap: round;
+      }
+      @keyframes swim {
+        0%,
+        100% {
+          transform: translate(-16px, 4px) rotate(-6deg);
+        }
+        44% {
+          transform: translate(18px, -7px) rotate(7deg);
+        }
+      }
+      @keyframes type {
+        0%,
+        100% {
+          transform: rotate(-8deg);
+        }
+        25%,
+        65% {
+          transform: translate(7px, 4px) rotate(7deg) scale(1.05, 0.94);
+        }
+        47%,
+        80% {
+          transform: translate(-2px, -8px) rotate(-3deg);
+        }
+      }
+      @keyframes breach {
+        0%,
+        100% {
+          transform: scale(1.04, 0.94);
+        }
+        12% {
+          transform: translateY(8px) scale(1.14, 0.79);
+        }
+        32% {
+          transform: translateY(-37px) rotate(-11deg) scale(0.92, 1.12);
+        }
+        48% {
+          transform: translateY(4px) rotate(4deg) scale(1.14, 0.82);
+        }
+        64% {
+          transform: translateY(-21px) rotate(8deg) scale(0.94, 1.06);
+        }
+        84% {
+          transform: translateY(3px) scale(1.06, 0.92);
+        }
+      }
+      @keyframes spin {
+        0%,
+        100% {
+          transform: rotate(-7deg);
+        }
+        16% {
+          transform: translateY(5px) scale(1.13, 0.82);
+        }
+        40% {
+          transform: translateY(-29px) rotate(-22deg) scale(0.92, 1.04);
+        }
+        66% {
+          transform: translateY(-8px) rotate(21deg);
+        }
+        86% {
+          transform: scale(1.1, 0.88) rotate(5deg);
+        }
+      }
+      @keyframes stumble {
+        0%,
+        75%,
+        100% {
+          transform: rotate(-9deg);
+        }
+        17% {
+          transform: translate(-11px, 3px) rotate(-24deg);
+        }
+        28%,
+        50% {
+          transform: translateX(11px) rotate(10deg);
+        }
+        39%,
+        61% {
+          transform: translateX(-6px) rotate(-5deg);
+        }
+      }
+      @keyframes sleep {
+        0%,
+        100% {
+          transform: translate(0, 11px) rotate(-14deg) scale(1.04, 0.83);
+        }
+        54% {
+          transform: translate(6px, 2px) rotate(-7deg) scale(0.96, 1.01);
+        }
+      }
+      @keyframes listen {
+        0%,
+        100% {
+          transform: rotate(-8deg);
+        }
+        24% {
+          transform: translate(-8px, 3px) rotate(-17deg) scale(1.05, 0.9);
+        }
+        52%,
+        68% {
+          transform: translate(14px, -9px) rotate(14deg) scale(0.96, 1.04);
+        }
+      }
+      @keyframes dive {
+        0%,
+        100% {
+          transform: translate(-12px, 5px) rotate(-12deg);
+        }
+        32% {
+          transform: translate(5px, 22px) rotate(19deg) scale(1.05, 0.67);
+        }
+        64% {
+          transform: translate(7px, -19px) rotate(4deg) scale(0.95, 1.1);
+        }
+      }
+      @keyframes salute {
+        0%,
+        100% {
+          transform: rotate(-7deg);
+        }
+        35% {
+          transform: translateY(-14px) rotate(-14deg);
+        }
+        65% {
+          transform: translateY(-6px) rotate(8deg);
+        }
+      }
+      @keyframes paddle {
+        0%,
+        100% {
+          transform: rotate(-5deg);
+        }
+        50% {
+          transform: rotate(16deg);
+        }
+      }
+      @keyframes wave {
+        0%,
+        100% {
+          transform: rotate(8deg);
+        }
+        30%,
+        65% {
+          transform: rotate(69deg);
+        }
+        48%,
+        80% {
+          transform: rotate(35deg);
+        }
+      }
+      @keyframes tap {
+        50% {
+          transform: rotate(-20deg);
+        }
+      }
+      @keyframes ripple {
+        0% {
+          transform: scale(0.72, 0.74);
+          opacity: 0.8;
+        }
+        100% {
+          transform: scale(1.18, 1.12);
+          opacity: 0.22;
+        }
+      }
+      @keyframes emit {
+        0%,
+        100% {
+          opacity: 0.58;
+          transform: translateY(5px) scale(0.91);
+        }
+        44%,
+        63% {
+          opacity: 1;
+          transform: translateY(-9px) scale(1.08);
+        }
+      }
+      .splash {
+        display: none;
+        stroke-width: 3.5;
+      }
+      .actor[data-state="waiting"] .splash {
+        display: inline;
+      }
+      .mini .splash {
+        visibility: hidden;
+      }
+      .spray,
+      .impact {
+        transform-origin: 169px 222px;
+        animation: spray var(--duration) ease-out infinite;
+      }
+      .impact {
+        stroke-width: 1.8;
+        animation-name: impact;
+      }
+      @keyframes spray {
+        0%,
+        36%,
+        62%,
+        96%,
+        100% {
+          transform: scale(0.66, 0.2);
+          opacity: 0;
+        }
+        47%,
+        76% {
+          transform: scale(1, 0.95);
+          opacity: 0.92;
+        }
+        57%,
+        87% {
+          transform: scale(1.17, 1.12);
+          opacity: 0.35;
+        }
+      }
+      @keyframes impact {
+        0%,
+        38%,
+        64%,
+        100% {
+          transform: scale(0.58, 0.48);
+          opacity: 0;
+        }
+        48%,
+        76% {
+          transform: scale(1, 0.9);
+          opacity: 0.85;
+        }
+        61%,
+        95% {
+          transform: scale(1.4, 1.25);
+          opacity: 0;
+        }
+      }
+      .chat-dots circle {
+        animation: dot var(--duration) ease-in-out infinite;
+      }
+      .chat-dots circle:nth-child(2) {
+        animation-delay: calc(var(--duration) * -0.18);
+      }
+      .chat-dots circle:nth-child(3) {
+        animation-delay: calc(var(--duration) * -0.36);
+      }
+      @keyframes dot {
+        0%,
+        50%,
+        100% {
+          transform: translateY(0);
+        }
+        26% {
+          transform: translateY(-4px);
+        }
+      }
+      html[data-motion="reduced"] .splash {
+        opacity: 0.5;
+      }
+      html[data-motion="reduced"] .actor * {
+        animation: none !important;
+      }
+      .defs {
+        position: absolute;
+        width: 0;
+        height: 0;
+        overflow: hidden;
+      }
+
+      [data-state="sleeping"] .body {
+        animation-duration: calc(var(--duration) * 1.8);
+      }
+      .finish-detail {
+        display: none;
+        pointer-events: none;
+      }
+      [data-flavor="riso"] .actor {
+        --shell-fill: #ffecba;
+        --edge: #3a2c52;
+        --under: #d586a2;
+        --tip: #fa6968;
+        --wing: #f4b6ae;
+        --pupil: #352d4c;
+        --sea: #ffb9bb;
+        --line: 4;
+      }
+      [data-flavor="riso"] .body {
+        filter: drop-shadow(4px 3px 0 #f66c83);
+      }
+      [data-flavor="riso"] .riso-detail,
+      [data-flavor="blueprint"] .plan-detail,
+      [data-flavor="phosphor"] .scan-detail {
+        display: inline;
+      }
+      [data-flavor="riso"] .stage {
+        background: radial-gradient(ellipse at 55% 53%, #624158, #2c263c 82%);
+      }
+      [data-flavor="blueprint"] .actor {
+        --shell-fill: #1c4764;
+        --edge: #b8effa;
+        --under: #245876;
+        --tip: #ffad78;
+        --wing: #245571;
+        --pupil: #effbff;
+        --cream: #8cd5e3;
+        --line: 2.6;
+        --sea: #97e6fa;
+      }
+      [data-flavor="blueprint"] .body .mark {
+        fill: none;
+        stroke: var(--tip);
+        stroke-width: 2;
+      }
+      [data-flavor="blueprint"] .stage {
+        background: linear-gradient(0deg, #163d64, #245380);
+      }
+      [data-flavor="phosphor"] .actor {
+        --shell-fill: #0b2d2a;
+        --edge: #89ffc8;
+        --under: #125046;
+        --tip: #ebff91;
+        --cream: #bdfacf;
+        --wing: #103c36;
+        --pupil: #d5ff9f;
+        --sea: #6deeb7;
+        --line: 3;
+      }
+      [data-flavor="phosphor"] .body,
+      [data-flavor="phosphor"] .effects {
+        filter: drop-shadow(0 0 3px #6cffaa);
+      }
+      [data-flavor="phosphor"] .stage {
+        background: radial-gradient(ellipse at center, #17413c, #071c1d 80%);
+      }
+      [data-flavor="decal"] .actor {
+        --shell-fill: #a7cefa;
+        --edge: #162d4c;
+        --under: #628dc5;
+        --tip: #fe875f;
+        --wing: #6c9ce1;
+        --pupil: #162d4c;
+        --line: 5;
+      }
+      [data-flavor="decal"] .body {
+        filter: url(#die-cut);
+      }
+      [data-flavor="decal"] .stage {
+        background: radial-gradient(ellipse at 55% 48%, #4f5479, #292c46 85%);
+      }
+    </style>
+  </head>
+  <body>
+    <svg class="defs" aria-hidden="true" xmlns="http://www.w3.org/2000/svg">
+      <defs>
+        <linearGradient id="enamel" x1="0" y1="0" x2=".75" y2="1" gradientUnits="objectBoundingBox">
+          <stop stop-color="#ffffec" />
+          <stop offset=".54" stop-color="#ddf4ec" />
+          <stop offset=".82" stop-color="#addce2" />
+          <stop offset="1" stop-color="#7eb3cc" />
+        </linearGradient>
+        <pattern
+          id="ink-dots"
+          patternUnits="userSpaceOnUse"
+          width="5"
+          height="5"
+          patternTransform="rotate(-18)"
+        >
+          <circle cx="2" cy="2" r="1.15" fill="#884374" />
+        </pattern>
+        <pattern
+          id="hatch"
+          patternUnits="userSpaceOnUse"
+          width="6"
+          height="6"
+          patternTransform="rotate(35)"
+        >
+          <path d="M1 0v6" stroke="#abf0fc" stroke-width="1" />
+        </pattern>
+        <pattern id="scan" width="5" height="5" patternUnits="userSpaceOnUse">
+          <path d="M0 1h5" stroke="#57d28e" stroke-width="1.5" />
+        </pattern>
+        <filter
+          id="die-cut"
+          x="-40%"
+          y="-40%"
+          width="180%"
+          height="190%"
+          color-interpolation-filters="sRGB"
+        >
+          <feMorphology in="SourceAlpha" operator="dilate" radius="5" result="outline" />
+          <feOffset in="outline" dx="1" dy="6" result="shadow" />
+          <feFlood flood-color="#111b2e" />
+          <feComposite in2="shadow" operator="in" result="back" />
+          <feFlood flood-color="#fff5dd" />
+          <feComposite in2="outline" operator="in" result="border" />
+          <feMerge>
+            <feMergeNode in="back" />
+            <feMergeNode in="border" />
+            <feMergeNode in="SourceGraphic" />
+          </feMerge>
+        </filter>
+        <path
+          id="fin"
+          d="M75 175C81 147 104 111 140 81C166 59 196 44 225 39Q235 37 231 48C217 78 212 105 224 126C230 138 245 146 250 162C258 185 241 202 218 208C185 217 140 214 113 209C89 205 72 195 75 175Z"
+        />
+        <clipPath id="fin-clip"><use href="#fin" /></clipPath>
+        <symbol id="lockup" viewBox="0 0 275 64">
+          <g transform="translate(1 0) scale(1)">
+            <path d="M9 43C15 26 29 13 49 8c-6 13-7 22 3 30-12-1-22 7-43 5Z" fill="#f7f4e7" />
+            <path
+              d="M35.6 13.15Q41.8 9.6 49 8q-1.3 2.85-2.26 5.42-5.18 1.25-11.14-.27Z"
+              fill="#ff8658"
+            />
+            <path
+              d="M5 49c17 4 31-2 44-4 5-1 9 0 12 1-9 0-14 6-26 9-10 3-22 2-30-2Z"
+              fill="#ff8658"
+            />
+          </g>
+          <g transform="translate(71 7) scale(1)">
+            <path
+              d="M4 45 10 5h17c14 0 21 8 20 19-1 14-11 21-25 21Zm12-9h7c8 0 13-5 14-12 1-7-3-10-10-10h-7Z M46 31c1-11 9-18 20-18s17 7 15 17c-1 10-9 17-20 17-11 0-17-6-15-16Zm10-1c-.8 5 1.5 8 6 8s8-3 9-8c.8-5-1.3-8-6-8s-8 3-9 8Z M81 45l5-31h9l-.5 5c3-4 7-6 13-6l-2 10c-8-1-12 2-13 9l-2 13Z M100 41l5-7c3 3 7 4 11 4 3 0 5-1 5-3 0-1-2-2-6-3-7-1-11-4-10-10 1-6 7-10 16-10 6 0 11 2 14 5l-5 6c-3-2-6-3-10-3-3 0-5 1-5 2s2 2 6 3c8 2 11 5 10 10-1 7-7 12-17 12-6 0-11-2-14-6Z M134 30c1-10 8-17 17-17 5 0 8 2 10 5l1-4h9l-5 31h-9l.3-3.5c-3 3-7 5-11 5-9 0-14-7-12-16.5Zm10 0c-1 5 1.5 8 6 8s8-4 9-8c.8-5-1.6-8-6-8s-8 3-9 8Z M172 45l7-41 10-3-7 44Z"
+              fill="#f7f4e7"
+              fill-rule="evenodd"
+            />
+          </g>
+        </symbol>
+        <symbol id="brand-mark" viewBox="0 0 64 64">
+          <path fill="currentColor" d="M9 43C15 26 29 13 49 8c-6 13-7 22 3 30-12-1-22 7-43 5Z" />
+          <path
+            fill="#ff8b5c"
+            d="M35.6 13.15Q41.8 9.6 49 8q-1.3 2.85-2.26 5.42-5.18 1.25-11.14-.27Z"
+          />
+          <path
+            fill="#ff8b5c"
+            d="M5 49c17 4 31-2 44-4 5-1 9 0 12 1-9 0-14 6-26 9-10 3-22 2-30-2Z"
+          />
+        </symbol>
+        <symbol id="tray-mark" viewBox="0 0 24 24">
+          <path
+            fill="currentColor"
+            d="M6 17.5C7.6 12.4 10.6 6.9 16.6 5.2c-1.2 4.2-.6 8.7 2.4 12.3Z"
+          />
+          <path
+            d="M2.5 20.5c1.6-1.2 3.2-1.2 4.8 0s3.2 1.2 4.8 0 3.2-1.2 4.8 0 3.2 1.2 4.8 0"
+            stroke="currentColor"
+            stroke-width="2"
+            stroke-linecap="round"
+            fill="none"
+          />
+        </symbol>
+      </defs>
+    </svg>
+    <header>
+      <nav class="shell" aria-label="Brand studio">
+        <a class="brand" href="index.html"
+          ><svg aria-hidden="true"><use href="#lockup" /></svg><span class="sr-only">Dorsal</span
+          ><small>Brand studio</small></a
+        ><a class="library" href="index.html">Asset library <span aria-hidden="true">↗</span></a>
+      </nav>
+    </header>
+    <main class="shell">
+      <div class="intro">
+        <div>
+          <h1>Meet <em>Skim.</em></h1>
+          <p>
+            Dorsal’s little lookout. That orange-tipped fin breaks the surface when an agent has
+            something to tell you.
+          </p>
+        </div>
+        <button class="tour" id="tour" aria-pressed="false">▶ &nbsp; Play tour</button>
+      </div>
+      <div class="studio">
+        <section class="stage" aria-label="Mascot preview">
+          <svg
+            class="chart"
+            viewBox="0 0 720 420"
+            preserveAspectRatio="xMidYMid slice"
+            aria-hidden="true"
+          >
+            <defs>
+              <pattern id="dots" width="17" height="17" patternUnits="userSpaceOnUse">
+                <circle cx="1" cy="1" r=".85" fill="#a3c8c9" opacity=".27" />
+              </pattern>
+              <path
+                id="contour"
+                d="M-130 353C20 319 99 380 206 393S363 404 470 349S653 263 854 274"
+              />
+              <path id="coast" d="M-114 119C-38 67 56 131 118 92S168-7 279-46" />
+            </defs>
+            <rect width="720" height="420" fill="url(#dots)" />
+            <g fill="none" stroke="#8bc3c7" opacity=".23">
+              <use href="#coast" />
+              <use href="#coast" y="-11" />
+              <use href="#coast" y="-23" />
+              <use href="#coast" y="-37" />
+              <use href="#coast" y="-53" />
+              <use href="#contour" />
+              <use href="#contour" y="13" />
+              <use href="#contour" y="27" />
+              <use href="#contour" y="42" />
+              <use href="#contour" y="59" />
+              <use href="#contour" y="78" />
+              <use href="#contour" y="99" />
+            </g>
+            <g fill="none" stroke="#b8dbda" opacity=".24">
+              <circle cx="364" cy="206" r="142" stroke-dasharray="2 9" />
+              <path d="M34 205h16m-8-8v16m627 0v-16m-8 8h16" />
+            </g>
+          </svg>
+          <div class="stage-top">
+            <span class="signal" id="status" aria-live="polite"></span
+            ><span class="stage-flavor" id="finish"></span>
+          </div>
+          <button class="actor-button" id="hero" aria-label="Greet Skim"></button>
+          <div class="stage-bottom">
+            <span>Click Skim to say hello</span
+            ><svg viewBox="0 0 54 12" aria-hidden="true">
+              <path
+                d="M1 8q6 0 9-4t9 0 9 0 9 0 9 0 7-1"
+                stroke="currentColor"
+                stroke-width="2"
+                fill="none"
+              />
+            </svg>
+          </div>
+        </section>
+        <aside class="rack" aria-label="Mascot controls">
+          <section>
+            <h2>Agent state</h2>
+            <div class="choices" id="states" role="group" aria-label="Agent state"></div>
+          </section>
+          <section>
+            <h2>Finish</h2>
+            <div class="flavors" id="flavors" role="group" aria-label="Character finish"></div>
+          </section>
+          <section>
+            <div class="speed-row">
+              <label for="speed">Playback speed</label><output id="rate" for="speed">1×</output>
+            </div>
+            <input type="range" min=".5" max="2" value="1" step=".25" id="speed" />
+            <div class="motion-row">
+              <label for="motion">Motion</label
+              ><select id="motion">
+                <option value="system">Follow system</option>
+                <option value="reduced">Reduced</option>
+                <option value="full">Full motion</option>
+              </select>
+            </div>
+          </section>
+        </aside>
+      </div>
+      <section class="context">
+        <h2>On your Mac</h2>
+        <div class="examples">
+          <article class="example">
+            <h3>Overlay pill</h3>
+            <div class="overlay">
+              <div class="mini" id="mini"></div>
+              <div><strong id="row-name"></strong><small id="row-state"></small></div>
+              <span class="dot"></span>
+            </div>
+          </article>
+          <article class="example">
+            <h3>Menu bar · 18 px</h3>
+            <div class="menubar">
+              <svg class="tray" role="img" aria-label="Dorsal tray icon">
+                <use href="#tray-mark" /></svg
+              ><svg
+                width="18"
+                height="15"
+                viewBox="0 0 18 15"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="1.7"
+                aria-hidden="true"
+              >
+                <path d="M1 5q8-7 16 0M4 8q5-5 10 0m-7 3q2-2 4 0" />
+                <circle cx="9" cy="13" r=".8" /></svg
+              ><time>Thu 9:41</time>
+            </div>
+          </article>
+          <article class="example">
+            <h3>Notification</h3>
+            <div class="toast">
+              <span class="app-tile"
+                ><svg aria-hidden="true"><use href="#brand-mark" /></svg
+              ></span>
+              <div><strong id="toast-title"></strong><small id="toast-copy"></small></div>
+            </div>
+          </article>
+        </div>
+      </section>
+    </main>
+    <template id="character"
+      ><svg class="actor" viewBox="0 0 340 270" aria-hidden="true">
+        <g class="water" fill="none">
+          <ellipse cx="171" cy="222" rx="90" ry="11" fill="#071f2c" opacity=".47" />
+          <g class="ripple" stroke="var(--sea)" stroke-width="2.4" stroke-linecap="round">
+            <path d="M33 221q17-9 49-10m169 0q30 2 43 9m-29 10q-24 8-58 8m-75-1q-38-2-57-8" />
+            <path d="M93 242q32 8 69 7m113-16 15-4" opacity=".48" />
+          </g>
+        </g>
+        <g
+          class="splash"
+          fill="none"
+          stroke="var(--sea)"
+          stroke-linecap="round"
+          stroke-linejoin="round"
+        >
+          <g class="spray">
+            <path d="M98 218q-17-19-31-17 13 6 20 18m128 0q21-23 38-21-15 8-22 20" />
+            <path d="m67 189-5-5m193 3 7-6m-175 8-2-5m167 14 9-3" />
+          </g>
+          <ellipse class="impact" cx="169" cy="222" rx="87" ry="10" />
+        </g>
+        <g class="body">
+          <g class="back-paddle">
+            <path class="arm" d="M212 166q19-10 38-28c9-8 17-4 16 6-2 20-19 41-42 47Z" />
+          </g>
+          <use href="#fin" class="skin" />
+          <g clip-path="url(#fin-clip)">
+            <path
+              d="M61 196c47 10 88 10 132 1 24-5 50-12 64-32l6 49-171 14Z"
+              fill="var(--under)"
+              opacity=".72"
+            />
+            <path class="mark" d="M148 45l90-23-9 42c-16 1-34-3-49-10Z" />
+            <path d="M140 57c21 14 55 26 83 28l3-7c-29-3-52-12-72-24Z" fill="var(--tip)" />
+          </g>
+          <path
+            d="M113 128q23-30 48-46"
+            stroke="var(--cream)"
+            stroke-width="4.5"
+            stroke-linecap="round"
+            fill="none"
+            opacity=".85"
+          />
+          <g class="finish-detail riso-detail" clip-path="url(#fin-clip)">
+            <path d="M59 153q44 55 115 45t92-49v82H55Z" fill="url(#ink-dots)" />
+          </g>
+          <g
+            class="finish-detail plan-detail"
+            clip-path="url(#fin-clip)"
+            fill="none"
+            stroke="#82bed7"
+            stroke-width="1.1"
+          >
+            <path d="M84 168q14-48 64-88l10 11q-47 40-59 82Z" fill="url(#hatch)" />
+            <path d="M72 191q91 21 187-15M225 38l-34 171" stroke-dasharray="4 5" />
+          </g>
+          <g class="finish-detail scan-detail" clip-path="url(#fin-clip)">
+            <use href="#fin" fill="url(#scan)" opacity=".6" />
+          </g>
+          <g class="face">
+            <g class="eyes" fill="var(--pupil)">
+              <ellipse cx="165" cy="151" rx="11.5" ry="17" transform="rotate(7 165 151)" />
+              <ellipse cx="211" cy="144" rx="9.7" ry="15" transform="rotate(-5 211 144)" />
+              <g fill="var(--cream)">
+                <ellipse cx="168" cy="145" rx="3.8" ry="5" />
+                <ellipse cx="213" cy="139" rx="3" ry="4" />
+              </g>
+            </g>
+            <path class="expression smile sleeping done" d="M154 154q10-13 21-2m26-8q8-10 17-1" />
+            <path
+              class="expression smile error"
+              d="m155 145 17 15m-16 0 14-16m32-7 14 14m-13 0 11-15"
+            />
+            <path class="expression smile idle loading working greeting" d="M181 169q9 9 17-3" />
+            <path
+              class="expression smile done message"
+              d="M178 168q10 21 23-3Z"
+              fill="var(--pupil)"
+            />
+            <ellipse
+              class="expression waiting"
+              cx="189"
+              cy="170"
+              rx="6.5"
+              ry="8.5"
+              fill="var(--pupil)"
+            />
+            <path class="expression smile error" d="m182 174 5-4 4 3 6-5" />
+            <path class="expression smile sleeping" d="M183 171q5 2 9-1" />
+            <g stroke="var(--tip)" stroke-width="3.4" stroke-linecap="round">
+              <path d="m145 168-4 5m11-6-4 6m72-15-2 4m8-6-2 5" />
+            </g>
+          </g>
+          <g class="paddle">
+            <path class="arm" d="M135 183c-9 13-28 28-48 33-11 3-20 0-18-7 4-14 22-26 32-43" />
+            <path
+              d="M78 208q11-4 18-12"
+              fill="none"
+              stroke="var(--cream)"
+              stroke-width="3"
+              stroke-linecap="round"
+            />
+          </g>
+        </g>
+        <g class="effects">
+          <g class="effect idle">
+            <path d="M39 161h28m-17 10h13m201 23h20" />
+            <circle cx="55" cy="142" r="4" />
+          </g>
+          <g class="effect working">
+            <g class="keys" transform="translate(-128 9)" stroke="var(--curl)" fill="#163d53">
+              <path d="m187 213 66-6 12 15-71 8Z" />
+              <path d="m201 218 5-.4m7-.7 5-.4m7-.7 5-.4m7-.7 5-.4" />
+            </g>
+            <path d="m74 200-9-5m6 14-13-1" />
+          </g>
+          <g class="effect waiting">
+            <path d="m58 117-13-7m22-3-8-15m199 16 9-13m-3 24 14-6" stroke="var(--tip)" />
+            <path
+              d="M264 72q-6-17 5-26 14-10 30-4 13 6 12 20-1 15-15 19-9 2-18-1l-12 7Z"
+              fill="var(--tip)"
+              stroke="var(--edge)"
+              stroke-width="3"
+            />
+            <path d="m287 51-1 12m-1 7v.5" stroke="#122a37" stroke-width="5" />
+          </g>
+          <g class="effect done" stroke="var(--tip)">
+            <path
+              d="m62 95 3-10 3 10 10 3-10 3-3 10-3-10-10-3Zm205-16 4-13 4 13 12 3-12 4-4 13-4-13-12-4Z"
+            />
+            <path d="m102 68-5-9m193 64 10-4m-50-73 3-9" stroke="var(--curl)" />
+          </g>
+          <g class="effect error" stroke="var(--tip)">
+            <path d="m70 108 12-13-9 1 11-14m170 17 12-13-8 1 10-13" />
+            <path d="M106 92q-15-12-2-23 9 11 2 23Z" stroke="var(--sea)" />
+          </g>
+          <g class="effect sleeping" stroke="var(--curl)">
+            <path d="m233 104 12-2-10 12 13-2m1-27 16-3-12 17 17-3m0-30 20-3-16 20 21-3" />
+          </g>
+          <g class="effect message">
+            <path
+              d="M258 74q-4-15 9-19l26-3q14 0 14 12v11q-1 12-15 14l-15 1-12 9 1-10q-8-2-8-15Z"
+              fill="var(--curl)"
+              stroke="var(--edge)"
+            />
+            <g class="chat-dots" fill="var(--edge)" stroke="none">
+              <circle cx="272" cy="73" r="2.7" />
+              <circle cx="282" cy="72" r="2.7" />
+              <circle cx="292" cy="71" r="2.7" />
+            </g>
+          </g>
+          <g class="effect loading">
+            <circle cx="79" cy="113" r="9" />
+            <circle cx="64" cy="84" r="5" />
+            <circle cx="247" cy="97" r="6" />
+            <circle cx="264" cy="77" r="3" />
+          </g>
+          <g class="effect greeting" stroke="var(--tip)">
+            <path d="M64 155q-10-4-15-17m26 9q-10-5-12-14" />
+            <path
+              d="M261 91c-12-11-25 4-5 17l9 5 6-10c10-24-8-24-10-12Z"
+              fill="var(--tip)"
+              stroke-width="2"
+            />
+          </g>
+        </g></svg
+    ></template>
+    <script>
+      const states = {
+        idle: [
+          "Swimming",
+          "On watch",
+          "Scanning the surface",
+          "Standing by for the next agent.",
+          "#80d4e2",
+        ],
+        working: [
+          "Working",
+          "Working",
+          "Editing the sidebar",
+          "The agent is working on the sidebar.",
+          "#8db8ff",
+        ],
+        waiting: [
+          "Needs you",
+          "Needs your answer",
+          "Choose a layout",
+          "The agent has a question for you.",
+          "#ff976a",
+        ],
+        done: [
+          "Done",
+          "Complete",
+          "Sidebar is ready",
+          "The agent finished its changes.",
+          "#a2e7a4",
+        ],
+        error: [
+          "Error",
+          "Run failed",
+          "Build failed",
+          "Open the agent to inspect the error.",
+          "#ff8c87",
+        ],
+        sleeping: [
+          "Sleeping",
+          "No agents",
+          "No active agents",
+          "Skim will wake when an agent starts.",
+          "#abc1d0",
+        ],
+        message: [
+          "Message",
+          "Your turn",
+          "New reply",
+          "A new message is ready to read.",
+          "#c9afff",
+        ],
+        loading: [
+          "Starting",
+          "Connecting",
+          "Starting Dorsal",
+          "Looking for your Orca agents.",
+          "#8bd9e6",
+        ],
+        greeting: ["Hello", "Saying hello", "Skim says hello", "Your lookout is here.", "#ffb18b"],
+      };
+      const finishes = {
+        enamel: ["Enamel", "linear-gradient(135deg,#fff8dc,#80bdcd)"],
+        riso: ["Risograph", "repeating-linear-gradient(125deg,#ffbfaf 0 2px,#dc7294 2px 4px)"],
+        blueprint: ["Blueprint", "repeating-linear-gradient(90deg,#205179 0 3px,#9bcfdf 3px 4px)"],
+        phosphor: ["Phosphor", "linear-gradient(140deg,#091f1f,#82fcb8)"],
+        decal: ["Die-cut", "linear-gradient(125deg,#fff6da 0 28%,#8cbaff 28% 75%,#192b48 75%)"],
+      };
+      const byId = (id) => document.getElementById(id);
+      const root = document.documentElement;
+      const preference = matchMedia("(prefers-reduced-motion: reduce)");
+      let selected = "waiting";
+      let finish = "enamel";
+      let tour = null;
+      let greetingTimer = null;
+      const actors = ["hero", "mini"].map((id) => {
+        const actor = byId("character").content.firstElementChild.cloneNode(true);
+        if (id === "mini") actor.setAttribute("viewBox", "28 25 290 211");
+        byId(id).append(actor);
+        return actor;
+      });
+      function draw(state = selected) {
+        const [label, status, title, copy, tone] = states[state];
+        actors.forEach((actor) => {
+          actor.dataset.state = state;
+        });
+        byId("status").textContent = status;
+        byId("row-name").textContent = title;
+        byId("row-state").textContent = status;
+        byId("toast-title").textContent = label;
+        byId("toast-copy").textContent = copy;
+        root.style.setProperty("--tone", tone);
+        byId("states")
+          .querySelectorAll("button")
+          .forEach((btn) => btn.setAttribute("aria-pressed", String(btn.value === state)));
+      }
+      function stopTour() {
+        clearInterval(tour);
+        tour = null;
+        byId("tour").setAttribute("aria-pressed", "false");
+        byId("tour").textContent = "▶  Play tour";
+      }
+      function choose(state) {
+        clearTimeout(greetingTimer);
+        selected = state;
+        draw();
+      }
+      function greet() {
+        clearTimeout(greetingTimer);
+        draw("greeting");
+        for (const actor of actors) {
+          for (const animation of actor.getAnimations({ subtree: true })) animation.currentTime = 0;
+        }
+        greetingTimer = setTimeout(() => draw(), 1800 / Number(byId("speed").value));
+      }
+      for (const [id, [label]] of Object.entries(states)) {
+        const btn = document.createElement("button");
+        btn.value = id;
+        btn.textContent = label;
+        btn.onclick = () => {
+          stopTour();
+          choose(id);
+        };
+        byId("states").append(btn);
+      }
+      function setFinish(id) {
+        finish = id;
+        root.dataset.flavor = finish;
+        byId("finish").textContent = finishes[id][0];
+        byId("flavors")
+          .querySelectorAll("button")
+          .forEach((btn) => btn.setAttribute("aria-pressed", String(btn.value === id)));
+      }
+      for (const [id, [name, swatch]] of Object.entries(finishes)) {
+        const btn = document.createElement("button");
+        btn.value = id;
+        const dot = document.createElement("span");
+        dot.className = "chip";
+        dot.style.setProperty("--swatch", swatch);
+        btn.append(dot, name);
+        btn.onclick = () => setFinish(id);
+        byId("flavors").append(btn);
+      }
+      function syncMotion() {
+        const choice = byId("motion").value;
+        root.dataset.motion =
+          choice === "system" ? (preference.matches ? "reduced" : "full") : choice;
+      }
+      byId("speed").oninput = () => {
+        const speed = Number(byId("speed").value);
+        root.style.setProperty("--duration", 1.65 / speed + "s");
+        byId("rate").value = speed + "×";
+      };
+      byId("tour").onclick = () => {
+        if (tour !== null) {
+          stopTour();
+          return;
+        }
+        const keys = Object.keys(states);
+        const next = () => choose(keys[(keys.indexOf(selected) + 1) % keys.length]);
+        next();
+        tour = setInterval(next, 2600);
+        byId("tour").setAttribute("aria-pressed", "true");
+        byId("tour").textContent = "Ⅱ  Pause tour";
+      };
+      byId("hero").addEventListener("pointerenter", (event) => {
+        if (event.pointerType === "mouse") greet();
+      });
+      byId("hero").onclick = greet;
+      preference.addEventListener("change", syncMotion);
+      byId("motion").onchange = syncMotion;
+      syncMotion();
+      setFinish(finish);
+      draw();
+    </script>
+  </body>
+</html>
