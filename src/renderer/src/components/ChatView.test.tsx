@@ -1,9 +1,15 @@
 import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { MotionGlobalConfig } from "motion/react";
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
-import type { AgentRow, ChatTurn, ChatView as ChatViewState } from "../../../shared/agents";
+import type {
+  AgentRow,
+  ChatTurn,
+  ChatView as ChatViewState,
+  ReplyResult,
+} from "../../../shared/agents";
 import type { Layout } from "../../../shared/layout";
-import { ChatView, retainTurns, turnKeys } from "./ChatView";
+import { createReplyStore, type Outgoing, type SendReply } from "@/lib/replies";
+import { ChatView, confirmedBy, retainTurns, turnKeys } from "./ChatView";
 
 beforeAll(() => {
   MotionGlobalConfig.skipAnimations = true;
@@ -24,6 +30,7 @@ const AGENT: AgentRow = {
   updatedAt: null,
   terminal: "term_a",
   sessionId: "s-1",
+  menu: false,
 };
 
 function ready(turns: ChatTurn[], limited = false): ChatViewState {
@@ -42,8 +49,11 @@ function renderChat(
     onBack: () => void;
     onOpen: (terminal: string) => Promise<{ ok: true } | { ok: false; message: string }>;
     onLink: (url: string) => void;
+    send: SendReply;
   }> = {},
 ) {
+  const { send = async () => ({ ok: true as const }), ...rest } = overrides;
+  const sendSpy = vi.fn(send);
   const props = {
     agent: AGENT,
     view,
@@ -52,10 +62,12 @@ function renderChat(
     onBack: vi.fn(),
     onOpen: vi.fn(async () => ({ ok: true as const })),
     onLink: vi.fn(),
-    ...overrides,
+    replies: createReplyStore(sendSpy, () => 1000),
+    keyboard: vi.fn(),
+    ...rest,
   };
   const utils = render(<ChatView {...props} />);
-  return { ...utils, props };
+  return { ...utils, props, send: sendSpy };
 }
 
 describe("ChatView", () => {
@@ -301,5 +313,226 @@ describe("turnKeys", () => {
     expect(new Set(keys).size).toBe(2);
     expect(keys[0]).toMatch(/^user:[0-9a-z]+:0$/);
     expect(keys[1]).toMatch(/^user:[0-9a-z]+:1$/);
+  });
+});
+
+describe("ChatView reply", () => {
+  const field = () => screen.getByRole("textbox", { name: "Reply to Fix the tax" });
+
+  function sendText(text: string) {
+    fireEvent.change(field(), { target: { value: text } });
+    fireEvent.keyDown(field(), { key: "Enter" });
+  }
+
+  it("your reply shows in the conversation as soon as you press send", () => {
+    const { container } = renderChat(ready(TURNS), {
+      send: () => new Promise<ReplyResult>(() => undefined),
+    });
+    sendText("round on the total");
+    const bubbles = Array.from(container.querySelectorAll('[data-turn="user"]'));
+    expect(bubbles.some((node) => node.textContent === "round on the total")).toBe(true);
+    expect(screen.getByText("Sending…")).not.toBeNull();
+  });
+
+  it("shows the reply bar with the hint", () => {
+    renderChat(ready(TURNS));
+    expect(
+      screen.getByText("Enter sends to Fix the tax · Esc gives the keyboard back"),
+    ).not.toBeNull();
+  });
+
+  it("the reply bar is bound to this agent", () => {
+    const { send } = renderChat(ready(TURNS));
+    sendText("hello");
+    expect(send).toHaveBeenCalledWith({ key: "term_a", text: "hello" });
+  });
+
+  it("shows the reply bubble on an empty conversation", () => {
+    const { container } = renderChat(ready([]), {
+      send: () => new Promise<ReplyResult>(() => undefined),
+    });
+    sendText("first words");
+    expect(container.querySelectorAll('[data-turn="user"]')).toHaveLength(1);
+  });
+
+  it("delivered shows under the bubble, then the real turn takes over", async () => {
+    const { container, rerender, props } = renderChat(ready(TURNS));
+    sendText("round on the total");
+    expect(await screen.findByText("Delivered")).not.toBeNull();
+    const real: ChatViewState = {
+      status: "ready",
+      turns: [...TURNS, { role: "user", text: "round on the total" }],
+      limited: false,
+      at: Date.now() + 1000,
+    };
+    rerender(<ChatView {...props} view={real} />);
+    const matching = Array.from(container.querySelectorAll('[data-turn="user"]')).filter(
+      (node) => node.textContent === "round on the total",
+    );
+    expect(matching).toHaveLength(1);
+    expect(screen.getAllByText("Delivered")).toHaveLength(1);
+  });
+
+  it("a delivered reply does not come back when a later turn arrives", async () => {
+    const { container, rerender, props } = renderChat(ready(TURNS));
+    sendText("round on the total");
+    await screen.findByText("Delivered");
+    const confirmed: ChatViewState = {
+      status: "ready",
+      turns: [...TURNS, { role: "user", text: "round on the total" }],
+      limited: false,
+      at: Date.now() + 1000,
+    };
+    rerender(<ChatView {...props} view={confirmed} />);
+    const later: ChatViewState = {
+      status: "ready",
+      turns: [...confirmed.turns, { role: "agent", text: "done" }, { role: "user", text: "ok" }],
+      limited: false,
+      at: Date.now() + 2000,
+    };
+    rerender(<ChatView {...props} view={later} />);
+    const matching = Array.from(container.querySelectorAll('[data-turn="user"]')).filter(
+      (node) => node.textContent === "round on the total",
+    );
+    expect(matching).toHaveLength(1);
+  });
+
+  it("a failed send keeps the text and offers Retry", async () => {
+    const { send } = renderChat(ready(TURNS), {
+      send: async () => ({ ok: false, reason: "failed", message: "Orca isn't running" }),
+    });
+    sendText("hello");
+    const retry = await screen.findByRole("button", { name: "Retry" });
+    expect((field() as HTMLTextAreaElement).value).toBe("hello");
+    expect(screen.getByRole("alert").textContent).toContain("Orca isn't running");
+    fireEvent.click(retry);
+    expect(send).toHaveBeenCalledTimes(2);
+  });
+
+  it("a menu agent shows Answer in Orca instead of the reply box", async () => {
+    const { props } = renderChat(ready(TURNS), { agent: { ...AGENT, menu: true } });
+    expect(screen.queryByRole("textbox")).toBeNull();
+    expect(screen.getByText("Menus are answered in Orca")).not.toBeNull();
+    await act(async () => {
+      fireEvent.click(screen.getByRole("button", { name: "Answer in Orca" }));
+    });
+    expect(props.onOpen).toHaveBeenCalledWith("term_a");
+  });
+
+  it("a menu refusal shows Not sent with Answer in Orca and keeps the reply box", async () => {
+    const { props } = renderChat(ready(TURNS), {
+      send: async () => ({ ok: false, reason: "menu", message: "Answer this one in Orca" }),
+    });
+    sendText("hello");
+    const answer = await screen.findByRole("button", { name: "Answer in Orca" });
+    expect(screen.getByText("Not sent")).not.toBeNull();
+    expect((field() as HTMLTextAreaElement).value).toBe("hello");
+    await act(async () => {
+      fireEvent.click(answer);
+    });
+    expect(props.onOpen).toHaveBeenCalledWith("term_a");
+  });
+
+  it("the reply box comes back once the agent leaves the menu", () => {
+    const { rerender, props } = renderChat(ready(TURNS), { agent: { ...AGENT, menu: true } });
+    expect(screen.queryByRole("textbox")).toBeNull();
+    rerender(<ChatView {...props} agent={{ ...AGENT, menu: false }} />);
+    expect(screen.getByRole("textbox")).not.toBeNull();
+  });
+
+  it("a repeated reply is not confirmed by the earlier identical turn", async () => {
+    const earlier: ChatTurn[] = [...TURNS, { role: "user", text: "ok" }];
+    const { container, rerender, props } = renderChat(ready(earlier));
+    sendText("ok");
+    await screen.findByText("Delivered");
+    const count = () =>
+      Array.from(container.querySelectorAll('[data-turn="user"]')).filter(
+        (node) => node.textContent === "ok",
+      ).length;
+    rerender(
+      <ChatView {...props} view={{ status: "ready", turns: earlier, limited: false, at: 5000 }} />,
+    );
+    expect(count()).toBe(2);
+    expect(container.querySelector('[data-slot="outgoing"]')).not.toBeNull();
+    expect(screen.getAllByText("Delivered")).toHaveLength(1);
+    rerender(
+      <ChatView
+        {...props}
+        view={{
+          status: "ready",
+          turns: [...earlier, { role: "user", text: "ok" }],
+          limited: false,
+          at: 6000,
+        }}
+      />,
+    );
+    expect(container.querySelector('[data-slot="outgoing"]')).toBeNull();
+    expect(screen.getAllByText("Delivered")).toHaveLength(1);
+  });
+
+  it("a failed reply is never confirmed", async () => {
+    const turns: ChatTurn[] = [...TURNS, { role: "user", text: "ok" }];
+    const { container } = renderChat(
+      { status: "ready", turns, limited: false, at: 5000 },
+      { send: async () => ({ ok: false, reason: "failed", message: "nope" }) },
+    );
+    sendText("ok");
+    expect(await screen.findByRole("button", { name: "Retry" })).not.toBeNull();
+    expect(container.querySelector('[data-slot="outgoing"]')).not.toBeNull();
+  });
+
+  it("a failed reply shows its receipt while the conversation is loading", async () => {
+    renderChat(
+      { status: "loading" },
+      { send: async () => ({ ok: false, reason: "failed", message: "nope" }) },
+    );
+    sendText("hello");
+    expect(await screen.findByRole("button", { name: "Retry" })).not.toBeNull();
+  });
+});
+
+describe("confirmedBy", () => {
+  const outgoing: Outgoing = {
+    id: 1,
+    text: "  round on the total ",
+    status: "delivered",
+    message: null,
+    sentAt: 1000,
+  };
+  const turns: ChatTurn[] = [
+    { role: "user", text: "round on the total" },
+    { role: "agent", text: "ok" },
+  ];
+
+  it("confirmedBy ignores a matching turn read before the send", () => {
+    expect(confirmedBy({ status: "ready", turns, limited: false, at: 900 }, outgoing, 0)).toBe(
+      false,
+    );
+    expect(confirmedBy({ status: "ready", turns, limited: false, at: 1000 }, outgoing, 0)).toBe(
+      false,
+    );
+  });
+
+  it("is true once a later read holds more matching user turns than the baseline", () => {
+    const view: ChatViewState = { status: "ready", turns, limited: false, at: 1001 };
+    expect(confirmedBy(view, outgoing, 0)).toBe(true);
+    expect(confirmedBy(view, outgoing, 1)).toBe(false);
+  });
+
+  it("is false unless the reply was delivered", () => {
+    const view: ChatViewState = { status: "ready", turns, limited: false, at: 1001 };
+    expect(confirmedBy(view, { ...outgoing, status: "failed" }, 0)).toBe(false);
+    expect(confirmedBy(view, { ...outgoing, status: "sending" }, 0)).toBe(false);
+  });
+
+  it("is false when the last user turn differs or the view is not ready", () => {
+    expect(
+      confirmedBy(
+        { status: "ready", turns: [{ role: "user", text: "other" }], limited: false, at: 2000 },
+        outgoing,
+        0,
+      ),
+    ).toBe(false);
+    expect(confirmedBy({ status: "loading" }, outgoing, 0)).toBe(false);
   });
 });

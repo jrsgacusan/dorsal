@@ -23,6 +23,7 @@ function row(key: string, state: AgentState): AgentRow {
     updatedAt: 1,
     terminal: null,
     sessionId: null,
+    menu: false,
   };
 }
 

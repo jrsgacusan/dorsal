@@ -16,7 +16,7 @@ import { buildGeometries, listDisplays, resolveDisplay } from "./overlay/placeme
 import { createScreenProbe } from "./overlay/screens";
 import { createVisibility } from "./overlay/visibility";
 import { createPillWindow } from "./overlay/window";
-import { makeKeyWindow } from "./panel";
+import { makeKeyWindow, resignKeyWindow } from "./panel";
 import {
   createPlacementSettings,
   createShortcutSettings,
@@ -97,6 +97,7 @@ start({
     const overlay = createOverlayController(pill, {
       placement,
       makeKey: (handle) => makeKeyWindow(handle),
+      resignKey: (handle) => resignKeyWindow(handle),
       onExpanded: (expanded) => modes?.setExpanded(expanded),
     });
     if (!visibility) throw new Error("visibility was not created");

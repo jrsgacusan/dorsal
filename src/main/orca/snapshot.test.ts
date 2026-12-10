@@ -12,7 +12,36 @@ function loadPs(name: string) {
   return PsResultSchema.parse(envelope.result);
 }
 
+function psWith(agent: Record<string, unknown>) {
+  return PsResultSchema.parse({
+    worktrees: [
+      {
+        repo: "api",
+        displayName: "main",
+        branch: "main",
+        path: "/p",
+        agents: [{ address: "term_a", state: "waiting", ...agent }],
+      },
+    ],
+  });
+}
+
 describe("toAgentRows", () => {
+  it("an agent with agentWait is a menu", () => {
+    const rows = toAgentRows(
+      psWith({ agentWait: { source: "hook", since: 1 }, toolName: "AskUserQuestion" }),
+    );
+    expect(rows[0]?.menu).toBe(true);
+  });
+
+  it("agentWait null is not a menu", () => {
+    expect(toAgentRows(psWith({ agentWait: null }))[0]?.menu).toBe(false);
+  });
+
+  it("missing agentWait is not a menu", () => {
+    expect(toAgentRows(psWith({}))[0]?.menu).toBe(false);
+  });
+
   it("maps ps-ready to rows", () => {
     const rows = toAgentRows(loadPs("ps-ready.json"));
     expect(rows.map((row) => [row.key, row.state, row.failed])).toEqual([
@@ -33,6 +62,7 @@ describe("toAgentRows", () => {
       updatedAt: 1796823000000,
       terminal: "term_a1",
       sessionId: "session-a1",
+      menu: false,
     });
   });
 
@@ -56,6 +86,7 @@ describe("toAgentRows", () => {
       updatedAt: null,
       terminal: "term_a1",
       sessionId: null,
+      menu: false,
     });
     expect(rows[2]).toMatchObject({ repo: "", worktree: "" });
   });
@@ -83,6 +114,7 @@ describe("toAgentRows", () => {
         updatedAt: 42,
         terminal: null,
         sessionId: null,
+        menu: false,
       },
     ]);
   });

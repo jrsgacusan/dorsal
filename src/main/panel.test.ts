@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { applyNonActivating, makeKeyWindow } from "./panel";
+import { applyNonActivating, makeKeyWindow, resignKeyWindow } from "./panel";
 
 const handle = Buffer.alloc(8);
 
@@ -51,5 +51,25 @@ describe("makeKeyWindow", () => {
       throw new Error("not built");
     };
     expect(makeKeyWindow(handle, load)).toEqual({ ok: false, reason: "not built" });
+  });
+});
+
+describe("resignKeyWindow", () => {
+  it("returns ok when the addon resigns", () => {
+    expect(resignKeyWindow(handle, () => ({ resignKey: () => true }))).toEqual({ ok: true });
+  });
+
+  it("reports false", () => {
+    expect(resignKeyWindow(handle, () => ({ resignKey: () => false }))).toEqual({
+      ok: false,
+      reason: "resignKey returned false",
+    });
+  });
+
+  it("reports a throw", () => {
+    const load = () => {
+      throw new Error("not built");
+    };
+    expect(resignKeyWindow(handle, load)).toEqual({ ok: false, reason: "not built" });
   });
 });

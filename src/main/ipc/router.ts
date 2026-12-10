@@ -2,7 +2,13 @@ import { on } from "node:events";
 import { initTRPC } from "@trpc/server";
 import { z } from "zod";
 import type { EventEmitter } from "node:events";
-import type { AgentsView, ChatView, GroupChange, OpenResult } from "../../shared/agents";
+import type {
+  AgentsView,
+  ChatView,
+  GroupChange,
+  OpenResult,
+  ReplyResult,
+} from "../../shared/agents";
 import { ANCHORS } from "../../shared/layout";
 import type { DisplayOption, Layout, Placement } from "../../shared/layout";
 import type { Poller } from "../agents/poller";
@@ -16,6 +22,8 @@ export type RouterDeps = {
     setInteractive(interactive: boolean): void;
     relocated(seq: number): void;
     setExpanded(expanded: boolean): void;
+    takeKeyboard(): void;
+    releaseKeyboard(): void;
     layout(): Layout;
     events: EventEmitter;
   };
@@ -25,7 +33,7 @@ export type RouterDeps = {
     events: EventEmitter;
   };
   commands: EventEmitter;
-  orca: Pick<OrcaRunner, "openTerminal">;
+  orca: Pick<OrcaRunner, "openTerminal" | "sendReply">;
   conversation: { watch(sessionId: string, signal: AbortSignal): AsyncGenerator<ChatView> };
   links: { open(url: string): Promise<void> };
   displays(): DisplayOption[];
@@ -61,6 +69,17 @@ function isOpenableLink(url: string): boolean {
 }
 
 const openInput = z.object({ terminal: z.string().min(1) });
+
+const MAX_REPLY = 8000;
+
+const MENU_MESSAGE = "Answer this one in Orca";
+
+const replyInput = z.object({
+  key: z.string().min(1),
+  text: z.string(),
+});
+
+const keyboardInput = z.object({ take: z.boolean() });
 
 const markSeenInput = z.object({ key: z.string().min(1), updatedAt: z.number().nullable() });
 
@@ -123,6 +142,43 @@ export function createAppRouter(deps: RouterDeps) {
         deps.poller.refresh();
         return { ok: true };
       }),
+      reply: t.procedure.input(replyInput).mutation(async ({ input }): Promise<ReplyResult> => {
+        if (input.text.trim() === "") {
+          return { ok: false, reason: "failed", message: "There's nothing to send" };
+        }
+        if (input.text.length > MAX_REPLY) {
+          return {
+            ok: false,
+            reason: "failed",
+            message: `That reply is too long (${MAX_REPLY} characters at most)`,
+          };
+        }
+        const view = deps.poller.current();
+        if (view.status !== "ready") {
+          return {
+            ok: false,
+            reason: "failed",
+            message: "Orca isn't ready yet. Try again in a moment",
+          };
+        }
+        const known = view.agents.find((agent) => agent.key === input.key);
+        if (!known) {
+          return { ok: false, reason: "failed", message: "That agent is no longer in Orca" };
+        }
+        if (known.menu) {
+          return { ok: false, reason: "menu", message: MENU_MESSAGE };
+        }
+        if (!known.terminal) {
+          return { ok: false, reason: "failed", message: "That agent has no terminal yet" };
+        }
+        const sent = await deps.orca.sendReply(known.terminal, input.text);
+        deps.poller.refresh();
+        if (sent.ok) return { ok: true };
+        if (sent.kind === "prompt-blocked") {
+          return { ok: false, reason: "menu", message: MENU_MESSAGE };
+        }
+        return { ok: false, reason: "failed", message: sent.message };
+      }),
       markSeen: t.procedure.input(markSeenInput).mutation(({ input }): void => {
         const view = deps.poller.current();
         if (view.status !== "ready") return;
@@ -184,6 +240,10 @@ export function createAppRouter(deps: RouterDeps) {
     overlay: t.router({
       setInteractive: t.procedure.input(interactiveInput).mutation(({ input }) => {
         deps.overlay.setInteractive(input.interactive);
+      }),
+      keyboard: t.procedure.input(keyboardInput).mutation(({ input }) => {
+        if (input.take) deps.overlay.takeKeyboard();
+        else deps.overlay.releaseKeyboard();
       }),
       relocated: t.procedure.input(settledInput).mutation(({ input }) => {
         deps.overlay.relocated(input.seq);

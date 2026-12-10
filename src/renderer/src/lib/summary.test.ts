@@ -14,6 +14,7 @@ function agent(state: AgentState, index: number): AgentRow {
     updatedAt: null,
     terminal: null,
     sessionId: null,
+    menu: false,
   };
 }
 

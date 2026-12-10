@@ -1,7 +1,7 @@
 import { QueryClientProvider, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { MotionConfig } from "motion/react";
 import { useSubscription } from "@trpc/tanstack-react-query";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import type { AgentRow, OpenResult } from "../../shared/agents";
 import { Overlay } from "@/components/Overlay";
 import { useAgentsView } from "@/hooks/useAgentsView";
@@ -10,6 +10,7 @@ import { useLayout } from "@/hooks/useLayout";
 import { useNudge } from "@/hooks/useNudge";
 import { usePrefersReducedMotion } from "@/hooks/usePrefersReducedMotion";
 import { useVisibility } from "@/hooks/useVisibility";
+import { createReplyStore } from "@/lib/replies";
 import { createClient, createQueryClient, TRPCProvider, useTRPC } from "@/lib/trpc";
 
 function Connected() {
@@ -38,6 +39,19 @@ function Connected() {
       },
     }),
   );
+  const keyboard = useMutation(
+    trpc.overlay.keyboard.mutationOptions({
+      onError: (error) => {
+        console.error("overlay keyboard failed", error);
+      },
+    }),
+  );
+  const { mutate: mutateKeyboard } = keyboard;
+  const setKeyboard = useCallback((take: boolean) => mutateKeyboard({ take }), [mutateKeyboard]);
+  const reply = useMutation(trpc.agents.reply.mutationOptions());
+  const replyRef = useRef(reply.mutateAsync);
+  replyRef.current = reply.mutateAsync;
+  const [replies] = useState(() => createReplyStore((input) => replyRef.current(input)));
   const settled = useMutation(
     trpc.overlay.settled.mutationOptions({
       onError: (error) => {
@@ -160,6 +174,8 @@ function Connected() {
       nudge={nudge.agent && nudge.id ? { agent: nudge.agent, id: nudge.id } : null}
       onDismissNudge={nudge.dismiss}
       onSeen={onSeen}
+      replies={replies}
+      setKeyboard={setKeyboard}
     />
   );
 }

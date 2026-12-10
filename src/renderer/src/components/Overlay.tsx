@@ -29,6 +29,7 @@ import { ChatView } from "@/components/ChatView";
 import { Pill } from "@/components/Pill";
 import { Nudge } from "@/components/Nudge";
 import { PlacementSettings } from "@/components/PlacementSettings";
+import type { ReplyStore } from "@/lib/replies";
 import { useClickThrough } from "@/hooks/useClickThrough";
 import { usePrefersReducedMotion } from "@/hooks/usePrefersReducedMotion";
 import { PULSE, shouldPulse } from "@/lib/nudge";
@@ -100,6 +101,8 @@ export function Overlay({
   nudge,
   onDismissNudge,
   onSeen,
+  replies,
+  setKeyboard,
 }: {
   view: AgentsView;
   layout: Layout;
@@ -121,6 +124,8 @@ export function Overlay({
   nudge: { agent: AgentRow; id: string } | null;
   onDismissNudge: () => void;
   onSeen: (agent: AgentRow) => void;
+  replies: ReplyStore;
+  setKeyboard: (take: boolean) => void;
 }) {
   const [mode, setMode] = useState<Mode>("pill");
   const reduceMotion = usePrefersReducedMotion();
@@ -182,6 +187,19 @@ export function Overlay({
 
   const modeRef = useRef(mode);
   modeRef.current = mode;
+
+  const keyboardHeld = useRef(false);
+  const setKeyboardRef = useRef(setKeyboard);
+  setKeyboardRef.current = setKeyboard;
+  const holdKeyboard = useCallback((take: boolean) => {
+    keyboardHeld.current = take;
+    setKeyboardRef.current(take);
+  }, []);
+
+  useEffect(() => {
+    if (mode !== "pill" || !keyboardHeld.current) return;
+    holdKeyboard(false);
+  }, [mode, holdKeyboard]);
 
   function change(next: Mode) {
     const wasTaking = takesKeyboard(modeRef.current);
@@ -475,6 +493,8 @@ export function Overlay({
                           onBack={backToList}
                           onOpen={onOpen}
                           onLink={onLink}
+                          replies={replies}
+                          keyboard={holdKeyboard}
                         />
                       )}
                       {mode === "nudge" && nudge && (
@@ -484,6 +504,9 @@ export function Overlay({
                           now={now}
                           onShow={() => showInList(nudge.agent)}
                           onDismiss={dismissNudge}
+                          replies={replies}
+                          keyboard={holdKeyboard}
+                          onOpen={onOpen}
                         />
                       )}
                       {mode === "pill" && (

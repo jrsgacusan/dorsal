@@ -20,6 +20,7 @@ import {
   OPEN_SPRING,
   RELOCATE_DEADLINE_MS,
 } from "../../../shared/motion";
+import { createReplyStore } from "@/lib/replies";
 import { Overlay } from "./Overlay";
 
 const shapeTransitions = vi.hoisted(() => [] as unknown[]);
@@ -82,6 +83,8 @@ const BASE = {
   nudge: null,
   onDismissNudge: () => undefined,
   onSeen: () => undefined,
+  replies: createReplyStore(async () => ({ ok: true as const })),
+  setKeyboard: () => undefined,
 };
 const TAB: Layout = { anchor: "menu-bar", shape: "tab", maxHeight: 600, notch: null };
 const NOTCH: Layout = {
@@ -118,6 +121,7 @@ const view: AgentsView = {
       updatedAt: null,
       terminal: null,
       sessionId: null,
+      menu: false,
     },
   ],
   at: 0,
@@ -691,6 +695,7 @@ describe("Overlay", () => {
             updatedAt: null,
             terminal: "term_k",
             sessionId: "session-k",
+            menu: false,
           },
         ],
         at: 0,
@@ -726,6 +731,27 @@ describe("Overlay", () => {
       fireEvent.click(screen.getByRole("listitem"));
       return utils;
     }
+
+    it("the chat view gets a reply box for its agent", async () => {
+      await openChat();
+      expect(screen.getByRole("textbox", { name: "Reply to checkout fix" })).not.toBeNull();
+    });
+
+    it("a draft survives going back to the list and into the chat again", async () => {
+      const replies = createReplyStore(async () => ({ ok: true as const }));
+      await openChat({ replies });
+      fireEvent.change(screen.getByRole("textbox", { name: "Reply to checkout fix" }), {
+        target: { value: "round on the total" },
+      });
+      fireEvent.click(screen.getByRole("button", { name: "Back to all agents" }));
+      await waitFor(() =>
+        expect(screen.queryByRole("region", { name: "Chat with checkout fix" })).toBeNull(),
+      );
+      await waitFor(() => expect(screen.getByRole("listitem")).not.toBeNull());
+      fireEvent.click(screen.getByRole("listitem"));
+      const field = await screen.findByRole("textbox", { name: "Reply to checkout fix" });
+      expect((field as HTMLTextAreaElement).value).toBe("round on the total");
+    });
 
     it("opening a row shows the chat and reports the session", async () => {
       const onChatOpen = vi.fn();
@@ -845,6 +871,7 @@ describe("Overlay", () => {
       updatedAt: 1000,
       terminal: "term_q",
       sessionId: null,
+      menu: false,
     };
     const askingView: AgentsView = { status: "ready", agents: [asking], at: 5000 };
     const nudge = { agent: asking, id: "q:1000" };
@@ -859,6 +886,55 @@ describe("Overlay", () => {
       nudged();
       await waitFor(() => expect(nudgeRegion()).not.toBeNull());
       expect(screen.getByText("Which migration should I keep?")).not.toBeNull();
+    });
+
+    it("the nudge gets a reply box for its agent", async () => {
+      const replies = createReplyStore(async () => ({ ok: true as const }));
+      nudged({ replies });
+      await waitFor(() => expect(nudgeRegion()).not.toBeNull());
+      const field = screen.getByRole("textbox", { name: "Reply to checkout fix" });
+      fireEvent.change(field, { target: { value: "keep the new one" } });
+      expect(replies.get("q").draft).toBe("keep the new one");
+    });
+
+    it("leaving the nudge with the keyboard held releases it", async () => {
+      const setKeyboard = vi.fn();
+      nudged({ setKeyboard });
+      await waitFor(() => expect(nudgeRegion()).not.toBeNull());
+      fireEvent.pointerDown(screen.getByRole("textbox", { name: "Reply to checkout fix" }));
+      expect(setKeyboard).toHaveBeenLastCalledWith(true);
+      fireEvent.click(screen.getByRole("button", { name: "Dismiss" }));
+      await waitFor(() => expect(nudgeRegion()).toBeNull());
+      expect(setKeyboard).toHaveBeenLastCalledWith(false);
+      expect(setKeyboard).toHaveBeenCalledTimes(2);
+    });
+
+    it("the nudge going away with the keyboard held releases it", async () => {
+      const setKeyboard = vi.fn();
+      const { rerender } = nudged({ setKeyboard });
+      await waitFor(() => expect(nudgeRegion()).not.toBeNull());
+      fireEvent.pointerDown(screen.getByRole("textbox", { name: "Reply to checkout fix" }));
+      rerender(
+        <Overlay
+          {...BASE}
+          layout={TAB}
+          view={askingView}
+          setExpanded={() => undefined}
+          setKeyboard={setKeyboard}
+          nudge={null}
+        />,
+      );
+      await waitFor(() => expect(nudgeRegion()).toBeNull());
+      expect(setKeyboard).toHaveBeenLastCalledWith(false);
+    });
+
+    it("does not release a keyboard it never took", async () => {
+      const setKeyboard = vi.fn();
+      nudged({ setKeyboard });
+      await waitFor(() => expect(nudgeRegion()).not.toBeNull());
+      fireEvent.click(screen.getByRole("button", { name: "Dismiss" }));
+      await waitFor(() => expect(nudgeRegion()).toBeNull());
+      expect(setKeyboard).not.toHaveBeenCalled();
     });
 
     it("shows the nudge with no pulse when Reduce Motion is on", async () => {

@@ -49,6 +49,7 @@ export function toAgentRows(ps: PsResult): AgentRow[] {
         updatedAt: agent.updatedAt ?? agent.stateStartedAt ?? null,
         terminal: agent.address?.startsWith("term_") ? agent.address : null,
         sessionId: firstText(agent.orcaSessionId) ?? null,
+        menu: agent.agentWait !== null && agent.agentWait !== undefined,
       });
     }
   }
