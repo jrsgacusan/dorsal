@@ -12,6 +12,8 @@ export type TrayMenuInput = {
   chooseShortcut: (accelerator: string) => void;
   quit: () => void;
   openPlacement: () => void;
+  openAtLogin: boolean;
+  toggleOpenAtLogin: () => void;
 };
 
 export type TrayDeps = {
@@ -20,6 +22,7 @@ export type TrayDeps = {
   chooseShortcut: (accelerator: string) => void;
   quit: () => void;
   openPlacement: () => void;
+  login: { enabled(): boolean; set(next: boolean): void };
 };
 
 function shortcutNotices(input: TrayMenuInput): MenuItemConstructorOptions[] {
@@ -56,6 +59,12 @@ export function trayMenuTemplate(input: TrayMenuInput): MenuItemConstructorOptio
       ],
     },
     { label: "Placement…", click: input.openPlacement },
+    {
+      type: "checkbox",
+      label: "Open at Login",
+      checked: input.openAtLogin,
+      click: input.toggleOpenAtLogin,
+    },
     { type: "separator" },
     { label: "Quit Dorsal", click: input.quit },
   ];
@@ -83,6 +92,11 @@ export function createTray(deps: TrayDeps): Tray & { refresh(): void } {
           chooseShortcut: deps.chooseShortcut,
           quit: deps.quit,
           openPlacement: deps.openPlacement,
+          openAtLogin: deps.login.enabled(),
+          toggleOpenAtLogin: () => {
+            deps.login.set(!deps.login.enabled());
+            refresh();
+          },
         }),
       ),
     );
