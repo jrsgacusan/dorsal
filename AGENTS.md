@@ -5,7 +5,7 @@ Always-on-top macOS overlay (Electron) that shows what Orca's coding agents are 
 ## Rules
 
 - No code comments of any kind, including lint or type suppression directives. The linter enforces this.
-- Do not add Markdown files. This file is the only one; specs, plans and research go in GitHub issues.
+- Add a Markdown file only when people need it to use or work on Dorsal, such as this file or README.md. Specs, plans, research and notes go in GitHub issues.
 - When an agent makes a mistake, turn it into a lint rule with a test instead of writing guidance.
 - Use established, modern libraries before writing our own UI, state or Electron plumbing.
 - Orca CLI calls live in one module and never use launch, create, rm, hooks or plugin install.
