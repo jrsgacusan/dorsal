@@ -54,4 +54,16 @@ describe("ScrollArea", () => {
     expect(className).toContain("data-hovering:opacity-100");
     expect(className).toContain("data-scrolling:opacity-100");
   });
+
+  it("keeps its content as wide as the viewport for a long unbroken line", () => {
+    const line = "x".repeat(2000);
+    render(
+      <ScrollArea>
+        <p>{line}</p>
+      </ScrollArea>,
+    );
+    const content = screen.getByText(line).parentElement;
+    expect(content?.getAttribute("role")).toBe("presentation");
+    expect(content?.style.minWidth).toBe("0");
+  });
 });
