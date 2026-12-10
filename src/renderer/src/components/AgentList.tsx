@@ -1,4 +1,4 @@
-import { ArrowUpRight, ChevronUp, Copy, MessageCircle, Pencil, Settings2, X } from "lucide-react";
+import { ArrowUpRight, ChevronUp, Settings2 } from "lucide-react";
 import { LayoutGroup, motion } from "motion/react";
 import {
   memo,
@@ -145,43 +145,6 @@ function sameRow(previous: RowProps, next: RowProps): boolean {
   );
 }
 
-function CopyTitle({ title }: { title: string }) {
-  const [feedback, setFeedback] = useState("");
-
-  useEffect(() => {
-    if (!feedback) return;
-    const timer = setTimeout(() => setFeedback(""), 2000);
-    return () => clearTimeout(timer);
-  }, [feedback]);
-
-  async function copy() {
-    try {
-      await navigator.clipboard.writeText(title);
-      setFeedback("Title copied");
-    } catch {
-      setFeedback("Copy failed");
-    }
-  }
-
-  return (
-    <>
-      <Button
-        variant="ghost"
-        size="xs"
-        aria-label={`Copy title: ${title}`}
-        onClick={() => void copy()}
-        className={ACTION_BUTTON}
-      >
-        <Copy aria-hidden="true" />
-        {feedback || "Copy title"}
-      </Button>
-      <span role="status" className="sr-only">
-        {feedback}
-      </span>
-    </>
-  );
-}
-
 const Row = memo(function Row({
   agent,
   time,
@@ -318,7 +281,7 @@ const Row = memo(function Row({
     if (editing) return;
     if (
       event.target instanceof Element &&
-      event.target.closest("button, input, [data-close-confirm]")
+      event.target.closest("button, input, [data-close-confirm], [data-row-actions]")
     ) {
       return;
     }
@@ -360,7 +323,6 @@ const Row = memo(function Row({
   const done = agent.state === "done";
   const limited = agent.state === "rate-limited";
   const message = limited ? agent.rateLimit?.message : preview;
-  const chatAction = limited ? "View chat" : "Chat";
   const kind = markKind(agent.state, agent.failed);
   const bright = agent.state !== "done";
   const confirming = Boolean(terminal) && (step === "confirm" || step === "closing");
@@ -460,58 +422,41 @@ const Row = memo(function Row({
                   </Button>
                 </div>
               ) : (
-                <div className={`col-start-1 row-start-1 ${ROW_ACTIONS}`}>
-                  {terminal && onStartRename && (
-                    <Button
-                      variant="ghost"
-                      size="icon-xs"
-                      aria-label={`Rename session: ${agent.title}`}
-                      onClick={startRename}
-                      className="bg-quiet text-text-1 hover:bg-quiet-hover aria-disabled:text-text-3"
-                    >
-                      <Pencil aria-hidden="true" />
-                    </Button>
-                  )}
-                  {openTarget && (
-                    <Button
-                      variant="ghost"
-                      size="xs"
-                      focusableWhenDisabled
-                      disabled={opening.pending}
-                      aria-busy={opening.pending || undefined}
-                      aria-label={`Open in Orca: ${agent.title}`}
-                      onClick={() => void open()}
-                      className={ACTION_BUTTON}
-                    >
-                      <ArrowUpRight aria-hidden="true" />
-                      Open in Orca
-                    </Button>
-                  )}
-                  {terminal ? (
-                    <Button
-                      ref={closeButtonRef}
-                      variant="ghost"
-                      size="icon-xs"
-                      aria-label={`Close agent: ${agent.title}`}
-                      onClick={() => setClosing({ step: "confirm" })}
-                      className="bg-quiet text-text-1 hover:bg-quiet-hover aria-disabled:text-text-3"
-                    >
-                      <X aria-hidden="true" />
-                    </Button>
-                  ) : agent.sessionId ? (
-                    <Button
-                      variant="ghost"
-                      size="xs"
-                      aria-label={`${chatAction}: ${agent.title}`}
-                      onClick={visitRow}
-                      className={ACTION_BUTTON}
-                    >
-                      <MessageCircle aria-hidden="true" />
-                      {chatAction}
-                    </Button>
-                  ) : (
-                    <CopyTitle key={agent.title} title={agent.title} />
-                  )}
+                <div data-row-actions="" className={`col-start-1 row-start-1 ${ROW_ACTIONS}`}>
+                  <Button
+                    variant="ghost"
+                    size="xs"
+                    disabled={!terminal || !onStartRename}
+                    aria-label={`Edit title: ${agent.title}`}
+                    onClick={startRename}
+                    className={ACTION_BUTTON}
+                  >
+                    Edit
+                  </Button>
+                  <Button
+                    variant="ghost"
+                    size="xs"
+                    focusableWhenDisabled={opening.pending && Boolean(openTarget)}
+                    disabled={!openTarget || opening.pending}
+                    aria-busy={opening.pending || undefined}
+                    aria-label={`Open in Orca: ${agent.title}`}
+                    onClick={() => void open()}
+                    className={ACTION_BUTTON}
+                  >
+                    <ArrowUpRight aria-hidden="true" />
+                    Open in Orca
+                  </Button>
+                  <Button
+                    ref={closeButtonRef}
+                    variant="ghost"
+                    size="xs"
+                    disabled={!terminal}
+                    aria-label={`Close agent: ${agent.title}`}
+                    onClick={() => setClosing({ step: "confirm" })}
+                    className={ACTION_BUTTON}
+                  >
+                    Close
+                  </Button>
                 </div>
               ))}
           </div>

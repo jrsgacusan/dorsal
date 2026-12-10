@@ -805,6 +805,7 @@ describe("AgentList", () => {
         onSeen={noSeen}
         onOpen={noOpen}
         onClose={noClose}
+        onRename={noOpen}
         onChat={noChat}
         layout={TAB}
         view={mixed}
@@ -820,6 +821,7 @@ describe("AgentList", () => {
       screen.getByRole("button", { name: "Collapse to the tab" }),
       ...items.flatMap((item) => [
         item,
+        within(item).getByRole("button", { name: /^Edit title:/ }),
         within(item).getByRole("button", { name: /^Open in Orca/ }),
         within(item).getByRole("button", { name: /^Close agent:/ }),
       ]),
@@ -1018,7 +1020,7 @@ describe("AgentList", () => {
         description: rateLimit.message,
       });
       expect(item.querySelector('[data-mark="rate-limited"]')).not.toBeNull();
-      expect(within(item).getByRole("button", { name: "View chat: title limited" })).not.toBeNull();
+      expect(within(item).queryByRole("button", { name: /chat/i })).toBeNull();
       expect(item.querySelector('[data-slot="shine"]')?.textContent).toBe(rateLimit.message);
       expect(
         item.querySelector('[data-slot="shine"]')?.classList.contains("group-hover:block"),
@@ -1287,7 +1289,7 @@ describe("AgentList", () => {
       expect(screen.queryByRole("button", { name: "Retry" })).toBeNull();
     });
 
-    it("switches between chat and terminal actions on the same row as handles change", () => {
+    it("keeps the controls mounted and updates availability as Orca supplies or drops a target", () => {
       const agent = row({ key: "a", state: "working", terminal: null });
       const props = {
         onSeen: noSeen,
@@ -1297,18 +1299,26 @@ describe("AgentList", () => {
         onOpen: noOpen,
         onClose: noClose,
         onChat: noChat,
+        onRename: noOpen,
       };
       const { rerender } = render(<AgentList {...props} view={ready(agent)} />);
       const item = screen.getByRole("listitem");
-      expect(within(item).getByRole("button", { name: "Chat: title a" })).not.toBeNull();
+      const buttons = within(item).getAllByRole("button");
+      const disabled = () =>
+        buttons.map((button) => button.matches(':disabled, [aria-disabled="true"]'));
+      expect(disabled()).toEqual([true, true, true]);
+      rerender(
+        <AgentList
+          {...props}
+          view={ready({ ...agent, openPane: { worktreeId: "wt", paneKey: "tab:leaf" } })}
+        />,
+      );
+      expect(disabled()).toEqual([true, false, true]);
       rerender(<AgentList {...props} view={ready({ ...agent, terminal: "term_a" })} />);
-      expect(screen.getByRole("listitem")).toBe(item);
-      expect(within(item).getByRole("button", { name: "Open in Orca: title a" })).not.toBeNull();
-      expect(within(item).queryByRole("button", { name: "Chat: title a" })).toBeNull();
+      expect(disabled()).toEqual([false, false, false]);
       rerender(<AgentList {...props} view={ready(agent)} />);
-      expect(within(item).getByRole("button", { name: "Chat: title a" })).not.toBeNull();
-      rerender(<AgentList {...props} view={ready({ ...agent, sessionId: null })} />);
-      expect(within(item).getByRole("button", { name: "Copy title: title a" })).not.toBeNull();
+      expect(disabled()).toEqual([true, true, true]);
+      expect(within(item).getAllByRole("button")).toEqual(buttons);
     });
     it("marks the action busy while opening", () => {
       renderRow(one, () => new Promise<never>(() => undefined));
@@ -1366,7 +1376,7 @@ describe("AgentList", () => {
 
     const one = row({ key: "a", state: "working" });
 
-    it("opens a pane by row key and preserves keyboard access to chat without terminal actions", async () => {
+    it("opens the exact pane and keeps chat accessible from the row", async () => {
       const agent = { ...one, terminal: null, openPane: { worktreeId: "wt", paneKey: "pane" } };
       const onOpen = vi.fn(noOpen);
       const onChat = vi.fn();
@@ -1376,59 +1386,34 @@ describe("AgentList", () => {
       });
       expect(onOpen).toHaveBeenCalledWith("a");
       expect(onChat).not.toHaveBeenCalled();
-      expect(screen.getByRole("button", { name: "Chat: title a" })).not.toBeNull();
-      expect(screen.queryByRole("button", { name: /Close agent/ })).toBeNull();
-      expect(screen.queryByRole("button", { name: /Rename session/ })).toBeNull();
+      expect(screen.getByRole("button", { name: /Edit title/ }).matches(":disabled")).toBe(true);
+      expect(screen.getByRole("button", { name: /Close agent/ }).matches(":disabled")).toBe(true);
       fireEvent.keyDown(screen.getByRole("listitem"), { key: "Enter" });
       expect(onChat).toHaveBeenCalledWith("a");
     });
 
-    it("keeps Copy title alongside Open in Orca for a pane without a chat session", () => {
-      renderChatRow({
-        ...one,
-        sessionId: null,
-        terminal: null,
-        openPane: { worktreeId: "wt", paneKey: "pane" },
-      });
-      expect(screen.getByRole("button", { name: "Copy title: title a" })).not.toBeNull();
-      expect(screen.getByRole("button", { name: "Open in Orca: title a" })).not.toBeNull();
-    });
-
-    it("opens a session-only row's chat and marks it seen once from the button", () => {
+    it("keeps disabled controls inert without swallowing a click on the row itself", () => {
       const agent = { ...one, terminal: null };
-      const onChat = vi.fn();
-      const onSeen = vi.fn();
-      renderChatRow(agent, { onChat, onSeen });
-      const chat = screen.getByRole("button", { name: "Chat: title a" });
-      chat.focus();
-      fireEvent.keyDown(chat, { key: "Enter" });
-      fireEvent.click(chat);
+      const onSeen = vi.fn(),
+        onChat = vi.fn(),
+        onOpen = vi.fn(noOpen),
+        onRename = vi.fn(noOpen);
+      renderChatRow(agent, { onChat, onSeen, onOpen, onRename });
+      const item = screen.getByRole("listitem");
+      const buttons = within(item).getAllByRole("button");
+      for (const button of buttons) fireEvent.click(button);
+      const strip = item.querySelector("[data-row-actions]");
+      if (!strip) throw new Error("missing row actions");
+      fireEvent.click(strip);
+      expect(onChat).not.toHaveBeenCalled();
+      expect(onSeen).not.toHaveBeenCalled();
+      expect(onOpen).not.toHaveBeenCalled();
+      expect(screen.queryByText(/Close agent\?/)).toBeNull();
+      expect(screen.queryByLabelText("Session title")).toBeNull();
+      fireEvent.click(item);
       expect(onChat.mock.calls).toEqual([[agent.key]]);
       expect(onSeen.mock.calls).toEqual([[agent]]);
     });
-
-    it("copies a handleless row's title and announces success or failure without opening chat", async () => {
-      const write = vi
-        .spyOn(navigator.clipboard, "writeText")
-        .mockRejectedValueOnce(new Error("Clipboard unavailable"))
-        .mockResolvedValueOnce(undefined);
-      try {
-        const onSeen = vi.fn();
-        const onChat = vi.fn();
-        renderChatRow({ ...one, terminal: null, sessionId: null }, { onSeen, onChat });
-        const button = screen.getByRole("button", { name: "Copy title: title a" });
-        fireEvent.click(button);
-        await waitFor(() => expect(screen.getByRole("status").textContent).toBe("Copy failed"));
-        fireEvent.click(button);
-        await waitFor(() => expect(screen.getByRole("status").textContent).toBe("Title copied"));
-        expect(write.mock.calls).toEqual([[one.title], [one.title]]);
-        expect(onChat).not.toHaveBeenCalled();
-        expect(onSeen).not.toHaveBeenCalled();
-      } finally {
-        write.mockRestore();
-      }
-    });
-
     it("clicking a row opens its chat", () => {
       const onChat = vi.fn();
       renderChatRow(one, { onChat });
@@ -1526,7 +1511,7 @@ describe("AgentList", () => {
 
     it("the pencil opens a field with the title selected", () => {
       renderList();
-      fireEvent.click(screen.getByRole("button", { name: "Rename session: title a" }));
+      fireEvent.click(screen.getByRole("button", { name: "Edit title: title a" }));
       const input = screen.getByLabelText("Session title") as HTMLInputElement;
       expect(input.value).toBe("title a");
       expect(document.activeElement).toBe(input);
@@ -1560,7 +1545,7 @@ describe("AgentList", () => {
 
     it("Escape in the field does not collapse the list", () => {
       const { onCollapse } = renderList();
-      fireEvent.click(screen.getByRole("button", { name: "Rename session: title a" }));
+      fireEvent.click(screen.getByRole("button", { name: "Edit title: title a" }));
       fireEvent.keyDown(screen.getByLabelText("Session title"), { key: "Escape" });
       expect(onCollapse).not.toHaveBeenCalled();
       expect(screen.queryByLabelText("Session title")).toBeNull();
@@ -1568,7 +1553,7 @@ describe("AgentList", () => {
 
     it("clicking inside the field does not open the chat", () => {
       const { onChat } = renderList();
-      fireEvent.click(screen.getByRole("button", { name: "Rename session: title a" }));
+      fireEvent.click(screen.getByRole("button", { name: "Edit title: title a" }));
       fireEvent.click(screen.getByLabelText("Session title"));
       fireEvent.click(screen.getByText("Leave it empty to go back to Orca's automatic title."));
       expect(onChat).not.toHaveBeenCalled();
@@ -1576,7 +1561,7 @@ describe("AgentList", () => {
 
     it("Enter calls onRename with the key and the new title", async () => {
       const { onRename, keyboard } = renderList();
-      fireEvent.click(screen.getByRole("button", { name: "Rename session: title a" }));
+      fireEvent.click(screen.getByRole("button", { name: "Edit title: title a" }));
       const input = screen.getByLabelText("Session title");
       fireEvent.change(input, { target: { value: "New" } });
       fireEvent.keyDown(input, { key: "Enter" });
@@ -1605,7 +1590,7 @@ describe("AgentList", () => {
       const { rerender } = render(
         <AgentList {...props} view={ready(row({ key: "a", state: "working" }))} />,
       );
-      fireEvent.click(screen.getByRole("button", { name: "Rename session: title a" }));
+      fireEvent.click(screen.getByRole("button", { name: "Edit title: title a" }));
       fireEvent.change(screen.getByLabelText("Session title"), { target: { value: "Half typed" } });
       rerender(<AgentList {...props} view={ready(row({ key: "a", state: "done" }))} />);
       const input = screen.getByLabelText("Session title") as HTMLInputElement;
@@ -1623,7 +1608,7 @@ describe("AgentList", () => {
       const { rerender } = render(
         <AgentList {...props} view={ready(row({ key: "a", state: "working" }))} />,
       );
-      fireEvent.click(screen.getByRole("button", { name: "Rename session: title a" }));
+      fireEvent.click(screen.getByRole("button", { name: "Edit title: title a" }));
       rerender(<AgentList {...props} view={ready(row({ key: "a", state: "done" }))} />);
       fireEvent.keyDown(screen.getByLabelText("Session title"), { key: "Escape" });
       expect(onCollapse).not.toHaveBeenCalled();
@@ -1637,7 +1622,7 @@ describe("AgentList", () => {
       const { rerender } = render(
         <AgentList {...props} view={ready(row({ key: "a", state: "working" }))} />,
       );
-      fireEvent.click(screen.getByRole("button", { name: "Rename session: title a" }));
+      fireEvent.click(screen.getByRole("button", { name: "Edit title: title a" }));
       expect(keyboard).toHaveBeenLastCalledWith(true);
       rerender(<AgentList {...props} view={ready(row({ key: "a", state: "done" }))} />);
       expect(keyboard).toHaveBeenLastCalledWith(true);
@@ -1653,14 +1638,14 @@ describe("AgentList", () => {
           view={ready(row({ key: "a", state: "working" }), row({ key: "b", state: "working" }))}
         />,
       );
-      fireEvent.click(screen.getByRole("button", { name: "Rename session: title a" }));
+      fireEvent.click(screen.getByRole("button", { name: "Edit title: title a" }));
       expect(keyboard).toHaveBeenLastCalledWith(true);
       rerender(<AgentList {...props} view={ready(row({ key: "b", state: "working" }))} />);
       expect(screen.queryByLabelText("Session title")).toBeNull();
       expect(keyboard).toHaveBeenLastCalledWith(false);
     });
 
-    it("omits the rename action when the row has no terminal", () => {
+    it("disables Edit when the row has no terminal", () => {
       render(
         <AgentList
           onSeen={noSeen}
@@ -1674,7 +1659,9 @@ describe("AgentList", () => {
           onRename={async () => ({ ok: true })}
         />,
       );
-      expect(screen.queryByRole("button", { name: "Rename session: title a" })).toBeNull();
+      expect(screen.getByRole("button", { name: "Edit title: title a" }).matches(":disabled")).toBe(
+        true,
+      );
     });
   });
 
@@ -1811,9 +1798,9 @@ describe("AgentList", () => {
       expect(screen.queryByText(/Close agent\?/)).not.toBeNull();
     });
 
-    it("omits close for a row with no terminal", () => {
+    it("disables Close for a row with no terminal", () => {
       renderRow(row({ key: "a", state: "working", terminal: null }));
-      expect(screen.queryByRole("button", closeName)).toBeNull();
+      expect(screen.getByRole("button", closeName).matches(":disabled")).toBe(true);
     });
 
     it("works by keyboard", () => {
@@ -1993,13 +1980,19 @@ describe("row interactions across agent states", () => {
     );
   }
 
-  it.each(["needs-you", "your-turn", "working", "done"] as const)(
-    "highlights every %s row and shows its available actions on the right for hover and focus",
+  it.each(["needs-you", "your-turn", "working", "rate-limited", "done"] as const)(
+    "shows exactly Edit, Open in Orca and Close on every %s row for hover and focus",
     (state) => {
       const rows = [
         row({ key: "both", state }),
         row({ key: "terminal", state, sessionId: null }),
         row({ key: "session", state, terminal: null }),
+        row({
+          key: "pane",
+          state,
+          terminal: null,
+          openPane: { worktreeId: "wt", paneKey: "tab:leaf" },
+        }),
         row({ key: "neither", state, terminal: null, sessionId: null }),
       ];
       renderList(...rows);
@@ -2008,12 +2001,17 @@ describe("row interactions across agent states", () => {
         expect(item.classList.contains("hover:bg-row-hover")).toBe(true);
         expect(item.classList.contains("focus-within:bg-row-hover")).toBe(true);
         const actions = within(item).getAllByRole("button");
-        const names = agent.terminal
-          ? ["Rename session", "Open in Orca", "Close agent"]
-          : [agent.sessionId ? "Chat" : "Copy title"];
+        expect(actions.map((button) => button.textContent?.trim())).toEqual([
+          "Edit",
+          "Open in Orca",
+          "Close",
+        ]);
         expect(actions.map((button) => button.getAttribute("aria-label"))).toEqual(
-          names.map((name) => `${name}: ${agent.title}`),
+          ["Edit title", "Open in Orca", "Close agent"].map((name) => `${name}: ${agent.title}`),
         );
+        expect(
+          actions.map((button) => button.matches(':disabled, [aria-disabled="true"]')),
+        ).toEqual([!agent.terminal, !agent.terminal && !agent.openPane, !agent.terminal]);
         const time = within(item).getByText("4m");
         const controls = actions[0]?.parentElement;
         expect(controls?.parentElement).toBe(time.parentElement);
