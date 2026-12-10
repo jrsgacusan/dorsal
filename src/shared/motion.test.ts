@@ -1,3 +1,5 @@
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import {
   CLOSE_MS,
@@ -89,5 +91,12 @@ describe("loop settings", () => {
     expect(STATE_POP.bounce).toBeGreaterThan(0);
     expect(STATE_POP.bounce).toBeLessThan(0.3);
     expect(STATE_POPOUT.duration).toBeLessThan(STATE_POP.visualDuration);
+  });
+
+  it("sets every loop variable loops.css reads", () => {
+    const css = readFileSync(join(import.meta.dirname, "../renderer/src/loops.css"), "utf8");
+    const names = new Set([...css.matchAll(/var\((--loop-[a-z-]+)/g)].map((match) => match[1]));
+    expect(names.size).toBeGreaterThan(0);
+    for (const name of names) expect(Object.keys(LOOP_VARS)).toContain(name);
   });
 });
