@@ -1,7 +1,10 @@
-import { skipToken } from "@tanstack/react-query";
+import { QueryClient, skipToken } from "@tanstack/react-query";
 import { act, cleanup, renderHook } from "@testing-library/react";
+import { createTRPCClient } from "@trpc/client";
+import { createTRPCOptionsProxy } from "@trpc/tanstack-react-query";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { AgentRow, MenuView } from "../../../shared/agents";
+import type { AppRouter } from "../../../main/ipc/router";
 import { keepForAgent, useMenu } from "./useMenu";
 
 const state = vi.hoisted(() => ({
@@ -154,6 +157,11 @@ describe("useMenu", () => {
 });
 
 describe("keepForAgent", () => {
+  const realKey = createTRPCOptionsProxy<AppRouter>({
+    client: createTRPCClient<AppRouter>({ links: [] }),
+    queryClient: new QueryClient(),
+  }).agents.menu.queryOptions({ key: "term_a", at: 41 }).queryKey;
+
   const previousQuery = (key: string) => ({
     queryKey: [["agents", "menu"], { input: { key, at: 41 }, type: "query" }],
   });
@@ -164,6 +172,14 @@ describe("keepForAgent", () => {
 
   it("drops the last menu when the agent changes", () => {
     expect(keepForAgent("term_a")(READY, previousQuery("term_b"))).toBeUndefined();
+  });
+
+  it("keeps the last menu for the key tRPC builds", () => {
+    expect(keepForAgent("term_a")(READY, { queryKey: realKey })).toBe(READY);
+  });
+
+  it("drops the last menu for another agent's real key", () => {
+    expect(keepForAgent("term_b")(READY, { queryKey: realKey })).toBeUndefined();
   });
 
   it("has no placeholder without a previous query", () => {
