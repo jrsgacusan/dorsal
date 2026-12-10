@@ -99,7 +99,9 @@ function isAllowlisted(elements: ReadonlyArray<ESTree.Node | null>): boolean {
   if (first === "status") return true;
   if (first === "worktree") return second === "ps";
   if (first === "agent") return second === "list" || second === "read";
-  if (first === "terminal") return second === "switch" || second === "send" || second === "read";
+  if (first === "terminal") return (
+      second === "switch" || second === "send" || second === "read" || second === "rename"
+    );
   return false;
 }
 
@@ -116,7 +118,7 @@ export const orcaCommandBoundary = defineRule({
         "Only the Orca module and the system module may import child_process.",
       deepImport: "Import the Orca module through its index, not a file inside it.",
       notAllowlisted:
-        "Only the read commands status, worktree ps, agent list and agent read, and terminal read, terminal switch and terminal send, are allowed in the Orca module.",
+        "Only the read commands status, worktree ps, agent list and agent read, and terminal read, terminal switch, terminal send and terminal rename, are allowed in the Orca module.",
       bannedVerb: "The Orca module never uses launch, create, rm, hooks or install.",
       markRead: "Dorsal never changes Orca's own unread flag.",
     },

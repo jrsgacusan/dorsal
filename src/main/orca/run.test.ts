@@ -554,3 +554,54 @@ describe("menu terminal calls", () => {
     });
   });
 });
+
+describe("renameTerminal", () => {
+  const renamed =
+    '{"ok":true,"result":{"rename":{"handle":"term_a","tabId":"t","title":"New"}}}';
+
+  it("sends terminal rename with the handle, title and json", async () => {
+    const exec = queueExec([{ stdout: renamed }]);
+    const runner = createOrcaRunner({ execFile: exec.execFile, findBinary: () => "/bin/orca" });
+    expect(await runner.renameTerminal("term_a", "New")).toEqual({ ok: true });
+    expect(exec.calls[0]?.args).toEqual([
+      "terminal",
+      "rename",
+      "--terminal",
+      "term_a",
+      "--title",
+      "New",
+      "--json",
+    ]);
+  });
+
+  it("passes an empty title to reset", async () => {
+    const stdout = '{"ok":true,"result":{"rename":{"handle":"term_a","tabId":"t","title":null}}}';
+    const exec = queueExec([{ stdout }]);
+    const runner = createOrcaRunner({ execFile: exec.execFile, findBinary: () => "/bin/orca" });
+    expect(await runner.renameTerminal("term_a", "")).toEqual({ ok: true });
+    expect(exec.calls[0]?.args).toContain("");
+    expect(exec.calls[0]?.args.slice(-3)).toEqual(["--title", "", "--json"]);
+  });
+
+  it("returns Orca's error", async () => {
+    vi.spyOn(console, "error").mockImplementation(() => undefined);
+    const stdout = '{"ok":false,"error":{"message":"Terminal not found"}}';
+    const exec = queueExec([{ stdout }]);
+    const runner = createOrcaRunner({ execFile: exec.execFile, findBinary: () => "/bin/orca" });
+    expect(await runner.renameTerminal("term_a", "New")).toEqual({
+      ok: false,
+      kind: "orca",
+      message: "Terminal not found",
+    });
+  });
+
+  it("reports a missing CLI without running anything", async () => {
+    const exec = queueExec([{ stdout: renamed }]);
+    const runner = createOrcaRunner({ execFile: exec.execFile, findBinary: () => undefined });
+    expect(await runner.renameTerminal("term_a", "New")).toMatchObject({
+      ok: false,
+      kind: "not-installed",
+    });
+    expect(exec.calls).toHaveLength(0);
+  });
+});

@@ -82,6 +82,10 @@ export const MenuSendResultSchema = z.looseObject({
   accepted: z.boolean().nullable().optional(),
 });
 
+export const RenameResultSchema = z.looseObject({
+  rename: z.looseObject({ handle: text, title: text }).nullable().optional(),
+});
+
 export const EnvelopeSchema = z.looseObject({
   ok: z.boolean(),
   result: z.unknown().optional(),
