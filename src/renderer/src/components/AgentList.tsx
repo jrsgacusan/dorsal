@@ -1,6 +1,15 @@
 import { ArrowUpRight, ChevronUp, Pencil, Settings2, X } from "lucide-react";
 import { LayoutGroup, motion } from "motion/react";
-import { memo, useCallback, useEffect, useId, useLayoutEffect, useRef, useState } from "react";
+import {
+  memo,
+  useCallback,
+  useEffect,
+  useId,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
 import type { KeyboardEvent as ReactKeyboardEvent, MouseEvent } from "react";
 import {
   GROUP_ORDER,
@@ -12,7 +21,14 @@ import {
   type RenameResult,
 } from "../../../shared/agents";
 import type { Layout } from "../../../shared/layout";
-import { FADE_IN, INSTANT, OPEN_SPRING, rowDelay } from "../../../shared/motion";
+import {
+  COLLAPSE_ROW_FADE,
+  FADE_IN,
+  INSTANT,
+  OPEN_SPRING,
+  collapseRowDelay,
+  rowDelay,
+} from "../../../shared/motion";
 import { usePrefersReducedMotion } from "@/hooks/usePrefersReducedMotion";
 import { useRename, type RenameControl } from "@/hooks/useRename";
 import { markKind, StateMark } from "@/components/StateMark";
@@ -20,6 +36,7 @@ import { RenameField } from "@/components/RenameField";
 import { Button } from "@/components/ui/button";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { relativeTime } from "@/lib/relativeTime";
+import { plainText } from "@/lib/plainText";
 import { countStates } from "@/lib/summary";
 
 const FADE =
@@ -54,6 +71,23 @@ export function bodyMaxHeight(layout: Layout): number {
   return Math.max(0, layout.maxHeight - HEADER_HEIGHT - SCROLL_PADDING - SHADOW_ROOM - inset);
 }
 
+function reveal(item: HTMLElement) {
+  const viewport = item.closest('[data-slot="scroll-viewport"]');
+  if (!(viewport instanceof HTMLElement)) return;
+  let top = item.offsetTop;
+  let parent = item.offsetParent;
+  while (parent instanceof HTMLElement && parent !== viewport && viewport.contains(parent)) {
+    top += parent.offsetTop;
+    parent = parent.offsetParent;
+  }
+  if (parent !== viewport) top -= viewport.offsetTop;
+  const bottom = top + item.offsetHeight;
+  if (top < viewport.scrollTop) viewport.scrollTop = top;
+  else if (bottom > viewport.scrollTop + viewport.clientHeight) {
+    viewport.scrollTop = bottom - viewport.clientHeight;
+  }
+}
+
 type CloseState = { step: "idle" | "confirm" | "closing" } | { step: "error"; message: string };
 
 type RowProps = {
@@ -62,6 +96,7 @@ type RowProps = {
   delay: number;
   enter: boolean;
   focused: boolean;
+  leaveDelay: number | null;
   onOpen: (terminal: string) => Promise<OpenResult>;
   onClose: (key: string) => Promise<CloseResult>;
   onChat: (key: string) => void;
@@ -99,7 +134,8 @@ function sameRow(previous: RowProps, next: RowProps): boolean {
     previous.onSeen === next.onSeen &&
     previous.rename === next.rename &&
     previous.onStartRename === next.onStartRename &&
-    previous.focused === next.focused
+    previous.focused === next.focused &&
+    previous.leaveDelay === next.leaveDelay
   );
 }
 
@@ -109,6 +145,7 @@ const Row = memo(function Row({
   delay,
   enter,
   focused,
+  leaveDelay,
   onOpen,
   onClose,
   onChat,
@@ -118,6 +155,7 @@ const Row = memo(function Row({
 }: RowProps) {
   const id = useId();
   const reduceMotion = usePrefersReducedMotion();
+  const preview = useMemo(() => plainText(agent.lastMessage), [agent.lastMessage]);
   const [opening, setOpening] = useState<{ pending: boolean; error: string | null }>({
     pending: false,
     error: null,
@@ -165,8 +203,10 @@ const Row = memo(function Row({
 
   useEffect(() => {
     if (!focused) return;
-    itemRef.current?.focus();
-    itemRef.current?.scrollIntoView?.({ block: "nearest" });
+    const item = itemRef.current;
+    if (item === null) return;
+    item.focus({ preventScroll: true });
+    reveal(item);
   }, [focused]);
 
   useEffect(() => () => clearTimeout(chatTimer.current), []);
@@ -289,12 +329,16 @@ const Row = memo(function Row({
       layout="position"
       transition={reduceMotion ? INSTANT : OPEN_SPRING}
       initial={enter ? entrance : false}
-      animate={{ opacity: 1, y: 0, transition: { ...FADE_IN, delay } }}
+      animate={
+        leaveDelay === null
+          ? { opacity: 1, y: 0, transition: { ...FADE_IN, delay } }
+          : { opacity: 0, transition: { ...COLLAPSE_ROW_FADE, delay: leaveDelay } }
+      }
       tabIndex={0}
       onClick={onClick}
       onKeyDown={onKeyDown}
       aria-labelledby={labelIds.join(" ")}
-      aria-describedby={agent.lastMessage ? `${id}-message` : undefined}
+      aria-describedby={preview ? `${id}-message` : undefined}
       className={`group relative flex gap-2.5 rounded-[10px] px-3 py-2 outline-hidden hover:bg-row-hover focus-visible:bg-row-hover focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-offset-2 focus-visible:outline-focus${step === "closing" ? " opacity-60" : ""}`}
     >
       <StateMark kind={markKind(agent.state, agent.failed)} className="mt-px shrink-0" />
@@ -327,17 +371,15 @@ const Row = memo(function Row({
             {time}
           </span>
         </div>
-        {agent.lastMessage && (
+        {preview && (
           <p
             id={`${id}-message`}
             className={`relative line-clamp-2 text-[12.5px] select-text leading-[17px] ${done ? "text-text-3" : "text-text-2"}`}
           >
-            {agent.lastMessage}
+            {preview}
             {agent.state === "working" && (
               <span aria-hidden="true" data-slot="shine" className="loop-shine select-none">
-                <span className="loop-shine-text line-clamp-2 text-text-1">
-                  {agent.lastMessage}
-                </span>
+                <span className="loop-shine-text line-clamp-2 text-text-1">{preview}</span>
               </span>
             )}
           </p>
@@ -472,6 +514,8 @@ function Group({
   agents,
   now,
   firstIndex,
+  total,
+  leaving,
   stagger,
   focusKey,
   onOpen,
@@ -486,6 +530,8 @@ function Group({
   agents: AgentRow[];
   now: number;
   firstIndex: number;
+  total: number;
+  leaving: boolean;
   stagger: boolean;
   focusKey: string | null;
   onOpen: (terminal: string) => Promise<OpenResult>;
@@ -513,6 +559,7 @@ function Group({
             delay={stagger ? rowDelay(firstIndex + index) : 0}
             enter={stagger}
             focused={agent.key === focusKey}
+            leaveDelay={leaving ? collapseRowDelay(total - 1 - (firstIndex + index), total) : null}
             onOpen={onOpen}
             onClose={onClose}
             onChat={onChat}
@@ -537,6 +584,7 @@ function Message({ heading, detail }: { heading: string; detail?: string }) {
 
 function Body({
   view,
+  leaving,
   stagger,
   focusKey,
   onOpen,
@@ -548,6 +596,7 @@ function Body({
   onStartRename,
 }: {
   view: AgentsView;
+  leaving: boolean;
   stagger: boolean;
   focusKey: string | null;
   onOpen: (terminal: string) => Promise<OpenResult>;
@@ -585,6 +634,8 @@ function Body({
                   count + view.agents.filter((agent) => agent.state === earlier).length,
                 0,
               )}
+              total={view.agents.length}
+              leaving={leaving}
               stagger={stagger}
               focusKey={focusKey}
               onOpen={onOpen}
@@ -611,6 +662,7 @@ export function AgentList({
   initialScrollTop = 0,
   onScrollTopChange,
   entrance = true,
+  leaving = false,
   onSeen,
   focusKey = null,
   layout,
@@ -626,6 +678,7 @@ export function AgentList({
   initialScrollTop?: number;
   onScrollTopChange?: (top: number) => void;
   entrance?: boolean;
+  leaving?: boolean;
   onSeen: (agent: AgentRow) => void;
   focusKey?: string | null;
   layout: Layout;
@@ -679,7 +732,7 @@ export function AgentList({
   }, [view.status]);
 
   useEffect(() => {
-    if (focusKey === null) ref.current?.focus();
+    if (focusKey === null) ref.current?.focus({ preventScroll: true });
   }, [focusKey]);
 
   const collapseRef = useRef(onCollapse);
@@ -744,6 +797,7 @@ export function AgentList({
       >
         <Body
           view={view}
+          leaving={leaving}
           stagger={entrance && firstRender.current}
           focusKey={focusKey}
           onOpen={onOpen}

@@ -3,6 +3,9 @@ import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import {
   CLOSE_MS,
+  COLLAPSE_CONTENT_MS,
+  COLLAPSE_LAND_MS,
+  collapseRowDelay,
   CLOSE_SPRING,
   FADE_IN,
   FADE_OUT,
@@ -98,5 +101,24 @@ describe("loop settings", () => {
     const names = new Set([...css.matchAll(/var\((--loop-[a-z-]+)/g)].map((match) => match[1]));
     expect(names.size).toBeGreaterThan(0);
     for (const name of names) expect(Object.keys(LOOP_VARS)).toContain(name);
+  });
+
+  it("lands the collapse at 60 to 70% of the open", () => {
+    const ratio = COLLAPSE_LAND_MS / OPENING_MS;
+    expect(ratio).toBeGreaterThanOrEqual(0.6);
+    expect(ratio).toBeLessThanOrEqual(0.7);
+  });
+
+  it("fades every row out by the content time", () => {
+    for (const count of [1, 5, 30]) {
+      expect(collapseRowDelay(count - 1, count) * 1000 + 90).toBeLessThanOrEqual(
+        COLLAPSE_CONTENT_MS,
+      );
+      expect(collapseRowDelay(0, count)).toBe(0);
+    }
+  });
+
+  it("lands the pill label with the shape", () => {
+    expect((PILL_FADE_IN.delay + PILL_FADE_IN.duration) * 1000).toBeCloseTo(CLOSE_MS, 6);
   });
 });

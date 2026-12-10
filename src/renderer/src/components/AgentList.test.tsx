@@ -9,14 +9,21 @@ import { AgentList } from "./AgentList";
 
 const stateMarkSpy = vi.hoisted(() => vi.fn());
 
-const rowProps = vi.hoisted(() => [] as { transition: unknown; initial: unknown }[]);
+const rowProps = vi.hoisted(
+  () => [] as { transition: unknown; initial: unknown; animate: unknown; layoutId: unknown }[],
+);
 
 vi.mock("motion/react", async (importOriginal) => {
   const actual = await importOriginal<typeof import("motion/react")>();
   const { createElement, forwardRef } = await import("react");
   const Li = actual.motion.li as ElementType;
   const Recording = forwardRef<HTMLLIElement, Record<string, unknown>>((props, ref) => {
-    rowProps.push({ transition: props.transition, initial: props.initial });
+    rowProps.push({
+      transition: props.transition,
+      initial: props.initial,
+      animate: props.animate,
+      layoutId: props.layoutId,
+    });
     return createElement(Li, { ...props, ref });
   });
   const motion = new Proxy(actual.motion, {
@@ -122,6 +129,152 @@ describe("AgentList", () => {
     expect(screen.getAllByRole("heading", { level: 2 }).map((h) => h.textContent)).toEqual([
       "Working 1",
     ]);
+  });
+
+  it("fades rows out bottom first when leaving", () => {
+    rowProps.length = 0;
+    render(
+      <AgentList
+        onSeen={noSeen}
+        onOpen={noOpen}
+        onClose={noClose}
+        onChat={noChat}
+        layout={TAB}
+        view={ready(
+          row({ key: "n1", state: "needs-you" }),
+          row({ key: "w1", state: "working" }),
+          row({ key: "d1", state: "done" }),
+        )}
+        onCollapse={() => undefined}
+        onOpenSettings={() => undefined}
+        leaving
+      />,
+    );
+    const delayOf = (key: string) => {
+      const props = rowProps.findLast((entry) => entry.layoutId === key);
+      const animate = props?.animate as { opacity: number; transition: { delay: number } };
+      expect(animate.opacity).toBe(0);
+      return animate.transition.delay;
+    };
+    expect(delayOf("d1")).toBe(0);
+    expect(delayOf("w1")).toBeCloseTo(0.02, 10);
+    expect(delayOf("n1")).toBeCloseTo(0.04, 10);
+  });
+
+  describe("with eleven agents", () => {
+    const eleven = ready(
+      row({ key: "n1", state: "needs-you" }),
+      ...["w1", "w2", "w3"].map((key) => row({ key, state: "working" as const })),
+      ...["d1", "d2", "d3", "d4", "d5", "d6", "d7"].map((key) =>
+        row({ key, state: "done" as const }),
+      ),
+    );
+
+    function renderEleven(focusKey: string | null = null) {
+      return render(
+        <AgentList
+          onSeen={noSeen}
+          onOpen={noOpen}
+          onClose={noClose}
+          onChat={noChat}
+          layout={TAB}
+          view={eleven}
+          focusKey={focusKey}
+          onCollapse={() => undefined}
+          onOpenSettings={() => undefined}
+        />,
+      );
+    }
+
+    it("shows the header and its collapse button with 11 agents", () => {
+      const { container } = renderEleven();
+      expect(screen.getByRole("button", { name: "Collapse to the tab" })).not.toBeNull();
+      expect(screen.getByRole("button", { name: "Settings" })).not.toBeNull();
+      const header = container.querySelector("header") as HTMLElement;
+      const area = container.querySelector('[data-slot="scroll-area"]') as HTMLElement;
+      expect(header.compareDocumentPosition(area) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    });
+
+    it("shows every group's heading, the first included", () => {
+      renderEleven();
+      expect(screen.getByRole("heading", { name: "Needs you 1" })).not.toBeNull();
+      expect(screen.getByRole("heading", { name: "Working 3" })).not.toBeNull();
+      expect(screen.getByRole("heading", { name: "Done 7" })).not.toBeNull();
+    });
+
+    it("focuses the list without scrolling any ancestor", () => {
+      const focus = vi.spyOn(HTMLElement.prototype, "focus");
+      try {
+        renderEleven();
+        expect(focus).toHaveBeenCalledWith({ preventScroll: true });
+        for (const call of focus.mock.calls) expect(call[0]).toEqual({ preventScroll: true });
+      } finally {
+        focus.mockRestore();
+      }
+    });
+
+    it("reveals a focused row inside the list only", () => {
+      const scrollIntoView = vi.fn();
+      Object.defineProperty(Element.prototype, "scrollIntoView", {
+        value: scrollIntoView,
+        configurable: true,
+      });
+      const sizes = { offsetTop: 500, offsetHeight: 40, clientHeight: 100 };
+      for (const [name, value] of Object.entries(sizes)) {
+        Object.defineProperty(HTMLElement.prototype, name, {
+          get(this: HTMLElement) {
+            return this.tagName === "LI" || name === "clientHeight" ? value : 0;
+          },
+          configurable: true,
+        });
+      }
+      try {
+        const { container } = renderEleven("d7");
+        expect(scrollIntoView).not.toHaveBeenCalled();
+        expect(scrollViewport(container).scrollTop).toBe(440);
+      } finally {
+        Reflect.deleteProperty(Element.prototype, "scrollIntoView");
+        for (const name of Object.keys(sizes)) {
+          Reflect.deleteProperty(HTMLElement.prototype, name);
+        }
+      }
+    });
+  });
+
+  it("shows a Markdown preview as plain text", () => {
+    const message =
+      "**#21 done:** run `pnpm check`, see [the PR](https://x.y/1)\n\n| a | b |\n| - | - |\n| c | d |";
+    const { container } = render(
+      <AgentList
+        onSeen={noSeen}
+        onOpen={noOpen}
+        onClose={noClose}
+        onChat={noChat}
+        layout={TAB}
+        view={ready(row({ key: "w1", state: "working", lastMessage: message }))}
+        onCollapse={() => undefined}
+        onOpenSettings={() => undefined}
+      />,
+    );
+    const text = container.querySelector("p")?.textContent ?? "";
+    expect(text).toContain("#21 done: run pnpm check, see the PR a b c d");
+    for (const mark of ["**", "`", "](", "|"]) expect(text).not.toContain(mark);
+  });
+
+  it("renders no preview paragraph when the message has no text", () => {
+    const { container } = render(
+      <AgentList
+        onSeen={noSeen}
+        onOpen={noOpen}
+        onClose={noClose}
+        onChat={noChat}
+        layout={TAB}
+        view={ready(row({ key: "d1", state: "done", lastMessage: "" }))}
+        onCollapse={() => undefined}
+        onOpenSettings={() => undefined}
+      />,
+    );
+    expect(container.querySelector("li p")).toBeNull();
   });
 
   it("orders the groups Needs you, Your turn, Working, Done", () => {
