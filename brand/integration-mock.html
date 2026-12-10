@@ -814,7 +814,7 @@
       }
       .table-wrap {
         margin-top: 13px;
-        overflow-x: auto;
+        overflow: clip;
         border: 1px solid #39494e;
         border-radius: 10px;
       }
@@ -1085,6 +1085,37 @@
         }
         .studiofoot {
           font-size: 11px;
+        }
+      }
+      @media (max-width: 840px) {
+        table {
+          min-width: 0;
+        }
+        thead {
+          position: absolute;
+          clip-path: inset(50%);
+          height: 1px;
+          width: 1px;
+          overflow: hidden;
+        }
+        tbody tr {
+          display: grid;
+          padding: 10px 12px;
+          border-bottom: 1px solid #344148;
+        }
+        tbody tr:last-child {
+          border: 0;
+        }
+        td {
+          display: grid;
+          grid-template-columns: 7em 1fr;
+          gap: 8px;
+          border: 0;
+          padding: 3px 0;
+        }
+        td::before {
+          content: attr(data-label);
+          color: #afbdc0;
         }
       }
       @media (max-width: 480px) {
@@ -2511,8 +2542,19 @@
         };
         $("placement-list").append(b);
       }
+      const columns = Array.from(
+        document.querySelectorAll("#behavior th"),
+        (header) => header.textContent,
+      );
       $("behavior-rows").innerHTML = behavior
-        .map((row) => "<tr>" + row.map((cell) => "<td>" + cell + "</td>").join("") + "</tr>")
+        .map(
+          (row) =>
+            "<tr>" +
+            row
+              .map((cell, index) => '<td data-label="' + columns[index] + '">' + cell + "</td>")
+              .join("") +
+            "</tr>",
+        )
         .join("");
       for (const [id, items] of [
         ["reject", rejected],
