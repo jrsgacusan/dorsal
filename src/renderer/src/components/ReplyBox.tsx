@@ -3,8 +3,10 @@ import { motion } from "motion/react";
 import { useId, useRef, type KeyboardEvent } from "react";
 import { Button } from "@/components/ui/button";
 import { ScrollArea } from "@/components/ui/scroll-area";
+import { usePrefersReducedMotion } from "@/hooks/usePrefersReducedMotion";
 import { useReply } from "@/hooks/useReply";
 import type { Outgoing, ReplyStore } from "@/lib/replies";
+import { INSTANT, OPEN_SPRING } from "../../../shared/motion";
 
 export const REPLY_BAR_MAX = 152;
 
@@ -22,7 +24,7 @@ export function ReplyReceipt({
   if (outgoing.status === "not-sent" && onAnswer) {
     return (
       <div className="flex items-center gap-2 text-[11px] text-text-3">
-        <CircleX aria-hidden="true" className="size-3 shrink-0 text-[#EE7C73]" />
+        <CircleX aria-hidden="true" className="size-3 shrink-0 text-failed" />
         <span role="status" className="min-w-0 truncate">
           Not sent
         </span>
@@ -40,7 +42,7 @@ export function ReplyReceipt({
   if (outgoing.status === "failed") {
     return (
       <div className="flex items-center gap-2 text-[11px] text-text-3">
-        <CircleX aria-hidden="true" className="size-3 shrink-0 text-[#EE7C73]" />
+        <CircleX aria-hidden="true" className="size-3 shrink-0 text-failed" />
         <span role="alert" className="min-w-0 truncate">
           {outgoing.message ? `Not sent: ${outgoing.message}` : "Not sent"}
         </span>
@@ -72,7 +74,7 @@ export function ReplyReceipt({
       <Icon
         aria-hidden="true"
         className={
-          outgoing.status === "not-sent" ? "size-3 shrink-0 text-[#EE7C73]" : "size-3 shrink-0"
+          outgoing.status === "not-sent" ? "size-3 shrink-0 text-failed" : "size-3 shrink-0"
         }
       />
       {word}
@@ -100,6 +102,7 @@ export function ReplyBox({
   const id = useId();
   const field = useRef<HTMLTextAreaElement>(null);
   const reply = useReply(store, agentKey);
+  const reduceMotion = usePrefersReducedMotion();
   const sending = reply.outgoing?.status === "sending";
   const blank = reply.draft.trim() === "";
 
@@ -124,11 +127,15 @@ export function ReplyBox({
   }
 
   return (
-    <motion.div layout className="flex flex-col gap-1.5">
+    <motion.div
+      layout
+      transition={reduceMotion ? INSTANT : OPEN_SPRING}
+      className="flex flex-col gap-1.5"
+    >
       <label htmlFor={id} className="sr-only">
         {`Reply to ${title}`}
       </label>
-      <div className="flex items-end gap-2 rounded-[12px] border border-[#33353C] bg-[#1C1D21] py-1.5 pr-1.5 pl-3">
+      <div className="flex items-end gap-2 rounded-[12px] border border-field-line bg-field py-1.5 pr-1.5 pl-3">
         <ScrollArea className="min-w-0 flex-1 self-center" style={{ maxHeight: FIELD_MAX }}>
           <textarea
             id={id}
@@ -149,7 +156,7 @@ export function ReplyBox({
           aria-label={`Send reply to ${title}`}
           disabled={blank || sending}
           onClick={submit}
-          className="shrink-0 rounded-full bg-[#E9EAEE] text-[#16171B] hover:bg-[#E9EAEE]/85"
+          className="shrink-0 rounded-full bg-primary text-primary-foreground hover:bg-primary/85"
         >
           <ArrowUp aria-hidden="true" />
         </Button>

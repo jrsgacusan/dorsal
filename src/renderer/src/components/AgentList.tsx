@@ -543,7 +543,7 @@ export function AgentList({
         <Button
           variant="ghost"
           size="icon-sm"
-          aria-label="Placement settings"
+          aria-label="Settings"
           onClick={onOpenSettings}
           className={`text-text-2 ${view.status === "ready" ? "" : "ml-auto"}`}
         >

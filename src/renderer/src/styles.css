@@ -3,32 +3,38 @@
 @theme {
   --color-tab: #0a0a0b;
   --color-panel-solid: #16171b;
-  --color-row-hover: #1f2025;
+  --color-row-hover: #1f2024;
   --color-field: #1c1d21;
-  --color-field-line: #33353c;
-  --color-quiet: #24262c;
-  --color-quiet-hover: #2e3037;
-  --color-you: #26272d;
+  --color-field-line: #333438;
+  --color-quiet: #242529;
+  --color-quiet-hover: #2e2f33;
+  --color-you: #26272b;
   --color-text-1: #f2f2f5;
   --color-text-2: #b4b6be;
-  --color-text-3: #9396a0;
-  --color-amber: #f7bf57;
+  --color-text-3: #93959c;
+  --color-amber: #f5b544;
   --color-amber-counter: #f5b544;
-  --color-amber-counter-bg: #241803;
+  --color-amber-counter-bg: #2d2414;
   --color-focus: #8fb4ff;
   --color-done: #71747d;
+  --color-working: #6b97f2;
+  --color-needs: #f5b544;
+  --color-turn: #b4b6be;
+  --color-failed: #ee7c73;
+  --color-accent: #8fb4ff;
+  --color-code: #2a2b2f;
 
   --color-background: #16171b;
   --color-foreground: #f2f2f5;
-  --color-primary: #e9eaee;
+  --color-primary: #e9e9ec;
   --color-primary-foreground: #16171b;
-  --color-secondary: #24262c;
+  --color-secondary: #242529;
   --color-secondary-foreground: #f2f2f5;
-  --color-muted: #1f2025;
-  --color-border: #33353c;
-  --color-input: #33353c;
+  --color-muted: #1f2024;
+  --color-border: #333438;
+  --color-input: #333438;
   --color-ring: #8fb4ff;
-  --color-destructive: #f7bf57;
+  --color-destructive: #f5b544;
 
   --font-sans:
     -apple-system, BlinkMacSystemFont, "SF Pro Text", Inter, "Helvetica Neue", sans-serif;

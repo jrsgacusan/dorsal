@@ -14,6 +14,8 @@ import type {
   ReplyResult,
 } from "../../shared/agents";
 import { ANCHORS } from "../../shared/layout";
+import type { Appearance, AppearanceState } from "../../shared/theme";
+import { appearanceSchema } from "../settings";
 import type { DisplayOption, Layout, Placement } from "../../shared/layout";
 import type { Poller } from "../agents/poller";
 import { parseMenu } from "../orca";
@@ -49,6 +51,7 @@ export type RouterDeps = {
   links: { open(url: string): Promise<void> };
   displays(): DisplayOption[];
   settings: { get(): Placement; set(next: Placement): void };
+  appearance: { get(): AppearanceState; set(next: Appearance): void; events: EventEmitter };
 };
 
 const t = initTRPC.create();
@@ -147,6 +150,10 @@ function isGroupChanges(value: unknown): value is GroupChange[] {
 
 function isLayout(value: unknown): value is Layout {
   return typeof value === "object" && value !== null && "shape" in value && "anchor" in value;
+}
+
+function isAppearanceState(value: unknown): value is AppearanceState {
+  return typeof value === "object" && value !== null && "appearance" in value && "system" in value;
 }
 
 function isCommand(value: unknown): value is "open-settings" {
@@ -427,6 +434,23 @@ export function createAppRouter(deps: RouterDeps) {
         try {
           for await (const [command] of commands) {
             if (isCommand(command)) yield command;
+          }
+        } catch (error) {
+          if (!signal?.aborted) throw error;
+        }
+      }),
+    }),
+    appearance: t.router({
+      get: t.procedure.query((): AppearanceState => deps.appearance.get()),
+      set: t.procedure.input(appearanceSchema).mutation(({ input }) => {
+        deps.appearance.set(input);
+      }),
+      onChange: t.procedure.subscription(async function* ({ signal }) {
+        const changes = on(deps.appearance.events, "change", { signal });
+        try {
+          yield deps.appearance.get();
+          for await (const [state] of changes) {
+            if (isAppearanceState(state)) yield state;
           }
         } catch (error) {
           if (!signal?.aborted) throw error;

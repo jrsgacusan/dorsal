@@ -9,6 +9,7 @@ import type {
   RenameResult,
 } from "../../../shared/agents";
 import type { DisplayOption, Layout, Placement } from "../../../shared/layout";
+import type { Appearance, Palette, SystemAppearance } from "../../../shared/theme";
 import type { VisibilityState } from "../../../shared/visibility";
 import {
   CLOSE_EASING,
@@ -16,10 +17,12 @@ import {
   CLOSE_SPRING,
   FADE_IN,
   FADE_OUT,
+  FILLET_FADE_IN,
   INSTANT,
   OPEN_EASING,
   OPEN_MS,
   OPEN_SPRING,
+  PILL_FADE_IN,
   OPENING_MS,
   RELOCATE_DEADLINE_MS,
   RELOCATE_FADE,
@@ -37,15 +40,19 @@ import { usePrefersReducedMotion } from "@/hooks/usePrefersReducedMotion";
 import { PULSE, shouldPulse } from "@/lib/nudge";
 import { countStates } from "@/lib/summary";
 
+const SETTINGS_CHROME = 68;
+
 type Mode = "pill" | "nudge" | "list" | "settings" | "chat";
 
 function takesKeyboard(mode: Mode): boolean {
   return mode === "list" || mode === "settings" || mode === "chat";
 }
 
-const CAPSULE_SHADOW = "0 2px 6px rgba(0,0,0,0.4), 0 0 0 1px rgba(255,255,255,0.08)";
-const FILLET_LEFT = "radial-gradient(circle at 0 100%, transparent 10px, #0a0a0b 10.5px)";
-const FILLET_RIGHT = "radial-gradient(circle at 100% 100%, transparent 10px, #0a0a0b 10.5px)";
+const CAPSULE_SHADOW =
+  "0 2px 6px rgba(0,0,0,0.4), 0 0 0 1px color-mix(in srgb, var(--color-text-1) 8%, transparent)";
+const FILLET_LEFT = "radial-gradient(circle at 0 100%, transparent 10px, var(--color-tab) 10.5px)";
+const FILLET_RIGHT =
+  "radial-gradient(circle at 100% 100%, transparent 10px, var(--color-tab) 10.5px)";
 
 function insetFor(layout: Layout, mode: Mode): string {
   if (layout.shape === "capsule") return "p-2";
@@ -109,6 +116,10 @@ export function Overlay({
   menuAnswers,
   onMenuAnswersChange,
   onRename,
+  appearance,
+  system,
+  onAppearanceChange,
+  onDraft,
 }: {
   view: AgentsView;
   layout: Layout;
@@ -136,6 +147,10 @@ export function Overlay({
   menuAnswers: boolean | undefined;
   onMenuAnswersChange: (on: boolean) => void;
   onRename: (key: string, title: string) => Promise<RenameResult>;
+  appearance: Appearance;
+  system: SystemAppearance;
+  onAppearanceChange: (next: Appearance) => Promise<unknown>;
+  onDraft: (palette: Palette | null) => void;
 }) {
   const [mode, setMode] = useState<Mode>("pill");
   const reduceMotion = usePrefersReducedMotion();
@@ -369,12 +384,6 @@ export function Overlay({
     committedLayout.current = layout;
   }, [layout]);
 
-  const renderedMode = useRef(mode);
-  const closing = renderedMode.current !== "pill" && mode === "pill";
-  useEffect(() => {
-    renderedMode.current = mode;
-  }, [mode]);
-
   function handleTransitionEnd(event: TransitionEvent<HTMLDivElement>) {
     if (event.target !== event.currentTarget) return;
     if (event.propertyName !== "opacity" || visibility.visible) return;
@@ -382,10 +391,9 @@ export function Overlay({
     onSettled(visibility.seq);
   }
 
-  let shapeTransition: Transition = CLOSE_SPRING;
+  let shapeTransition: Transition = OPEN_SPRING;
   if (reduceMotion) shapeTransition = INSTANT;
-  else if (mode !== "pill") shapeTransition = OPEN_SPRING;
-  else if (closing) shapeTransition = { ...CLOSE_SPRING, delay: FADE_OUT.duration };
+  else if (mode === "pill") shapeTransition = CLOSE_SPRING;
 
   const corner = layout.anchor === "corner";
   const needs = countStates(view).needs;
@@ -441,18 +449,32 @@ export function Overlay({
                 change("pill");
               }}
             >
-              {fillets && (
+              {layout.shape !== "capsule" && (
                 <>
                   <motion.span
+                    key="fillet-left"
+                    data-slot="fillet"
                     layout
-                    transition={reduceMotion ? INSTANT : undefined}
+                    initial={false}
+                    animate={{
+                      opacity: fillets ? 1 : 0,
+                      transition: fillets ? FILLET_FADE_IN : FADE_OUT,
+                    }}
+                    transition={shapeTransition}
                     aria-hidden="true"
                     className="absolute top-0 -left-2.5 size-2.5"
                     style={{ backgroundImage: FILLET_LEFT }}
                   />
                   <motion.span
+                    key="fillet-right"
+                    data-slot="fillet"
                     layout
-                    transition={reduceMotion ? INSTANT : undefined}
+                    initial={false}
+                    animate={{
+                      opacity: fillets ? 1 : 0,
+                      transition: fillets ? FILLET_FADE_IN : FADE_OUT,
+                    }}
+                    transition={shapeTransition}
                     aria-hidden="true"
                     className="absolute top-0 -right-2.5 size-2.5"
                     style={{ backgroundImage: FILLET_RIGHT }}
@@ -464,9 +486,14 @@ export function Overlay({
                   <AnimatePresence mode="popLayout" initial={false}>
                     <motion.div
                       key={mode === "chat" ? "list" : mode}
+                      data-slot="content"
                       layout
+                      transition={shapeTransition}
                       initial={{ opacity: 0 }}
-                      animate={{ opacity: 1, transition: FADE_IN }}
+                      animate={{
+                        opacity: 1,
+                        transition: mode === "pill" ? PILL_FADE_IN : FADE_IN,
+                      }}
                       exit={{ opacity: 0, transition: FADE_OUT }}
                     >
                       {mode === "settings" && (
@@ -476,6 +503,11 @@ export function Overlay({
                           onChange={onPlacementChange}
                           menuAnswers={menuAnswers}
                           onMenuAnswersChange={onMenuAnswersChange}
+                          appearance={appearance}
+                          system={system}
+                          onAppearanceChange={onAppearanceChange}
+                          onDraft={onDraft}
+                          maxHeight={layout.maxHeight - SETTINGS_CHROME}
                           onClose={() => change("pill")}
                         />
                       )}

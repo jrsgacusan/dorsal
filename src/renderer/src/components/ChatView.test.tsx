@@ -5,6 +5,7 @@ import type {
   AgentRow,
   ChatTurn,
   ChatView as ChatViewState,
+  MenuPickResult,
   MenuView,
   RenameResult,
   ReplyResult,
@@ -449,6 +450,39 @@ describe("ChatView reply", () => {
     expect(screen.queryByText("Menus are answered in Orca")).toBeNull();
     expect(screen.queryByRole("button", { name: "Answer in Orca" })).toBeNull();
     expect(screen.queryByRole("textbox")).toBeNull();
+  });
+
+  it("a pick's changed message survives the menu it refetched", async () => {
+    let finish: (result: MenuPickResult) => void = () => {};
+    const pick = () =>
+      new Promise<MenuPickResult>((resolve) => {
+        finish = resolve;
+      });
+    const { rerender, props } = renderChat(ready(TURNS), {
+      agent: { ...AGENT, menu: true },
+      menu: { view: MENU_VIEW, pick },
+    });
+    await act(async () => {
+      fireEvent.click(screen.getByRole("button", { name: "Answer Green" }));
+    });
+    const next: MenuView = {
+      status: "ready",
+      menu: {
+        question: "Which size?",
+        options: [{ key: "1", label: "Small", detail: "" }],
+        signature: "Which size?\n1. Small",
+      },
+    };
+    rerender(<ChatView {...props} agent={{ ...AGENT, menu: true }} menu={{ view: next, pick }} />);
+    await act(async () => {
+      finish({
+        ok: false,
+        reason: "changed",
+        message: "This menu changed in Orca. Nothing was sent.",
+      });
+    });
+    expect(screen.getByText("Which size?")).not.toBeNull();
+    expect(screen.getByRole("alert").textContent).toContain("This menu changed in Orca");
   });
 
   it("a menu agent with the menu off shows only Answer in Orca", () => {

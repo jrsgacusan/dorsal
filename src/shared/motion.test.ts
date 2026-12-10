@@ -4,10 +4,12 @@ import {
   CLOSE_SPRING,
   FADE_IN,
   FADE_OUT,
+  FILLET_FADE_IN,
   INSTANT,
   OPENING_MS,
   OPEN_MS,
   OPEN_SPRING,
+  PILL_FADE_IN,
   ROW_STAGGER_S,
   rowDelay,
 } from "./motion";
@@ -20,6 +22,10 @@ describe("motion settings", () => {
     expect(springRatio).toBeLessThanOrEqual(0.7);
     expect(msRatio).toBeGreaterThanOrEqual(0.6);
     expect(msRatio).toBeLessThanOrEqual(0.7);
+  });
+
+  it("closes in 225 ms", () => {
+    expect(CLOSE_MS).toBe(225);
   });
 
   it("opens with a slight bounce and closes with none", () => {
@@ -45,5 +51,20 @@ describe("motion settings", () => {
   it("fades content in after most of the open", () => {
     expect(FADE_IN.delay).toBeGreaterThanOrEqual(0.25);
     expect(OPENING_MS).toBe(OPEN_MS + FADE_IN.delay * 1000);
+  });
+
+  it("fades the pill in by the end of the collapse", () => {
+    expect(PILL_FADE_IN.delay + PILL_FADE_IN.duration).toBeCloseTo(CLOSE_MS / 1000, 10);
+    expect(PILL_FADE_IN.delay).toBeGreaterThanOrEqual(FADE_OUT.duration);
+    expect(PILL_FADE_IN.delay).toBeGreaterThan(0);
+  });
+
+  it("fades the fillets in from the start of the open", () => {
+    expect(FILLET_FADE_IN).not.toHaveProperty("delay");
+    expect(FILLET_FADE_IN.duration).toBe(FADE_IN.duration);
+  });
+
+  it("has no delay on the close spring", () => {
+    expect(CLOSE_SPRING).not.toHaveProperty("delay");
   });
 });

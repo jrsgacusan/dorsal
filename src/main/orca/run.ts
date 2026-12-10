@@ -265,7 +265,16 @@ export function createOrcaRunner(
     return call;
   }
 
-  return { run, openTerminal, renameTerminal, sendReply, readAgent, readScreen, sendKey, sendEnter };
+  return {
+    run,
+    openTerminal,
+    renameTerminal,
+    sendReply,
+    readAgent,
+    readScreen,
+    sendKey,
+    sendEnter,
+  };
 }
 
 export type OrcaRunner = ReturnType<typeof createOrcaRunner>;

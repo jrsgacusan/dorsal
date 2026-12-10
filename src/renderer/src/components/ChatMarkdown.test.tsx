@@ -20,7 +20,7 @@ describe("ChatMarkdown", () => {
     const wrapper = container.querySelector("li")?.closest("div");
     expect(wrapper?.className).toContain("text-[13px]");
     expect(wrapper?.className).toContain("leading-[19px]");
-    expect(container.querySelector("ul")?.className).toContain("marker:text-[#9396A0]");
+    expect(container.querySelector("ul")?.className).toContain("marker:text-text-3");
   });
 
   it("clicking a link calls onLink and does not navigate", () => {

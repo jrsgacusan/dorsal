@@ -3,12 +3,14 @@ import { MotionConfig } from "motion/react";
 import { useSubscription } from "@trpc/tanstack-react-query";
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { AgentRow, OpenResult } from "../../shared/agents";
+import type { Appearance, Palette } from "../../shared/theme";
 import { Overlay } from "@/components/Overlay";
 import { useAgentsView } from "@/hooks/useAgentsView";
 import { useConversation } from "@/hooks/useConversation";
 import { useLayout } from "@/hooks/useLayout";
 import { useMenu } from "@/hooks/useMenu";
 import { useNudge } from "@/hooks/useNudge";
+import { useTheme } from "@/hooks/useTheme";
 import { usePrefersReducedMotion } from "@/hooks/usePrefersReducedMotion";
 import { useVisibility } from "@/hooks/useVisibility";
 import { createReplyStore } from "@/lib/replies";
@@ -16,6 +18,8 @@ import { createClient, createQueryClient, TRPCProvider, useTRPC } from "@/lib/tr
 
 function Connected() {
   const trpc = useTRPC();
+  const [draft, setDraft] = useState<Palette | null>(null);
+  const theme = useTheme(draft);
   const view = useAgentsView();
   const visibility = useVisibility();
   const layout = useLayout();
@@ -175,6 +179,21 @@ function Connected() {
     [mutateExpanded],
   );
   const onSettled = useCallback((seq: number) => mutateSettled({ seq }), [mutateSettled]);
+  const setAppearance = useMutation(
+    trpc.appearance.set.mutationOptions({
+      onError: (error) => console.error("appearance change failed", error),
+    }),
+  );
+  const { mutateAsync: mutateAppearance } = setAppearance;
+  const onAppearanceChange = useCallback(
+    (next: Appearance) => mutateAppearance(next),
+    [mutateAppearance],
+  );
+  const savedAppearance = theme?.appearance;
+  useEffect(() => {
+    setDraft(null);
+  }, [savedAppearance]);
+  if (!theme) return null;
   return (
     <Overlay
       view={view}
@@ -203,6 +222,10 @@ function Connected() {
       menuAnswers={menuAnswers.data}
       onMenuAnswersChange={(on) => setMenuAnswers.mutate({ on })}
       onRename={onRename}
+      appearance={theme.appearance}
+      system={theme.system}
+      onAppearanceChange={onAppearanceChange}
+      onDraft={setDraft}
     />
   );
 }
