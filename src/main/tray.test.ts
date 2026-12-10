@@ -29,7 +29,14 @@ vi.mock("electron", () => {
 import { createTray } from "./tray";
 
 function setup(
-  options: { visible?: boolean; active?: string | null; failed?: string | null } = {},
+  options: {
+    visible?: boolean;
+    active?: string | null;
+    failed?: string | null;
+    openAtLogin?: boolean;
+    loginSticks?: boolean;
+    loginThrows?: boolean;
+  } = {},
 ) {
   const events = new EventEmitter();
   const visibility = {
@@ -45,12 +52,21 @@ function setup(
   const chooseShortcut = vi.fn();
   const quit = vi.fn();
   const openPlacement = vi.fn();
+  const loginState = { enabled: options.openAtLogin ?? false };
+  const login = {
+    enabled: () => loginState.enabled,
+    set: vi.fn((next: boolean) => {
+      if (options.loginThrows) throw new Error("denied");
+      if (options.loginSticks ?? true) loginState.enabled = next;
+    }),
+  };
   const tray = createTray({
     visibility,
     shortcut: { active: () => shortcut.current, failed: () => failed.current },
     chooseShortcut,
     quit,
     openPlacement,
+    login,
   });
   return {
     tray,
@@ -59,6 +75,7 @@ function setup(
     chooseShortcut,
     quit,
     openPlacement,
+    login,
     change: (visible: boolean) => {
       visibility.visible = visible;
       events.emit("change", { visible, seq: 1 });
@@ -175,5 +192,54 @@ describe("createTray", () => {
     const click = item?.click as () => void;
     click();
     expect(openPlacement).toHaveBeenCalledTimes(1);
+  });
+
+  it("shows Open at Login checked when enabled", () => {
+    setup({ openAtLogin: true });
+    const item = latest().find((entry) => entry.label === "Open at Login");
+    expect(item?.type).toBe("checkbox");
+    expect(item?.checked).toBe(true);
+  });
+
+  it("toggling Open at Login flips the OS setting and rebuilds the menu", () => {
+    const { login } = setup({ openAtLogin: false });
+    const before = trays[trays.length - 1]?.templates.length ?? 0;
+    const click = latest().find((entry) => entry.label === "Open at Login")?.click as (item: {
+      checked: boolean;
+    }) => void;
+    click({ checked: true });
+    expect(login.set).toHaveBeenCalledWith(true);
+    expect(trays[trays.length - 1]?.templates.length).toBe(before + 1);
+    expect(latest().find((entry) => entry.label === "Open at Login")?.checked).toBe(true);
+  });
+
+  it("reflects what macOS reports after a toggle", () => {
+    const { login } = setup({ openAtLogin: false, loginSticks: false });
+    const click = latest().find((entry) => entry.label === "Open at Login")?.click as (item: {
+      checked: boolean;
+    }) => void;
+    click({ checked: true });
+    expect(login.set).toHaveBeenCalledWith(true);
+    expect(latest().find((entry) => entry.label === "Open at Login")?.checked).toBe(false);
+  });
+
+  it("toggling uses the clicked item's checked value", () => {
+    const { login } = setup({ openAtLogin: true });
+    const click = latest().find((entry) => entry.label === "Open at Login")?.click as (item: {
+      checked: boolean;
+    }) => void;
+    click({ checked: true });
+    expect(login.set).toHaveBeenCalledWith(true);
+  });
+
+  it("rebuilds the menu even when set throws", () => {
+    const { login } = setup({ openAtLogin: false, loginThrows: true });
+    const before = trays[trays.length - 1]?.templates.length ?? 0;
+    const click = latest().find((entry) => entry.label === "Open at Login")?.click as (item: {
+      checked: boolean;
+    }) => void;
+    expect(() => click({ checked: true })).toThrow("denied");
+    expect(login.set).toHaveBeenCalledWith(true);
+    expect(trays[trays.length - 1]?.templates.length).toBe(before + 1);
   });
 });
