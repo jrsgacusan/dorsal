@@ -1,0 +1,9 @@
+id: no-hex-colour
+valid:
+  - <p className="text-failed" />
+  - const c = "var(--color-done)";
+  - const h = "#main";
+invalid:
+  - <p className="text-[#EE7C73]" />
+  - const c = "#71747D";
+  - <circle stroke="#fff" />
