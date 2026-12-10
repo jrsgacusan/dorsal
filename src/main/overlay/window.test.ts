@@ -83,6 +83,12 @@ describe("createPillWindow", () => {
     expect(options).toMatchObject({ x: 2320, y: 0, width: 480, height: 864 });
   });
 
+  it("lets Chromium throttle the hidden renderer", () => {
+    createPillWindow();
+    const prefs = last().options["webPreferences"] as Record<string, unknown>;
+    expect(prefs["backgroundThrottling"]).toBe(true);
+  });
+
   it("denies new windows and blocks navigation", () => {
     createPillWindow();
     const { webContents } = last();
