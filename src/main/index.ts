@@ -4,9 +4,12 @@ import type { Tray } from "electron";
 import { createIPCHandler } from "electron-trpc/main";
 import { watchConversation } from "./agents/conversation";
 import { createPoller } from "./agents/poller";
+import { createFootprintSampler } from "./footprint";
 import { createAppRouter } from "./ipc/router";
 import { start } from "./lifecycle";
 import type { Running } from "./lifecycle";
+import { setupLogging } from "./logging";
+import { createLoginItem } from "./login";
 import { createOrcaRunner } from "./orca";
 import { createOverlayController } from "./overlay/controller";
 import type { PlacementSource } from "./overlay/controller";
@@ -17,6 +20,7 @@ import { createScreenProbe } from "./overlay/screens";
 import { createVisibility } from "./overlay/visibility";
 import { createPillWindow } from "./overlay/window";
 import { makeKeyWindow, resignKeyWindow } from "./panel";
+import { watchRenderer } from "./recover";
 import {
   createPlacementSettings,
   createShortcutSettings,
@@ -27,6 +31,8 @@ import { createSeenStore, type SeenStore } from "./seen";
 import { createShortcut } from "./shortcut";
 import { createTray } from "./tray";
 
+setupLogging();
+
 let running: Running<ReturnType<typeof createPillWindow>, Tray> | undefined;
 
 const orca = createOrcaRunner();
@@ -34,6 +40,11 @@ let seen: SeenStore | undefined;
 const poller = createPoller({
   runner: orca,
   seen: (key, updatedAt) => seen?.isSeen(key, updatedAt) ?? true,
+});
+const footprint = createFootprintSampler({
+  metrics: () => app.getAppMetrics(),
+  log: (line) => console.info(line),
+  warn: (line) => console.warn(line),
 });
 let ipcHandler: Disposable | undefined;
 let store: StoreLike | undefined;
@@ -60,7 +71,10 @@ start({
   createTray: (pill) => {
     const settings = createShortcutSettings(settingsStore());
     const target = createVisibility(pill);
-    const tracker = createModeTracker((mode) => poller.setMode(mode));
+    const tracker = createModeTracker((mode) => {
+      poller.setMode(mode);
+      footprint.setMode(mode);
+    });
     target.events.on("change", (state: { visible: boolean }) => tracker.setVisible(state.visible));
     visibility = target;
     modes = tracker;
@@ -75,6 +89,7 @@ start({
       shortcut,
       chooseShortcut: (accelerator) => settings.set(accelerator),
       quit: () => app.quit(),
+      login: createLoginItem(app),
       openPlacement: () => {
         target.show();
         commands.emit("command", "open-settings");
@@ -101,6 +116,14 @@ start({
       onExpanded: (expanded) => modes?.setExpanded(expanded),
     });
     if (!visibility) throw new Error("visibility was not created");
+    disposers.push(
+      watchRenderer(pill, {
+        onReload: () => {
+          overlay.setExpanded(false);
+          overlay.setInteractive(false);
+        },
+      }),
+    );
     overlay.relayout();
     disposers.push(
       trackDisplays(screen, () => overlay.relayout()),
@@ -144,6 +167,7 @@ start({
 
 app.on("before-quit", () => {
   poller.stop();
+  footprint.stop();
   shortcut?.dispose();
   for (const dispose of disposers.splice(0)) dispose();
   ipcHandler?.[Symbol.dispose]();
