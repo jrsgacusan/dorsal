@@ -15,6 +15,7 @@ export const CLOSE_SPRING = {
 } as const;
 export const INSTANT = { duration: 0 } as const;
 export const FADE_OUT = { duration: 0.1, ease: "easeOut" } as const;
+export const MASCOT_ENTER = { duration: 0.3, ease: "easeOut" } as const;
 export const FADE_IN = { duration: 0.16, delay: 0.28, ease: "easeOut" } as const;
 export const OPENING_MS = OPEN_MS + FADE_IN.delay * 1000;
 export const RELOCATE_DEADLINE_MS = 1200;

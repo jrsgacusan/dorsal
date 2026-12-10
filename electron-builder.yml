@@ -9,6 +9,7 @@ files:
   - resources/**
   - package.json
 mac:
+  icon: build/icon.png
   identity: "-"
   target: dir
   extendInfo:

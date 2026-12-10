@@ -1,7 +1,8 @@
 import { ArrowUpRight, ChevronUp } from "lucide-react";
 import { useRef, useState } from "react";
 import type { AgentRow, OpenResult } from "../../../shared/agents";
-import { Badge, Mascot } from "@/components/Pill";
+import { Mascot } from "@/components/Mascot";
+import { Badge } from "@/components/Pill";
 import { ReplyBox } from "@/components/ReplyBox";
 import { StateMark } from "@/components/StateMark";
 import { Button } from "@/components/ui/button";
@@ -55,7 +56,7 @@ export function Nudge({
   return (
     <section aria-label="Dorsal nudge" className="relative mx-auto w-[380px] text-text-1">
       <header className="flex h-11 items-center gap-2 px-3 text-[12.5px] font-medium">
-        <Mascot />
+        <Mascot mood="needs-you" />
         <Badge count={count} />
         <span className="text-amber">{count === 1 ? "needs you" : "need you"}</span>
         <Button

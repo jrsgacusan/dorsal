@@ -19,6 +19,7 @@
     "check": "pnpm format:check && pnpm lint && pnpm sg:scan && pnpm sg:test && pnpm typecheck && pnpm test && pnpm test:contract",
     "build:native": "pnpm --filter @dorsal/panel build",
     "test:contract": "ORCA_CONTRACT=1 vitest run src/main/orca/contract.test.ts",
+    "icons": "node scripts/icons.ts",
     "package": "pnpm build && electron-builder --mac dir"
   },
   "dependencies": {
@@ -45,6 +46,7 @@
   "devDependencies": {
     "@ast-grep/cli": "0.51.3",
     "@oxlint/plugins": "1.97.0",
+    "@resvg/resvg-js": "^2.6.2",
     "@tailwindcss/vite": "4.3.5",
     "@testing-library/dom": "^10.4.2",
     "@testing-library/react": "^16.3.3",

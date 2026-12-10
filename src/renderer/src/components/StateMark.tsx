@@ -2,7 +2,7 @@ import type { AgentState } from "../../../shared/agents";
 
 export type MarkKind = AgentState | "failed";
 
-const COLOR: Record<MarkKind, string> = {
+export const MARK_COLOR: Record<MarkKind, string> = {
   "needs-you": "#F5B544",
   "your-turn": "#B4B6BE",
   working: "#6B97F2",
@@ -15,7 +15,7 @@ export function markKind(state: AgentState, failed: boolean): MarkKind {
 }
 
 export function StateMark({ kind, className }: { kind: MarkKind; className?: string }) {
-  const color = COLOR[kind];
+  const color = MARK_COLOR[kind];
   return (
     <svg
       data-mark={kind}
