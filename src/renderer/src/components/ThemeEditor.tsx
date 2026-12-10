@@ -16,21 +16,44 @@ const MAX_NAME = 40;
 
 type Typed = Partial<Record<PaletteKey, string>>;
 
+const SURFACES = [
+  { label: "background", key: "bg" },
+  { label: "panel", key: "panel" },
+] as const;
+
+const TEXTS = [
+  { label: "Text", key: "text" },
+  { label: "Secondary text", key: "text2" },
+] as const;
+
+const SAVE_ERROR = "Couldn't save the theme. Your colours are still here. Try again.";
+
+const NAME_HINT = "Give your theme a name.";
+
+const shown = (ratio: number): string => (Math.floor(ratio * 10) / 10).toFixed(1);
+
 function Contrast({ palette }: { palette: Palette }) {
-  const checks = [
-    { label: "Text", ratio: contrastRatio(palette.text, palette.bg) },
-    { label: "Secondary text", ratio: contrastRatio(palette.text2, palette.bg) },
-  ];
-  const low = checks.filter((check) => check.ratio < MIN_CONTRAST);
-  if (low.length === 0) {
-    const [text, secondary] = checks;
+  const pairs = TEXTS.flatMap((text) =>
+    SURFACES.map((surface) => ({
+      text: text.label,
+      surface: surface.label,
+      ratio: contrastRatio(palette[text.key], palette[surface.key]),
+    })),
+  );
+  const failing = pairs.filter((pair) => pair.ratio < MIN_CONTRAST);
+  const lowest = failing.reduce<(typeof pairs)[number] | null>(
+    (worst, pair) => (worst === null || pair.ratio < worst.ratio ? pair : worst),
+    null,
+  );
+  if (!lowest) {
+    const best = (label: string) =>
+      Math.min(...pairs.filter((pair) => pair.text === label).map((pair) => pair.ratio));
     return (
       <p className="m-0 flex items-start gap-2 rounded-lg border border-field-line bg-field px-2.5 py-2 text-[12px] text-text-2">
         <Check aria-hidden="true" className="mt-px size-3.5 shrink-0" />
         <span>
-          Text on background {text?.ratio.toFixed(1)}:1, secondary text{" "}
-          {secondary?.ratio.toFixed(1)}
-          :1. Both pass {MIN_CONTRAST}:1.
+          Text {shown(best("Text"))}:1, secondary text {shown(best("Secondary text"))}:1, on
+          background and panel. Both pass {MIN_CONTRAST}:1.
         </span>
       </p>
     );
@@ -42,10 +65,8 @@ function Contrast({ palette }: { palette: Palette }) {
     >
       <TriangleAlert aria-hidden="true" className="mt-px size-3.5 shrink-0" />
       <span>
-        {low
-          .map((check) => `${check.label} on background is ${check.ratio.toFixed(1)}:1`)
-          .join("; ")}
-        . It needs at least {MIN_CONTRAST}:1 to stay readable. You can still save it.
+        {lowest.text} on {lowest.surface} is {shown(lowest.ratio)}:1. It needs at least{" "}
+        {MIN_CONTRAST}:1 to stay readable. You can still save it.
       </span>
     </p>
   );
@@ -55,32 +76,51 @@ export function ThemeEditor({
   start,
   startName,
   onSave,
+  error,
   onCancel,
   onDraft,
 }: {
   start: Palette;
   startName: string;
-  onSave: (theme: CustomTheme) => void;
+  error: string | null;
+  onSave: (theme: CustomTheme) => Promise<void>;
   onCancel: () => void;
   onDraft: (palette: Palette | null) => void;
 }) {
   const [colors, setColors] = useState<Palette>(start);
   const [typed, setTyped] = useState<Typed>({});
   const [name, setName] = useState(startName);
+  const [saving, setSaving] = useState(false);
   const nameRef = useRef<HTMLInputElement>(null);
   const draftRef = useRef(onDraft);
   draftRef.current = onDraft;
+  const saved = useRef(false);
 
   useEffect(() => {
     nameRef.current?.focus();
-    return () => draftRef.current(null);
+    return () => {
+      if (!saved.current) draftRef.current(null);
+    };
   }, []);
 
   const invalid = PALETTE_KEYS.filter(
     (key) => typed[key] !== undefined && !isHex(typed[key] ?? ""),
   );
   const trimmed = name.trim();
-  const canSave = invalid.length === 0 && trimmed.length > 0;
+  const canSave = invalid.length === 0 && trimmed.length > 0 && !saving;
+
+  async function save() {
+    if (!canSave) return;
+    setSaving(true);
+    saved.current = true;
+    try {
+      await onSave({ name: trimmed, colors });
+    } catch {
+      saved.current = false;
+    } finally {
+      setSaving(false);
+    }
+  }
 
   function setColour(key: PaletteKey, value: string) {
     const next = { ...colors, [key]: value.toLowerCase() };
@@ -132,9 +172,15 @@ export function ThemeEditor({
           value={name}
           maxLength={MAX_NAME}
           onChange={(event) => setName(event.target.value)}
+          aria-describedby={trimmed.length === 0 ? "theme-name-hint" : undefined}
           spellCheck={false}
           className="h-8 rounded-lg border border-field-line bg-field px-2.5 text-[13px] font-medium text-text-1 outline-hidden focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-offset-2 focus-visible:outline-focus"
         />
+        {trimmed.length === 0 && (
+          <p id="theme-name-hint" className="m-0 text-[12px] text-needs">
+            {NAME_HINT}
+          </p>
+        )}
       </div>
       <div className="flex flex-col gap-0.5">
         {PALETTE_KEYS.map((key) => {
@@ -178,6 +224,11 @@ export function ThemeEditor({
         </p>
       )}
       <Contrast palette={colors} />
+      {error !== null && (
+        <p role="alert" className="m-0 text-[12px] text-needs">
+          {SAVE_ERROR}
+        </p>
+      )}
       <div className="flex justify-end gap-2">
         <Button variant="ghost" size="sm" onClick={reset} className="text-text-2">
           Reset
@@ -185,7 +236,7 @@ export function ThemeEditor({
         <Button
           size="sm"
           disabled={!canSave}
-          onClick={() => onSave({ name: trimmed, colors })}
+          onClick={save}
           className="bg-primary text-primary-foreground hover:bg-primary/85"
         >
           Save as theme

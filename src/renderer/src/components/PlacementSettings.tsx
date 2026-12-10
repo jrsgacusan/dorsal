@@ -118,7 +118,7 @@ export function PlacementSettings({
   onMenuAnswersChange: (on: boolean) => void;
   appearance: Appearance;
   system: SystemAppearance;
-  onAppearanceChange: (next: Appearance) => void;
+  onAppearanceChange: (next: Appearance) => Promise<unknown>;
   onDraft: (palette: Palette | null) => void;
   maxHeight: number;
   onClose: () => void;

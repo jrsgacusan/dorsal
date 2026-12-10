@@ -25,7 +25,7 @@ function mount(
   const onChange = vi.fn();
   const onMenuAnswersChange = vi.fn();
   const onClose = vi.fn();
-  const onAppearanceChange = vi.fn();
+  const onAppearanceChange = vi.fn(async (_next: Appearance): Promise<void> => undefined);
   const onDraft = vi.fn();
   const view = render(
     <PlacementSettings

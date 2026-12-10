@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { CUSTOM_ID, DEFAULT_APPEARANCE, PRESETS } from "../../../shared/theme";
 import type { Appearance, Palette, SystemAppearance } from "../../../shared/theme";
@@ -8,8 +8,11 @@ afterEach(cleanup);
 
 const SYSTEM: SystemAppearance = { dark: true, accent: null };
 
-function mount(appearance: Appearance = DEFAULT_APPEARANCE, system: SystemAppearance = SYSTEM) {
-  const onChange = vi.fn();
+function mount(
+  appearance: Appearance = DEFAULT_APPEARANCE,
+  system: SystemAppearance = SYSTEM,
+  onChange = vi.fn(async (_next: Appearance): Promise<void> => undefined),
+) {
   const onDraft = vi.fn();
   const view = render(
     <AppearanceSettings
@@ -58,6 +61,54 @@ describe("AppearanceSettings", () => {
     expect(onChange).toHaveBeenLastCalledWith({ ...DEFAULT_APPEARANCE, accent: "teal" });
   });
 
+  it("Theme accent is offered and selectable", () => {
+    const { onChange } = mount({ ...DEFAULT_APPEARANCE, accent: "teal" });
+    expect(screen.getByRole("radio", { name: "Theme accent" })).not.toBeNull();
+    fireEvent.click(screen.getByRole("radio", { name: "Theme accent" }));
+    expect(onChange).toHaveBeenCalledWith({ ...DEFAULT_APPEARANCE, accent: "theme" });
+  });
+
+  it("the System accent swatch uses the macOS accent", () => {
+    mount(DEFAULT_APPEARANCE, { dark: true, accent: "#ff0000" });
+    const dot = screen.getByRole("radio", { name: "System accent" }).querySelector("i");
+    expect(dot?.style.background).toBe("#ff0000");
+  });
+
+  it("the editor closes only after the save resolves", async () => {
+    let finish: () => void = () => undefined;
+    const onChange = vi.fn(
+      (_next: Appearance) =>
+        new Promise<void>((resolve) => {
+          finish = resolve;
+        }),
+    );
+    mount(DEFAULT_APPEARANCE, SYSTEM, onChange);
+    fireEvent.click(screen.getByRole("button", { name: /Customize/ }));
+    fireEvent.click(screen.getByRole("button", { name: "Save as theme" }));
+    expect(screen.getByLabelText("Name")).not.toBeNull();
+    await act(async () => {
+      finish();
+    });
+    expect(screen.queryByLabelText("Name")).toBeNull();
+    expect(screen.getByRole("radio", { name: "Midnight theme" })).not.toBeNull();
+  });
+
+  it("a rejected save keeps the editor open", async () => {
+    const onChange = vi.fn(async (_next: Appearance): Promise<void> => {
+      throw new Error("nope");
+    });
+    const logged = vi.spyOn(console, "error").mockImplementation(() => undefined);
+    mount(DEFAULT_APPEARANCE, SYSTEM, onChange);
+    fireEvent.click(screen.getByRole("button", { name: /Customize/ }));
+    await act(async () => {
+      fireEvent.click(screen.getByRole("button", { name: "Save as theme" }));
+    });
+    expect(screen.getByLabelText("Name")).not.toBeNull();
+    expect(screen.getByRole("alert").textContent).toContain("Your colours are still here");
+    expect(logged).toHaveBeenCalled();
+    logged.mockRestore();
+  });
+
   it("cards show the light variant in light mode", () => {
     mount({ ...DEFAULT_APPEARANCE, mode: "light" });
     const preview = screen
@@ -92,11 +143,13 @@ describe("AppearanceSettings", () => {
     expect(onDraft).not.toHaveBeenCalled();
   });
 
-  it("saving the editor stores the custom theme and returns to the group", () => {
+  it("saving the editor stores the custom theme and returns to the group", async () => {
     const { onChange, onDraft } = mount({ ...DEFAULT_APPEARANCE, accent: "teal" });
     fireEvent.click(screen.getByRole("button", { name: /Customize/ }));
     fireEvent.change(screen.getByLabelText("Name"), { target: { value: "Dusk" } });
-    fireEvent.click(screen.getByRole("button", { name: "Save as theme" }));
+    await act(async () => {
+      fireEvent.click(screen.getByRole("button", { name: "Save as theme" }));
+    });
     const midnight = PRESETS[0] as (typeof PRESETS)[number];
     const saved = onChange.mock.calls[0]?.[0] as Appearance;
     expect(onChange).toHaveBeenCalledTimes(1);
@@ -107,7 +160,7 @@ describe("AppearanceSettings", () => {
     expect(saved.custom?.colors.accent).toBe("#5fd0c4");
     expect(midnight.dark.accent).not.toBe("#5fd0c4");
     expect(screen.getByRole("radio", { name: "Midnight theme" })).not.toBeNull();
-    expect(onDraft).toHaveBeenLastCalledWith(null);
+    expect(onDraft).not.toHaveBeenCalled();
   });
 
   it("Escape in the editor returns to the group without saving", () => {

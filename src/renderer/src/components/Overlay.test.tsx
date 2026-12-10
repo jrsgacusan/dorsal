@@ -91,7 +91,7 @@ const BASE = {
   onMenuAnswersChange: () => undefined,
   appearance: DEFAULT_APPEARANCE,
   system: { dark: true, accent: null },
-  onAppearanceChange: () => undefined,
+  onAppearanceChange: () => Promise.resolve(),
   onDraft: () => undefined,
 };
 const TAB: Layout = { anchor: "menu-bar", shape: "tab", maxHeight: 600, notch: null };

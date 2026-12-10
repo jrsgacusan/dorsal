@@ -178,11 +178,15 @@ function Connected() {
       onError: (error) => console.error("appearance change failed", error),
     }),
   );
-  const { mutate: mutateAppearance } = setAppearance;
+  const { mutateAsync: mutateAppearance } = setAppearance;
   const onAppearanceChange = useCallback(
     (next: Appearance) => mutateAppearance(next),
     [mutateAppearance],
   );
+  const savedAppearance = theme?.appearance;
+  useEffect(() => {
+    setDraft(null);
+  }, [savedAppearance]);
   if (!theme) return null;
   return (
     <Overlay

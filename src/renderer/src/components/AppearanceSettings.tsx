@@ -6,6 +6,7 @@ import { useState } from "react";
 import {
   ACCENTS,
   CUSTOM_ID,
+  resolveAccent,
   resolvePalette,
   resolveVariant,
   themeList,
@@ -90,12 +91,29 @@ export function AppearanceSettings({
 }: {
   appearance: Appearance;
   system: SystemAppearance;
-  onChange: (next: Appearance) => void;
+  onChange: (next: Appearance) => Promise<unknown>;
   onDraft: (palette: Palette | null) => void;
 }) {
   const [editing, setEditing] = useState(false);
+  const [saveError, setSaveError] = useState<string | null>(null);
   const variant = resolveVariant(appearance.mode, system);
   const themes = themeList(appearance);
+
+  function change(next: Appearance) {
+    onChange(next).catch(() => undefined);
+  }
+
+  async function save(theme: CustomTheme) {
+    setSaveError(null);
+    try {
+      await onChange({ ...appearance, preset: CUSTOM_ID, accent: "theme", custom: theme });
+    } catch (error) {
+      console.error("theme save failed", error);
+      setSaveError(error instanceof Error ? error.message : "save failed");
+      throw error;
+    }
+    setEditing(false);
+  }
 
   if (editing) {
     const custom = appearance.preset === CUSTOM_ID ? appearance.custom : null;
@@ -107,12 +125,13 @@ export function AppearanceSettings({
         <ThemeEditor
           start={resolvePalette(appearance, system)}
           startName={custom?.name ?? DEFAULT_NAME}
-          onCancel={() => setEditing(false)}
-          onDraft={onDraft}
-          onSave={(theme: CustomTheme) => {
+          error={saveError}
+          onCancel={() => {
+            setSaveError(null);
             setEditing(false);
-            onChange({ ...appearance, preset: CUSTOM_ID, accent: "theme", custom: theme });
           }}
+          onDraft={onDraft}
+          onSave={save}
         />
       </div>
     );
@@ -129,7 +148,7 @@ export function AppearanceSettings({
       <RadioGroup
         aria-labelledby="appearance-mode"
         value={appearance.mode}
-        onValueChange={(value) => onChange({ ...appearance, mode: value as ThemeMode })}
+        onValueChange={(value) => change({ ...appearance, mode: value as ThemeMode })}
         className="flex gap-0.5 rounded-lg border border-field-line bg-field p-0.5"
       >
         {MODES.map(({ value, label, icon: Icon }) => (
@@ -147,7 +166,7 @@ export function AppearanceSettings({
       <RadioGroup
         aria-labelledby="appearance-theme"
         value={appearance.preset}
-        onValueChange={(value) => onChange({ ...appearance, preset: value })}
+        onValueChange={(value) => change({ ...appearance, preset: value })}
         className="grid grid-cols-[repeat(auto-fill,minmax(104px,1fr))] gap-2"
       >
         {themes.map((theme) => (
@@ -158,16 +177,11 @@ export function AppearanceSettings({
       <RadioGroup
         aria-labelledby="appearance-accent"
         value={appearance.accent}
-        onValueChange={(value) => onChange({ ...appearance, accent: value })}
+        onValueChange={(value) => change({ ...appearance, accent: value })}
         className="flex flex-wrap items-center gap-2"
       >
         {ACCENTS.map((accent) => {
-          const dot =
-            accent.id === "theme"
-              ? themeAccent
-              : accent.id === "system"
-                ? (system.accent ?? accent[variant])
-                : accent[variant];
+          const dot = resolveAccent(accent.id, themeAccent, variant, system);
           if (accent.id === "system") {
             return (
               <Radio.Root
@@ -175,7 +189,7 @@ export function AppearanceSettings({
                 value={accent.id}
                 className={`inline-flex h-6 items-center gap-1.5 rounded-full border border-field-line bg-field py-0 pr-2 pl-1 text-[11.5px] text-text-2 data-checked:border-accent data-checked:text-text-1 ${FOCUS}`}
               >
-                <i className="size-3.5 rounded-full" style={{ background: dot ?? undefined }} />
+                <i className="size-3.5 rounded-full" style={{ background: dot }} />
                 System accent
               </Radio.Root>
             );
@@ -186,7 +200,7 @@ export function AppearanceSettings({
               value={accent.id}
               aria-label={accent.name}
               className={`size-[22px] rounded-full border-0 p-0 data-checked:shadow-[0_0_0_2px_var(--color-tab),0_0_0_4px_var(--color-text-2)] ${FOCUS}`}
-              style={{ background: dot ?? undefined }}
+              style={{ background: dot }}
             />
           );
         })}

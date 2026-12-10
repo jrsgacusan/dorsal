@@ -144,7 +144,7 @@ export function Overlay({
   onMenuAnswersChange: (on: boolean) => void;
   appearance: Appearance;
   system: SystemAppearance;
-  onAppearanceChange: (next: Appearance) => void;
+  onAppearanceChange: (next: Appearance) => Promise<unknown>;
   onDraft: (palette: Palette | null) => void;
 }) {
   const [mode, setMode] = useState<Mode>("pill");
