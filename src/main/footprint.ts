@@ -1,4 +1,5 @@
 import type { OverlayMode } from "./agents/plan";
+import type { PhysFootprint } from "./system";
 
 export type ProcessMetric = {
   pid: number;
@@ -6,7 +7,7 @@ export type ProcessMetric = {
   cpu: { percentCPUUsage: number };
 };
 
-export type Footprint = { pids: number[]; cpuPercent: number; processes: number };
+export type Footprint = { pids: readonly number[]; cpuPercent: number };
 
 export const FOOTPRINT_LIMIT_MB = 250;
 const BYTES_PER_MB = 1048576;
@@ -29,7 +30,6 @@ export function summarize(metrics: ProcessMetric[]): Footprint {
   return {
     pids: metrics.map((metric) => metric.pid),
     cpuPercent: round1(cpu),
-    processes: metrics.length,
   };
 }
 
@@ -39,7 +39,7 @@ function message(error: unknown): string {
 
 export function createFootprintSampler(deps: {
   metrics: () => ProcessMetric[];
-  physical: (pids: readonly number[]) => Promise<number>;
+  physical: (pids: readonly number[]) => Promise<PhysFootprint>;
   log: (line: string) => void;
   warn: (line: string) => void;
   schedule?: Schedule;
@@ -60,7 +60,8 @@ export function createFootprintSampler(deps: {
     deps.warn(`footprint sample failed: ${reason}`);
   }
 
-  function report(mode: OverlayMode, bytes: number, cpuPercent: number, processes: number) {
+  function report(mode: OverlayMode, physical: PhysFootprint, cpuPercent: number) {
+    const { bytes, processes } = physical;
     if (!Number.isFinite(bytes)) {
       failed("no usable footprint");
       return;
@@ -86,14 +87,14 @@ export function createFootprintSampler(deps: {
       failed(message(error));
       return;
     }
-    if (footprint.processes === 0 || !Number.isFinite(footprint.cpuPercent)) {
+    if (footprint.pids.length === 0 || !Number.isFinite(footprint.cpuPercent)) {
       failed("no usable metrics");
       return;
     }
     deps.physical(footprint.pids).then(
-      (bytes) => {
+      (physical) => {
         if (current !== generation) return;
-        report(mode, bytes, footprint.cpuPercent, footprint.processes);
+        report(mode, physical, footprint.cpuPercent);
       },
       (error: unknown) => {
         if (current !== generation) return;

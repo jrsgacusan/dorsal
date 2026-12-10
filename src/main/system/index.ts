@@ -1,1 +1,6 @@
-export { parsePhysFootprint, readPhysFootprint, type ExecFileLike } from "./footprint";
+export {
+  parsePhysFootprint,
+  readPhysFootprint,
+  type ExecFileLike,
+  type PhysFootprint,
+} from "./footprint";
