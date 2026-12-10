@@ -15,4 +15,4 @@ rule:
           kind: rule_set
           has:
             kind: selectors
-            regex: \[data-loops\]
+            regex: ^\s*\[data-loops\][^,]*(,\s*\[data-loops\][^,]*)*$
