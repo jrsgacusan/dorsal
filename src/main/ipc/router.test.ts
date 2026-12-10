@@ -28,12 +28,32 @@ function agent(terminal: string | null, sessionId: string | null = null): AgentR
     terminal,
     sessionId,
     menu: false,
+    agent: "claude",
   };
 }
 
+function screenRows(cursor: string, question = "Which colour?"): string[] {
+  const row = (key: string, label: string) => `  ${cursor === key ? "❯" : " "} ${key}. ${label}`;
+  return [
+    "  Ask · Colour",
+    `  ${question}`,
+    row("1", "Green"),
+    "       Choose green.",
+    row("2", "Amber"),
+    "       Choose amber.",
+    row("3", "Red"),
+    "       Choose red.",
+    row("4", "Type something else"),
+    "  ↑/↓ to navigate · enter to select · esc to cancel",
+  ];
+}
+
+const SIGNATURE =
+  "  Ask · Colour\n  Which colour?\n    1. Green\n       Choose green.\n    2. Amber\n       Choose amber.\n    3. Red\n       Choose red.\n    4. Type something else";
+
 function setup(
   view: AgentsView = ready,
-  options: { placement?: Placement; displays?: DisplayOption[] } = {},
+  options: { placement?: Placement; displays?: DisplayOption[]; menuAnswers?: boolean } = {},
 ) {
   const events = new EventEmitter();
   const layoutEvents = new EventEmitter();
@@ -72,6 +92,33 @@ function setup(
         ok: true,
       }),
     ),
+    readScreen: vi.fn(
+      async (
+        _handle: string,
+      ): Promise<
+        { ok: true; result: string[] } | { ok: false; kind: "orca"; message: string }
+      > => ({ ok: true, result: screenRows("1") }),
+    ),
+    sendKey: vi.fn(
+      async (
+        _handle: string,
+        _key: string,
+      ): Promise<{ ok: true } | { ok: false; kind: "orca"; message: string }> => ({ ok: true }),
+    ),
+    sendEnter: vi.fn(
+      async (
+        _handle: string,
+      ): Promise<{ ok: true } | { ok: false; kind: "orca"; message: string }> => ({
+        ok: true,
+      }),
+    ),
+  };
+  const menuState = { on: options.menuAnswers ?? false };
+  const menuSettings = {
+    get: vi.fn((): boolean => menuState.on),
+    set: vi.fn((value: boolean) => {
+      menuState.on = value;
+    }),
   };
   const watched: { sessionId: string; signal: AbortSignal }[] = [];
   const conversation = {
@@ -96,6 +143,7 @@ function setup(
     events: visibilityEvents,
   };
   const refresh = vi.fn();
+  const wait = vi.fn(async (): Promise<void> => undefined);
   const seen = { mark: vi.fn() };
   const router = createAppRouter({
     poller: { current: () => view, events, refresh },
@@ -104,6 +152,8 @@ function setup(
     visibility,
     commands,
     orca,
+    menuSettings,
+    wait,
     conversation,
     links,
     displays: () => options.displays ?? connected,
@@ -119,6 +169,9 @@ function setup(
     overlay,
     settings,
     orca,
+    wait,
+    menuSettings,
+    menuState,
     conversation,
     links,
     watched,
@@ -667,5 +720,273 @@ describe("app router", () => {
       createCaller({}).settings.setPlacement({ anchor: "left" as "corner", displayId: null }),
     ).rejects.toThrow();
     expect(settings.set).not.toHaveBeenCalled();
+  });
+});
+
+describe("menus", () => {
+  function menuAgents(overrides: Partial<AgentRow> = {}): AgentsView {
+    return {
+      status: "ready",
+      agents: [{ ...agent("term_a"), menu: true, ...overrides }, agent("term_b")],
+      at: 1,
+    };
+  }
+
+  const pick = { key: "term_a", option: "2", signature: SIGNATURE };
+
+  it("menu is off while the setting is off", async () => {
+    const { createCaller, orca } = setup(menuAgents());
+    expect(await createCaller({}).agents.menu({ key: "term_a", at: 1 })).toEqual({
+      status: "off",
+    });
+    expect(orca.readScreen).not.toHaveBeenCalled();
+  });
+
+  it("menu reads and parses the screen of a claude menu agent", async () => {
+    const { createCaller, orca } = setup(menuAgents(), { menuAnswers: true });
+    expect(await createCaller({}).agents.menu({ key: "term_a", at: 1 })).toEqual({
+      status: "ready",
+      menu: {
+        question: "Which colour?",
+        options: [
+          { key: "1", label: "Green", detail: "Choose green." },
+          { key: "2", label: "Amber", detail: "Choose amber." },
+          { key: "3", label: "Red", detail: "Choose red." },
+        ],
+        signature: SIGNATURE,
+      },
+    });
+    expect(orca.readScreen).toHaveBeenCalledWith("term_a");
+  });
+
+  it("menu is none for a non-claude agent", async () => {
+    const { createCaller, orca } = setup(menuAgents({ agent: "codex" }), { menuAnswers: true });
+    expect(await createCaller({}).agents.menu({ key: "term_a", at: 1 })).toEqual({
+      status: "none",
+    });
+    expect(orca.readScreen).not.toHaveBeenCalled();
+  });
+
+  it("menu is none for an agent not on a menu", async () => {
+    const { createCaller, orca } = setup(menuAgents({ menu: false }), { menuAnswers: true });
+    expect(await createCaller({}).agents.menu({ key: "term_a", at: 1 })).toEqual({
+      status: "none",
+    });
+    expect(orca.readScreen).not.toHaveBeenCalled();
+  });
+
+  it("menu is none when the screen does not parse", async () => {
+    const { createCaller, orca } = setup(menuAgents(), { menuAnswers: true });
+    orca.readScreen.mockResolvedValueOnce({ ok: true, result: ["❯", "  idle"] });
+    expect(await createCaller({}).agents.menu({ key: "term_a", at: 1 })).toEqual({
+      status: "none",
+    });
+  });
+
+  it("menu reports an Orca failure", async () => {
+    const { createCaller, orca } = setup(menuAgents(), { menuAnswers: true });
+    orca.readScreen.mockResolvedValueOnce({ ok: false, kind: "orca", message: "no pane" });
+    expect(await createCaller({}).agents.menu({ key: "term_a", at: 1 })).toEqual({
+      status: "error",
+      message: "no pane",
+    });
+  });
+
+  it("pickMenu refuses when the setting is off", async () => {
+    const { createCaller, orca } = setup(menuAgents());
+    expect(await createCaller({}).agents.pickMenu(pick)).toEqual({
+      ok: false,
+      reason: "off",
+      message: "Menu answers are off",
+    });
+    expect(orca.readScreen).not.toHaveBeenCalled();
+    expect(orca.sendKey).not.toHaveBeenCalled();
+  });
+
+  it("pickMenu sends nothing when the signature differs", async () => {
+    const { createCaller, orca } = setup(menuAgents(), { menuAnswers: true });
+    orca.readScreen.mockResolvedValueOnce({ ok: true, result: screenRows("1", "Which size?") });
+    expect(await createCaller({}).agents.pickMenu(pick)).toEqual({
+      ok: false,
+      reason: "changed",
+      message: "This menu changed in Orca. Nothing was sent.",
+    });
+    expect(orca.readScreen).toHaveBeenCalledTimes(1);
+    expect(orca.sendKey).not.toHaveBeenCalled();
+    expect(orca.sendEnter).not.toHaveBeenCalled();
+  });
+
+  it("pickMenu sends nothing when the option is not on the menu", async () => {
+    const { createCaller, orca } = setup(menuAgents(), { menuAnswers: true });
+    expect(await createCaller({}).agents.pickMenu({ ...pick, option: "4" })).toMatchObject({
+      ok: false,
+      reason: "changed",
+    });
+    expect(orca.sendKey).not.toHaveBeenCalled();
+  });
+
+  it("pickMenu sends Enter only after the cursor moved to the pick", async () => {
+    const { createCaller, orca } = setup(menuAgents(), { menuAnswers: true });
+    const order: string[] = [];
+    orca.readScreen.mockImplementation(async () => {
+      order.push("read");
+      return { ok: true, result: screenRows(order.includes("key") ? "2" : "1") };
+    });
+    orca.sendKey.mockImplementation(async () => {
+      order.push("key");
+      return { ok: true };
+    });
+    orca.sendEnter.mockImplementation(async () => {
+      order.push("enter");
+      return { ok: true };
+    });
+    expect(await createCaller({}).agents.pickMenu(pick)).toEqual({ ok: true });
+    expect(order).toEqual(["read", "key", "read", "enter"]);
+    expect(orca.sendKey).toHaveBeenCalledWith("term_a", "2");
+    expect(orca.sendEnter).toHaveBeenCalledTimes(1);
+    expect(orca.sendEnter).toHaveBeenCalledWith("term_a");
+  });
+
+  it("pickMenu sends no Enter when the screen still shows the pre-key cursor", async () => {
+    const { createCaller, orca } = setup(menuAgents(), { menuAnswers: true });
+    expect(await createCaller({}).agents.pickMenu({ ...pick, option: "1" })).toEqual({
+      ok: false,
+      reason: "changed",
+      message: "The menu didn't take the key. Check Orca",
+    });
+    expect(orca.sendEnter).not.toHaveBeenCalled();
+    expect(orca.readScreen).toHaveBeenCalledTimes(6);
+  });
+
+  it("pickMenu sends no Enter on a stale read when picking the default", async () => {
+    const { createCaller, orca } = setup(menuAgents(), { menuAnswers: true });
+    orca.readScreen
+      .mockResolvedValueOnce({ ok: true, result: screenRows("1") })
+      .mockResolvedValueOnce({ ok: true, result: screenRows("1") })
+      .mockResolvedValueOnce({ ok: true, result: ["❯", "  idle"] });
+    expect(await createCaller({}).agents.pickMenu({ ...pick, option: "1" })).toEqual({
+      ok: true,
+    });
+    expect(orca.sendKey).toHaveBeenCalledWith("term_a", "1");
+    expect(orca.sendEnter).not.toHaveBeenCalled();
+  });
+
+  it("pickMenu sends no Enter when the key answered the menu", async () => {
+    const { createCaller, orca } = setup(menuAgents(), { menuAnswers: true });
+    orca.readScreen
+      .mockResolvedValueOnce({ ok: true, result: screenRows("1") })
+      .mockResolvedValueOnce({ ok: true, result: ["❯", "  idle"] });
+    expect(await createCaller({}).agents.pickMenu(pick)).toEqual({ ok: true });
+    expect(orca.sendKey).toHaveBeenCalledWith("term_a", "2");
+    expect(orca.sendEnter).not.toHaveBeenCalled();
+  });
+
+  it("pickMenu sends no Enter when the cursor is elsewhere", async () => {
+    const { createCaller, orca } = setup(menuAgents(), { menuAnswers: true });
+    orca.readScreen
+      .mockResolvedValueOnce({ ok: true, result: screenRows("1") })
+      .mockResolvedValueOnce({ ok: true, result: screenRows("3") });
+    expect(await createCaller({}).agents.pickMenu(pick)).toEqual({
+      ok: false,
+      reason: "changed",
+      message: "The menu didn't take the key. Check Orca",
+    });
+    expect(orca.sendEnter).not.toHaveBeenCalled();
+  });
+
+  it("pickMenu reports a failed re-read after the key", async () => {
+    const { createCaller, orca, refresh } = setup(menuAgents(), { menuAnswers: true });
+    orca.readScreen
+      .mockResolvedValueOnce({ ok: true, result: screenRows("1") })
+      .mockResolvedValueOnce({ ok: false, kind: "orca", message: "no pane" });
+    expect(await createCaller({}).agents.pickMenu(pick)).toEqual({
+      ok: false,
+      reason: "failed",
+      message: "The key was sent, but Dorsal couldn't confirm it. Check Orca before you retry",
+    });
+    expect(orca.sendEnter).not.toHaveBeenCalled();
+    expect(refresh).toHaveBeenCalled();
+  });
+
+  it("pickMenu reports a failed Enter", async () => {
+    const { createCaller, orca } = setup(menuAgents(), { menuAnswers: true });
+    orca.readScreen
+      .mockResolvedValueOnce({ ok: true, result: screenRows("1") })
+      .mockResolvedValueOnce({ ok: true, result: screenRows("2") });
+    orca.sendEnter.mockResolvedValueOnce({ ok: false, kind: "orca", message: "no pane" });
+    expect(await createCaller({}).agents.pickMenu(pick)).toEqual({
+      ok: false,
+      reason: "failed",
+      message: "The key was sent, but Dorsal couldn't confirm it. Check Orca before you retry",
+    });
+  });
+
+  describe("pickMenu sends nothing", () => {
+    async function expectSilent(
+      view: AgentsView,
+      options: { menuAnswers?: boolean },
+      key = "term_a",
+    ) {
+      const { createCaller, orca } = setup(view, options);
+      await createCaller({}).agents.pickMenu({ ...pick, key });
+      expect(orca.readScreen).not.toHaveBeenCalled();
+      expect(orca.sendKey).not.toHaveBeenCalled();
+      expect(orca.sendEnter).not.toHaveBeenCalled();
+    }
+
+    it("to a non-claude agent", async () => {
+      await expectSilent(menuAgents({ agent: "codex" }), { menuAnswers: true });
+    });
+
+    it("to an agent not on a menu", async () => {
+      await expectSilent(menuAgents({ menu: false }), { menuAnswers: true });
+    });
+
+    it("to an unknown key", async () => {
+      await expectSilent(menuAgents(), { menuAnswers: true }, "term_x");
+    });
+
+    it("to an agent with no terminal", async () => {
+      await expectSilent(menuAgents({ terminal: null }), { menuAnswers: true });
+    });
+
+    it("while Orca is not ready", async () => {
+      await expectSilent({ status: "loading" }, { menuAnswers: true });
+    });
+  });
+
+  it("pickMenu reports a failed key send", async () => {
+    const { createCaller, orca } = setup(menuAgents(), { menuAnswers: true });
+    orca.sendKey.mockResolvedValueOnce({ ok: false, kind: "orca", message: "no pane" });
+    expect(await createCaller({}).agents.pickMenu(pick)).toEqual({
+      ok: false,
+      reason: "failed",
+      message: "no pane",
+    });
+    expect(orca.sendEnter).not.toHaveBeenCalled();
+  });
+
+  it("pickMenu refreshes the poller after sending", async () => {
+    const { createCaller, orca, refresh } = setup(menuAgents(), { menuAnswers: true });
+    orca.readScreen
+      .mockResolvedValueOnce({ ok: true, result: screenRows("1") })
+      .mockResolvedValueOnce({ ok: true, result: ["❯", "  idle"] });
+    await createCaller({}).agents.pickMenu(pick);
+    expect(refresh).toHaveBeenCalled();
+  });
+
+  it("pickMenu rejects a non-digit option", async () => {
+    const { createCaller, orca } = setup(menuAgents(), { menuAnswers: true });
+    await expect(createCaller({}).agents.pickMenu({ ...pick, option: "10" })).rejects.toThrow();
+    expect(orca.readScreen).not.toHaveBeenCalled();
+  });
+
+  it("setMenuAnswers saves and menuAnswers reads it back", async () => {
+    const { createCaller, menuSettings } = setup();
+    const caller = createCaller({});
+    expect(await caller.settings.menuAnswers()).toBe(false);
+    await caller.settings.setMenuAnswers({ on: true });
+    expect(menuSettings.set).toHaveBeenCalledWith(true);
+    expect(await caller.settings.menuAnswers()).toBe(true);
   });
 });

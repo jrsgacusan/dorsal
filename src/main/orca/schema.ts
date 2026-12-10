@@ -68,6 +68,20 @@ export const SendResultSchema = z.looseObject({
   requestId: text,
 });
 
+export const TerminalReadResultSchema = z.looseObject({
+  terminal: z.looseObject({
+    handle: text,
+    status: text,
+    tail: z.array(z.string()).default([]),
+    source: text,
+  }),
+});
+
+export const MenuSendResultSchema = z.looseObject({
+  send: SendResultSchema.nullable().optional(),
+  accepted: z.boolean().nullable().optional(),
+});
+
 export const EnvelopeSchema = z.looseObject({
   ok: z.boolean(),
   result: z.unknown().optional(),
@@ -87,6 +101,7 @@ export type PsResult = z.infer<typeof PsResultSchema>;
 export type StatusResult = z.infer<typeof StatusResultSchema>;
 export type AgentListResult = z.infer<typeof AgentListResultSchema>;
 export type AgentReadResult = z.infer<typeof AgentReadResultSchema>;
+export type TerminalReadResult = z.infer<typeof TerminalReadResultSchema>;
 export type OrcaResultFor<K extends keyof typeof RESULT_SCHEMAS> = z.infer<
   (typeof RESULT_SCHEMAS)[K]
 >;

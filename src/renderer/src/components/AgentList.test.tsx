@@ -62,6 +62,7 @@ function row(overrides: Partial<AgentRow> & Pick<AgentRow, "key" | "state">): Ag
     terminal: `term_${overrides.key}`,
     sessionId: `session_${overrides.key}`,
     menu: false,
+    agent: "claude",
     ...overrides,
   };
 }

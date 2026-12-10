@@ -12,6 +12,7 @@ export type AgentRow = {
   terminal: string | null;
   sessionId: string | null;
   menu: boolean;
+  agent: string;
 };
 
 export type AgentsView =
@@ -42,3 +43,18 @@ export type GroupChange = {
   from: AgentState | null;
   to: AgentState | null;
 };
+
+export type MenuOption = { key: string; label: string; detail: string };
+
+export type Menu = { question: string; options: MenuOption[]; signature: string };
+
+export type MenuView =
+  | { status: "off" }
+  | { status: "none" }
+  | { status: "loading" }
+  | { status: "ready"; menu: Menu }
+  | { status: "error"; message: string };
+
+export type MenuPickResult =
+  | { ok: true }
+  | { ok: false; reason: "changed" | "off" | "failed"; message: string };

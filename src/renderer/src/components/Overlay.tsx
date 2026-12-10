@@ -29,6 +29,7 @@ import { ChatView } from "@/components/ChatView";
 import { Pill } from "@/components/Pill";
 import { Nudge } from "@/components/Nudge";
 import { PlacementSettings } from "@/components/PlacementSettings";
+import type { MenuControl } from "@/hooks/useMenu";
 import type { ReplyStore } from "@/lib/replies";
 import { useClickThrough } from "@/hooks/useClickThrough";
 import { usePrefersReducedMotion } from "@/hooks/usePrefersReducedMotion";
@@ -103,6 +104,9 @@ export function Overlay({
   onSeen,
   replies,
   setKeyboard,
+  menu,
+  menuAnswers,
+  onMenuAnswersChange,
 }: {
   view: AgentsView;
   layout: Layout;
@@ -126,6 +130,9 @@ export function Overlay({
   onSeen: (agent: AgentRow) => void;
   replies: ReplyStore;
   setKeyboard: (take: boolean) => void;
+  menu: MenuControl;
+  menuAnswers: boolean | undefined;
+  onMenuAnswersChange: (on: boolean) => void;
 }) {
   const [mode, setMode] = useState<Mode>("pill");
   const reduceMotion = usePrefersReducedMotion();
@@ -464,6 +471,8 @@ export function Overlay({
                           displays={displays}
                           placement={placement}
                           onChange={onPlacementChange}
+                          menuAnswers={menuAnswers}
+                          onMenuAnswersChange={onMenuAnswersChange}
                           onClose={() => change("pill")}
                         />
                       )}
@@ -495,6 +504,7 @@ export function Overlay({
                           onLink={onLink}
                           replies={replies}
                           keyboard={holdKeyboard}
+                          menu={menu}
                         />
                       )}
                       {mode === "nudge" && nudge && (

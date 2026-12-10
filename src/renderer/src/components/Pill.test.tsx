@@ -28,6 +28,7 @@ function ready(...states: AgentState[]): AgentsView {
     terminal: null,
     sessionId: null,
     menu: false,
+    agent: "claude",
   }));
   return { status: "ready", agents, at: 0 };
 }

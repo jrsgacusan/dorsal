@@ -24,6 +24,7 @@ function row(key: string, state: AgentState): AgentRow {
     terminal: null,
     sessionId: null,
     menu: false,
+    agent: "claude",
   };
 }
 

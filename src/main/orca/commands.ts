@@ -31,4 +31,16 @@ export function replyArgs(handle: string, text: string): readonly string[] {
   ];
 }
 
+export function screenReadArgs(handle: string): readonly string[] {
+  return ["terminal", "read", "--terminal", handle, "--screen", "--json"];
+}
+
+export function menuKeyArgs(handle: string, key: string): readonly string[] {
+  return ["terminal", "send", "--terminal", handle, "--text", key, "--json"];
+}
+
+export function menuEnterArgs(handle: string): readonly string[] {
+  return ["terminal", "send", "--terminal", handle, "--enter", "--json"];
+}
+
 export const RAISE_ORCA = { file: "/usr/bin/open", args: ["-b", "com.stablyai.orca"] } as const;
