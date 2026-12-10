@@ -396,7 +396,11 @@ export function ChatView({
           <MenuAnswers control={menu} onOpen={() => void open()} opening={opening.pending} />
         ) : agent.menu ? (
           <div className="flex items-center gap-2">
-            <p className="m-0 min-w-0 flex-1 text-[11px] text-text-3">Menus are answered in Orca</p>
+            <p className="m-0 min-w-0 flex-1 text-[11px] text-text-3">
+              {menu?.view.status === "error"
+                ? `Couldn't read this menu: ${menu.view.message}`
+                : "Menus are answered in Orca"}
+            </p>
             <Button
               size="sm"
               disabled={opening.pending || !terminal}

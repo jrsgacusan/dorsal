@@ -458,6 +458,19 @@ describe("ChatView reply", () => {
     expect(screen.queryByRole("button", { name: "Answer Green" })).toBeNull();
   });
 
+  it("a menu read error shows its message next to Answer in Orca", () => {
+    renderChat(ready(TURNS), {
+      agent: { ...AGENT, menu: true },
+      menu: {
+        view: { status: "error", message: "Orca timed out" },
+        pick: async () => ({ ok: true }),
+      },
+    });
+    expect(screen.getByText("Couldn't read this menu: Orca timed out")).not.toBeNull();
+    expect(screen.queryByText("Menus are answered in Orca")).toBeNull();
+    expect(screen.getByRole("button", { name: "Answer in Orca" })).not.toBeNull();
+  });
+
   it("a menu refusal shows Not sent with Answer in Orca and keeps the reply box", async () => {
     const { props } = renderChat(ready(TURNS), {
       send: async () => ({ ok: false, reason: "menu", message: "Answer this one in Orca" }),
