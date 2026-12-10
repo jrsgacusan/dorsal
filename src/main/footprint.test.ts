@@ -1,17 +1,26 @@
 import { describe, expect, it, vi } from "vitest";
 import { createFootprintSampler, summarize, type ProcessMetric } from "./footprint";
 
-function metric(workingSetSize: number, percentCPUUsage: number): ProcessMetric {
-  return { type: "Browser", memory: { workingSetSize }, cpu: { percentCPUUsage } };
+const MB = 1024 * 1024;
+
+function metric(pid: number, percentCPUUsage: number): ProcessMetric {
+  return { pid, type: "Browser", cpu: { percentCPUUsage } };
 }
 
-function setup(metrics: ProcessMetric[] | (() => ProcessMetric[])) {
+const flush = () => new Promise((resolve) => setTimeout(resolve, 0));
+
+function setup(
+  metrics: ProcessMetric[] | (() => ProcessMetric[]),
+  physical: (pids: readonly number[]) => Promise<number> = () => Promise.resolve(150 * MB),
+) {
   const read = typeof metrics === "function" ? metrics : () => metrics;
   const scheduled: { fn: () => void; ms: number; cancel: ReturnType<typeof vi.fn> }[] = [];
   const log = vi.fn();
   const warn = vi.fn();
+  const physicalSpy = vi.fn(physical);
   const sampler = createFootprintSampler({
     metrics: read,
+    physical: physicalSpy,
     log,
     warn,
     schedule: (fn, ms) => {
@@ -20,13 +29,21 @@ function setup(metrics: ProcessMetric[] | (() => ProcessMetric[])) {
       return { cancel };
     },
   });
-  return { sampler, scheduled, log, warn };
+  return { sampler, scheduled, log, warn, physical: physicalSpy };
+}
+
+function deferred() {
+  let resolve: (value: number) => void = () => undefined;
+  const promise = new Promise<number>((done) => {
+    resolve = done;
+  });
+  return { promise, resolve };
 }
 
 describe("summarize", () => {
-  it("summarize sums memory and cpu", () => {
-    expect(summarize([metric(102400, 0.5), metric(51200, 1.25)])).toEqual({
-      memoryMB: 150,
+  it("summarize collects pids and cpu", () => {
+    expect(summarize([metric(1, 0.5), metric(2, 1.25)])).toEqual({
+      pids: [1, 2],
       cpuPercent: 1.8,
       processes: 2,
     });
@@ -34,37 +51,54 @@ describe("summarize", () => {
 });
 
 describe("createFootprintSampler", () => {
-  const normal = [metric(102400, 0.5), metric(51200, 1.25)];
+  const normal = [metric(1, 0.5), metric(2, 1.25)];
 
-  it("samples once after a mode change", () => {
-    const { sampler, scheduled, log } = setup(normal);
+  it("samples once after a mode change", async () => {
+    const { sampler, scheduled, log, warn, physical } = setup(normal);
     sampler.setMode("collapsed");
     expect(scheduled).toHaveLength(1);
     expect(scheduled[0]?.ms).toBe(30000);
     scheduled[0]?.fn();
+    await flush();
     expect(log).toHaveBeenCalledTimes(1);
     expect(log).toHaveBeenCalledWith(
-      "footprint collapsed: 150 MB working set, 1.8% CPU over 2 processes",
+      "footprint collapsed: 150 MB phys_footprint, 1.8% CPU over 2 processes",
     );
+    expect(physical).toHaveBeenCalledWith([1, 2]);
+    expect(warn).not.toHaveBeenCalled();
   });
 
-  it("cancels the pending sample on a new mode", () => {
+  it("cancels the pending sample on a new mode", async () => {
     const { sampler, scheduled, log } = setup(normal);
     sampler.setMode("collapsed");
     sampler.setMode("expanded");
     expect(scheduled[0]?.cancel).toHaveBeenCalledTimes(1);
     scheduled[1]?.fn();
+    await flush();
     expect(log).toHaveBeenCalledTimes(1);
     expect(log.mock.calls[0]?.[0]).toContain("footprint expanded:");
   });
 
-  it("logs a large working set without warning", () => {
-    const { sampler, scheduled, log, warn } = setup([metric(307200, 2)]);
+  it("warns above 250 MB", async () => {
+    const { sampler, scheduled, log, warn } = setup([metric(1, 2)], () =>
+      Promise.resolve(260 * MB),
+    );
     sampler.setMode("expanded");
     scheduled[0]?.fn();
+    await flush();
     expect(log).toHaveBeenCalledWith(
-      "footprint expanded: 300 MB working set, 2% CPU over 1 processes",
+      "footprint expanded: 260 MB phys_footprint, 2% CPU over 1 processes",
     );
+    expect(warn).toHaveBeenCalledWith(
+      "footprint expanded: 260 MB phys_footprint is above the 250 MB limit",
+    );
+  });
+
+  it("does not warn at exactly 250 MB", async () => {
+    const { sampler, scheduled, warn } = setup([metric(1, 2)], () => Promise.resolve(250 * MB));
+    sampler.setMode("expanded");
+    scheduled[0]?.fn();
+    await flush();
     expect(warn).not.toHaveBeenCalled();
   });
 
@@ -85,7 +119,7 @@ describe("createFootprintSampler", () => {
     expect(metrics).toHaveBeenCalledTimes(2);
   });
 
-  it("warns when reading metrics fails", () => {
+  it("warns when reading metrics fails", async () => {
     let calls = 0;
     const { sampler, scheduled, log, warn } = setup(() => {
       calls += 1;
@@ -96,6 +130,7 @@ describe("createFootprintSampler", () => {
     });
     sampler.setMode("collapsed");
     scheduled[0]?.fn();
+    await flush();
     expect(warn).toHaveBeenCalledTimes(1);
     expect(warn.mock.calls[0]?.[0]).toContain("footprint sample failed: boom");
     expect(log).not.toHaveBeenCalled();
@@ -115,16 +150,63 @@ describe("createFootprintSampler", () => {
     expect(scheduled).toHaveLength(1);
   });
 
-  it("warns on an empty or non-finite sample", () => {
+  it("warns on an empty or non-finite sample", async () => {
     const empty = setup([]);
     empty.sampler.setMode("collapsed");
     empty.scheduled[0]?.fn();
+    await flush();
     expect(empty.warn.mock.calls.at(-1)?.[0]).toContain("footprint sample failed");
     expect(empty.log).not.toHaveBeenCalled();
-    const nan = setup([metric(Number.NaN, 1)]);
+    expect(empty.physical).not.toHaveBeenCalled();
+    const nan = setup([metric(1, Number.NaN)]);
     nan.sampler.setMode("collapsed");
     nan.scheduled[0]?.fn();
+    await flush();
     expect(nan.warn.mock.calls.at(-1)?.[0]).toContain("footprint sample failed");
     expect(nan.log).not.toHaveBeenCalled();
+  });
+
+  it("warns when the physical read fails", async () => {
+    const { sampler, scheduled, log, warn } = setup(normal, () =>
+      Promise.reject(new Error("exit 66")),
+    );
+    sampler.setMode("collapsed");
+    scheduled[0]?.fn();
+    await flush();
+    expect(warn.mock.calls[0]?.[0]).toContain("footprint sample failed: exit 66");
+    expect(log).not.toHaveBeenCalled();
+  });
+
+  it("warns on a non-finite physical total", async () => {
+    const { sampler, scheduled, log, warn } = setup(normal, () => Promise.resolve(Number.NaN));
+    sampler.setMode("collapsed");
+    scheduled[0]?.fn();
+    await flush();
+    expect(warn.mock.calls[0]?.[0]).toContain("footprint sample failed");
+    expect(log).not.toHaveBeenCalled();
+  });
+
+  it("drops a result that arrives after a mode change", async () => {
+    const pending = deferred();
+    const { sampler, scheduled, log, warn } = setup(normal, () => pending.promise);
+    sampler.setMode("collapsed");
+    scheduled[0]?.fn();
+    sampler.setMode("expanded");
+    pending.resolve(300 * MB);
+    await flush();
+    expect(log).not.toHaveBeenCalled();
+    expect(warn).not.toHaveBeenCalled();
+  });
+
+  it("drops a result that arrives after stop", async () => {
+    const pending = deferred();
+    const { sampler, scheduled, log, warn } = setup(normal, () => pending.promise);
+    sampler.setMode("collapsed");
+    scheduled[0]?.fn();
+    sampler.stop();
+    pending.resolve(300 * MB);
+    await flush();
+    expect(log).not.toHaveBeenCalled();
+    expect(warn).not.toHaveBeenCalled();
   });
 });
