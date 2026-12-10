@@ -30,6 +30,7 @@ import {
   openSettingsStore,
   type StoreLike,
 } from "./settings";
+import { createRenameStore, type RenameStore } from "./renames";
 import { createSeenStore, type SeenStore } from "./seen";
 import { createShortcut } from "./shortcut";
 import { readPhysFootprint } from "./system";
@@ -41,8 +42,10 @@ let running: Running<ReturnType<typeof createPillWindow>, Tray> | undefined;
 
 const orca = createOrcaRunner();
 let seen: SeenStore | undefined;
+let renames: RenameStore | undefined;
 const poller = createPoller({
   runner: orca,
+  renames: { all: () => renames?.all() ?? {}, drop: (keys) => renames?.drop(keys) },
   seen: (key, updatedAt) => seen?.isSeen(key, updatedAt) ?? true,
 });
 const footprint = createFootprintSampler({
@@ -143,10 +146,13 @@ start({
     disposers.push(() => appearance.dispose());
     const seenStore = createSeenStore(settingsStore(), Date.now);
     seen = seenStore;
+    const renameStore = createRenameStore(settingsStore(), Date.now);
+    renames = renameStore;
     ipcHandler = createIPCHandler({
       router: createAppRouter({
         poller,
         seen: seenStore,
+        renames: renameStore,
         overlay,
         visibility,
         commands,

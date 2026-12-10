@@ -2,6 +2,7 @@ import Store from "electron-store";
 import { z } from "zod";
 import { ANCHORS } from "../shared/layout";
 import type { Placement } from "../shared/layout";
+import type { RenameRecord } from "./renames";
 import {
   ACCENT_IDS,
   CUSTOM_ID,
@@ -51,6 +52,7 @@ export type Settings = {
   placement: Placement;
   shortcut: string;
   seen: SeenRecord;
+  renames: RenameRecord;
   menuAnswers: boolean;
   appearance: Appearance;
 };
@@ -70,6 +72,7 @@ const DEFAULTS: Settings = {
   placement: DEFAULT_PLACEMENT,
   shortcut: DEFAULT_SHORTCUT,
   seen: DEFAULT_SEEN,
+  renames: {},
   menuAnswers: false,
   appearance: DEFAULT_APPEARANCE,
 };
@@ -167,6 +170,15 @@ export function openSettingsStore(): StoreLike {
           },
           required: ["since", "turns"],
           default: DEFAULT_SEEN,
+        },
+        renames: {
+          type: "object",
+          additionalProperties: {
+            type: "object",
+            properties: { title: { type: "string" }, at: { type: "number" } },
+            required: ["title", "at"],
+          },
+          default: {},
         },
         menuAnswers: { type: "boolean", default: false },
         appearance: { type: "object", default: DEFAULT_APPEARANCE },

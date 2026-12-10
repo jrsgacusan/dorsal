@@ -1,4 +1,4 @@
-import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { MotionGlobalConfig } from "motion/react";
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import type {
@@ -7,6 +7,7 @@ import type {
   ChatView as ChatViewState,
   MenuPickResult,
   MenuView,
+  RenameResult,
   ReplyResult,
 } from "../../../shared/agents";
 import type { Layout } from "../../../shared/layout";
@@ -55,6 +56,7 @@ function renderChat(
     onLink: (url: string) => void;
     send: SendReply;
     menu: MenuControl;
+    onRename: (key: string, title: string) => Promise<RenameResult>;
   }> = {},
 ) {
   const { send = async () => ({ ok: true as const }), ...rest } = overrides;
@@ -69,6 +71,7 @@ function renderChat(
     onLink: vi.fn(),
     replies: createReplyStore(sendSpy, () => 1000),
     keyboard: vi.fn(),
+    onRename: vi.fn(async (_key: string, _title: string) => ({ ok: true as const })),
     ...rest,
   };
   const utils = render(<ChatView {...props} />);
@@ -620,5 +623,57 @@ describe("confirmedBy", () => {
       ),
     ).toBe(false);
     expect(confirmedBy({ status: "loading" }, outgoing, 0)).toBe(false);
+  });
+
+  it("the header pencil opens the rename field", () => {
+    renderChat(ready(TURNS));
+    fireEvent.click(screen.getByRole("button", { name: "Rename session: Fix the tax" }));
+    const input = screen.getByLabelText("Session title") as HTMLInputElement;
+    expect(input.value).toBe("Fix the tax");
+    expect(document.activeElement).toBe(input);
+  });
+
+  it("Escape in the rename field does not leave the chat", () => {
+    const { props } = renderChat(ready(TURNS));
+    fireEvent.click(screen.getByRole("button", { name: "Rename session: Fix the tax" }));
+    fireEvent.keyDown(screen.getByLabelText("Session title"), { key: "Escape" });
+    expect(props.onBack).not.toHaveBeenCalled();
+    expect(screen.queryByLabelText("Session title")).toBeNull();
+  });
+
+  it("Enter in the rename field calls onRename with the agent key", async () => {
+    const { props } = renderChat(ready(TURNS));
+    fireEvent.click(screen.getByRole("button", { name: "Rename session: Fix the tax" }));
+    const input = screen.getByLabelText("Session title");
+    fireEvent.change(input, { target: { value: "New" } });
+    fireEvent.keyDown(input, { key: "Enter" });
+    await waitFor(() => expect(props.onRename).toHaveBeenCalledWith(AGENT.key, "New"));
+  });
+
+  it("double-clicking the chat title opens the rename field", () => {
+    renderChat(ready(TURNS));
+    fireEvent.doubleClick(screen.getByRole("heading", { name: "Fix the tax" }));
+    expect(screen.getByLabelText("Session title")).not.toBeNull();
+  });
+
+  it("keeps the typed name when a chat rename fails", async () => {
+    renderChat(ready(TURNS), {
+      onRename: async () => ({ ok: false, message: "Orca CLI failed" }),
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Rename session: Fix the tax" }));
+    const input = screen.getByLabelText("Session title") as HTMLInputElement;
+    fireEvent.change(input, { target: { value: "New" } });
+    fireEvent.keyDown(input, { key: "Enter" });
+    expect((await screen.findByRole("alert")).textContent).toBe("Couldn't rename: Orca CLI failed");
+    expect((screen.getByLabelText("Session title") as HTMLInputElement).value).toBe("New");
+  });
+
+  it("does not offer rename without a terminal", () => {
+    renderChat(ready(TURNS), { agent: { ...AGENT, terminal: null } });
+    const pencil = screen.getByRole("button", { name: "Rename session: Fix the tax" });
+    expect(pencil.getAttribute("aria-disabled") ?? pencil.getAttribute("disabled")).not.toBeNull();
+    fireEvent.click(pencil);
+    fireEvent.doubleClick(screen.getByRole("heading", { name: "Fix the tax" }));
+    expect(screen.queryByLabelText("Session title")).toBeNull();
   });
 });

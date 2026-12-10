@@ -11,6 +11,7 @@ import type {
   MenuPickResult,
   MenuView,
   OpenResult,
+  RenameResult,
   ReplyResult,
 } from "../../shared/agents";
 import { ANCHORS } from "../../shared/layout";
@@ -25,6 +26,7 @@ import type { VisibilityState } from "../../shared/visibility";
 export type RouterDeps = {
   poller: Pick<Poller, "current" | "events" | "refresh">;
   seen: { mark(key: string, updatedAt: number | null, keep: readonly string[]): void };
+  renames: { set(key: string, title: string, keep: readonly string[]): void };
   overlay: {
     setInteractive(interactive: boolean): void;
     relocated(seq: number): void;
@@ -42,7 +44,13 @@ export type RouterDeps = {
   commands: EventEmitter;
   orca: Pick<
     OrcaRunner,
-    "openTerminal" | "closeTerminal" | "sendReply" | "readScreen" | "sendKey" | "sendEnter"
+    | "openTerminal"
+    | "renameTerminal"
+    | "closeTerminal"
+    | "sendReply"
+    | "readScreen"
+    | "sendKey"
+    | "sendEnter"
   >;
   menuSettings: { get(): boolean; set(value: boolean): void };
   wait: (ms: number) => Promise<void>;
@@ -82,6 +90,10 @@ function isOpenableLink(url: string): boolean {
 }
 
 const openInput = z.object({ terminal: z.string().min(1) });
+
+const MAX_TITLE = 200;
+
+const renameInput = z.object({ key: z.string().min(1), title: z.string() });
 
 const closeInput = z.object({ key: z.string().min(1) });
 
@@ -178,6 +190,40 @@ export function createAppRouter(deps: RouterDeps) {
           );
         } catch (error) {
           console.error("seen mark failed", known.key, error);
+        }
+        deps.poller.refresh();
+        return { ok: true };
+      }),
+      rename: t.procedure.input(renameInput).mutation(async ({ input }): Promise<RenameResult> => {
+        const title = input.title.trim();
+        if (title.length > MAX_TITLE) {
+          return {
+            ok: false,
+            message: `That name is too long (${MAX_TITLE} characters at most)`,
+          };
+        }
+        const view = deps.poller.current();
+        if (view.status === "orca-not-running") {
+          return { ok: false, message: "Orca isn't running" };
+        }
+        if (view.status !== "ready") {
+          return { ok: false, message: "Orca isn't ready yet. Try again in a moment" };
+        }
+        const known = view.agents.find((agent) => agent.key === input.key);
+        if (!known) return { ok: false, message: "That agent is no longer in Orca" };
+        if (!known.terminal) return { ok: false, message: "That agent has no terminal yet" };
+        const renamed = await deps.orca.renameTerminal(known.terminal, title);
+        if (!renamed.ok) return { ok: false, message: renamed.message };
+        try {
+          deps.renames.set(
+            known.key,
+            title,
+            view.agents.map((agent) => agent.key),
+          );
+        } catch (error) {
+          console.error("rename store failed", known.key, error);
+          deps.poller.refresh();
+          return { ok: false, message: "Renamed in Orca, but Dorsal couldn't save the name" };
         }
         deps.poller.refresh();
         return { ok: true };

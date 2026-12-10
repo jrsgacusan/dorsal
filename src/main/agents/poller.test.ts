@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { AgentsView, GroupChange } from "../../shared/agents";
 import type { OrcaFailure, OrcaResult } from "../orca";
+import type { RenameRecord } from "../renames";
 import { createPoller, type PollerDeps } from "./poller";
 
 type Key = "ps" | "status";
@@ -37,7 +38,11 @@ const statusDown = ok({ app: { running: false }, runtime: { reachable: false } }
 
 function setup(
   replies: Partial<Record<Key, Reply[]>>,
-  options: { manualClock?: boolean; seen?: PollerDeps["seen"] } = {},
+  options: {
+    manualClock?: boolean;
+    seen?: PollerDeps["seen"];
+    renames?: PollerDeps["renames"];
+  } = {},
 ) {
   const queues: Record<Key, Reply[]> = {
     ps: [...(replies.ps ?? [])],
@@ -57,6 +62,7 @@ function setup(
     runner: { run: run as PollerDeps["runner"]["run"] },
     log: (line) => logs.push(line),
     seen: options.seen,
+    renames: options.renames,
     now: () => (options.manualClock ? clock : ++clock),
     schedule: (fn, ms) => {
       const tick = { fn, ms, cancelled: false };
@@ -611,5 +617,85 @@ describe("createPoller", () => {
     expect(next.status === "ready" && next.agents[0]?.state).toBe("done");
     expect(emitted).toHaveLength(before + 1);
     expect(calls).toEqual(["ps"]);
+  });
+
+  it("shows a stored rename and drops it when Orca disagrees", async () => {
+    let stored: RenameRecord = {
+      term_0: { title: "Cart race", at: 0 },
+      term_1: { title: "Mine", at: 0 },
+    };
+    const dropped: string[][] = [];
+    const ps = {
+      worktrees: [
+        {
+          repo: "api",
+          displayName: "main",
+          agents: [
+            { address: "term_0", state: "working", activity: { title: "Cart race" } },
+            { address: "term_1", state: "working", activity: { title: "Other" } },
+          ],
+        },
+      ],
+    };
+    const { poller } = setup(
+      { ps: [ok(ps)] },
+      {
+        renames: {
+          all: () => stored,
+          drop: (keys) => {
+            dropped.push([...keys]);
+            stored = Object.fromEntries(Object.entries(stored).filter(([k]) => !keys.includes(k)));
+          },
+        },
+      },
+    );
+    poller.start();
+    await settle();
+    const view = poller.current();
+    expect(dropped).toEqual([["term_1"]]);
+    if (view.status !== "ready") throw new Error("not ready");
+    expect(view.agents.map((agent) => agent.title)).toEqual(["Cart race", "Other"]);
+  });
+
+  it("keeps showing agents when the rename store fails", async () => {
+    const error = vi.spyOn(console, "error").mockImplementation(() => undefined);
+    const { poller } = setup(
+      { ps: [ok(psWith("working"))] },
+      {
+        renames: {
+          all: () => {
+            throw new Error("corrupt");
+          },
+          drop: () => {
+            throw new Error("corrupt");
+          },
+        },
+      },
+    );
+    poller.start();
+    await settle();
+    const view = poller.current();
+    expect(view.status).toBe("ready");
+    expect(error).toHaveBeenCalled();
+  });
+
+  it("refresh rebuilds titles from the store without dropping", async () => {
+    let stored: RenameRecord = {};
+    const drop = vi.fn();
+    const { poller, calls } = setup(
+      { ps: [ok(psWith("working"))] },
+      { renames: { all: () => stored, drop } },
+    );
+    poller.start();
+    await settle();
+    drop.mockClear();
+    const before = calls.length;
+    stored = { term_0: { title: "Renamed", at: 1 } };
+    poller.refresh();
+    const view = poller.current();
+    if (view.status !== "ready") throw new Error("not ready");
+    expect(view.agents[0]?.title).toBe("Renamed");
+    expect(drop).not.toHaveBeenCalled();
+    expect(calls).toHaveLength(before);
   });
 });

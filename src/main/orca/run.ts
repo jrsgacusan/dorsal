@@ -8,6 +8,7 @@ import {
   menuKeyArgs,
   ORCA_COMMANDS,
   RAISE_ORCA,
+  renameTerminalArgs,
   replyArgs,
   screenReadArgs,
   switchTerminalArgs,
@@ -17,6 +18,7 @@ import {
   AgentReadResultSchema,
   EnvelopeSchema,
   MenuSendResultSchema,
+  RenameResultSchema,
   RESULT_SCHEMAS,
   SendResultSchema,
   TerminalReadResultSchema,
@@ -191,6 +193,22 @@ export function createOrcaRunner(
     return { ok: true };
   }
 
+  async function renameTerminal(
+    handle: string,
+    title: string,
+  ): Promise<{ ok: true } | OrcaFailure> {
+    const binary = findBinary();
+    if (!binary) return failure("not-installed", "Orca CLI not found");
+    const renamed = await invoke(
+      "terminal rename",
+      binary,
+      renameTerminalArgs(handle, title),
+      RenameResultSchema,
+    );
+    if (!renamed.ok) return renamed;
+    return { ok: true };
+  }
+
   async function readScreen(handle: string): Promise<OrcaResult<string[]>> {
     const binary = findBinary();
     if (!binary) return failure("not-installed", "Orca CLI not found");
@@ -266,7 +284,17 @@ export function createOrcaRunner(
     return call;
   }
 
-  return { run, openTerminal, closeTerminal, sendReply, readAgent, readScreen, sendKey, sendEnter };
+  return {
+    run,
+    openTerminal,
+    renameTerminal,
+    closeTerminal,
+    sendReply,
+    readAgent,
+    readScreen,
+    sendKey,
+    sendEnter,
+  };
 }
 
 export type OrcaRunner = ReturnType<typeof createOrcaRunner>;
