@@ -204,9 +204,9 @@ describe("createTray", () => {
   it("toggling Open at Login flips the OS setting and rebuilds the menu", () => {
     const { login } = setup({ openAtLogin: false });
     const before = trays[trays.length - 1]?.templates.length ?? 0;
-    const click = latest().find((entry) => entry.label === "Open at Login")?.click as (
-      item: { checked: boolean },
-    ) => void;
+    const click = latest().find((entry) => entry.label === "Open at Login")?.click as (item: {
+      checked: boolean;
+    }) => void;
     click({ checked: true });
     expect(login.set).toHaveBeenCalledWith(true);
     expect(trays[trays.length - 1]?.templates.length).toBe(before + 1);
@@ -215,9 +215,9 @@ describe("createTray", () => {
 
   it("reflects what macOS reports after a toggle", () => {
     const { login } = setup({ openAtLogin: false, loginSticks: false });
-    const click = latest().find((entry) => entry.label === "Open at Login")?.click as (
-      item: { checked: boolean },
-    ) => void;
+    const click = latest().find((entry) => entry.label === "Open at Login")?.click as (item: {
+      checked: boolean;
+    }) => void;
     click({ checked: true });
     expect(login.set).toHaveBeenCalledWith(true);
     expect(latest().find((entry) => entry.label === "Open at Login")?.checked).toBe(false);
@@ -225,9 +225,9 @@ describe("createTray", () => {
 
   it("toggling uses the clicked item's checked value", () => {
     const { login } = setup({ openAtLogin: true });
-    const click = latest().find((entry) => entry.label === "Open at Login")?.click as (
-      item: { checked: boolean },
-    ) => void;
+    const click = latest().find((entry) => entry.label === "Open at Login")?.click as (item: {
+      checked: boolean;
+    }) => void;
     click({ checked: true });
     expect(login.set).toHaveBeenCalledWith(true);
   });
@@ -235,9 +235,9 @@ describe("createTray", () => {
   it("rebuilds the menu even when set throws", () => {
     const { login } = setup({ openAtLogin: false, loginThrows: true });
     const before = trays[trays.length - 1]?.templates.length ?? 0;
-    const click = latest().find((entry) => entry.label === "Open at Login")?.click as (
-      item: { checked: boolean },
-    ) => void;
+    const click = latest().find((entry) => entry.label === "Open at Login")?.click as (item: {
+      checked: boolean;
+    }) => void;
     expect(() => click({ checked: true })).toThrow("denied");
     expect(login.set).toHaveBeenCalledWith(true);
     expect(trays[trays.length - 1]?.templates.length).toBe(before + 1);

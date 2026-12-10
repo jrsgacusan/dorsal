@@ -43,7 +43,9 @@ describe("createFootprintSampler", () => {
     expect(scheduled[0]?.ms).toBe(30000);
     scheduled[0]?.fn();
     expect(log).toHaveBeenCalledTimes(1);
-    expect(log).toHaveBeenCalledWith("footprint collapsed: 150 MB working set, 1.8% CPU over 2 processes");
+    expect(log).toHaveBeenCalledWith(
+      "footprint collapsed: 150 MB working set, 1.8% CPU over 2 processes",
+    );
   });
 
   it("cancels the pending sample on a new mode", () => {

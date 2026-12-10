@@ -18,10 +18,8 @@ function setup() {
   const win = {
     isDestroyed: () => state.destroyed,
     webContents: {
-      on: (event: "render-process-gone", listener: Listener) =>
-        emitter.on(event, listener),
-      off: (event: "render-process-gone", listener: Listener) =>
-        emitter.off(event, listener),
+      on: (event: "render-process-gone", listener: Listener) => emitter.on(event, listener),
+      off: (event: "render-process-gone", listener: Listener) => emitter.off(event, listener),
       reload,
     },
   };
