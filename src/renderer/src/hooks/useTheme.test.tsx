@@ -27,7 +27,7 @@ vi.mock("@trpc/tanstack-react-query", () => ({
 
 const DARK: AppearanceState = {
   appearance: DEFAULT_APPEARANCE,
-  system: { dark: true, accent: null },
+  system: { dark: true, accent: null, reduceTransparency: false },
 };
 
 function push(state: AppearanceState) {
@@ -83,7 +83,7 @@ describe("useTheme", () => {
     renderHook(() => useTheme(null));
     push({
       appearance: { ...DEFAULT_APPEARANCE, mode: "system" },
-      system: { dark: false, accent: null },
+      system: { dark: false, accent: null, reduceTransparency: false },
     });
     expect(token("--color-tab")).toBe("#f7f7f9");
   });
@@ -108,7 +108,7 @@ describe("useTheme", () => {
     const { result } = renderHook(() => useTheme(null));
     const light: AppearanceState = {
       appearance: { ...DEFAULT_APPEARANCE, mode: "light" },
-      system: { dark: true, accent: null },
+      system: { dark: true, accent: null, reduceTransparency: false },
     };
     push(light);
     act(() => (captured.options as Options).onError(new Error("down")));
@@ -119,9 +119,42 @@ describe("useTheme", () => {
     renderHook(() => useTheme(null));
     push({
       appearance: { ...DEFAULT_APPEARANCE, accent: "system" },
-      system: { dark: true, accent: "#ff0000" },
+      system: { dark: true, accent: "#ff0000", reduceTransparency: false },
     });
     expect(token("--color-accent")).toBe("#ff0000");
     expect(token("--color-focus")).toBe("#ff0000");
+  });
+
+  it("glass writes translucent tokens and an edge", () => {
+    renderHook(() => useTheme(null));
+    push({ ...DARK, appearance: { ...DEFAULT_APPEARANCE, preset: "glass" } });
+    expect(token("--color-tab")).toContain("color-mix");
+    expect(token("--color-edge")).not.toBe("transparent");
+  });
+
+  it("reduce transparency makes glass solid", () => {
+    renderHook(() => useTheme(null));
+    push({
+      appearance: { ...DEFAULT_APPEARANCE, preset: "glass" },
+      system: { dark: true, accent: null, reduceTransparency: true },
+    });
+    expect(token("--color-tab")).toBe("#0b0d12");
+    expect(token("--color-edge")).toBe("transparent");
+  });
+
+  it("switching from glass to midnight resets the edge", () => {
+    renderHook(() => useTheme(null));
+    push({ ...DARK, appearance: { ...DEFAULT_APPEARANCE, preset: "glass" } });
+    push(DARK);
+    expect(token("--color-edge")).toBe("transparent");
+    expect(token("--color-tab")).toBe("#0a0a0b");
+  });
+
+  it("a draft palette is solid even when glass is saved", () => {
+    const draft: Palette = { ...(PRESETS[0] as (typeof PRESETS)[number]).dark, bg: "#123456" };
+    renderHook(() => useTheme(draft));
+    push({ ...DARK, appearance: { ...DEFAULT_APPEARANCE, preset: "glass" } });
+    expect(token("--color-edge")).toBe("transparent");
+    expect(token("--color-tab")).toBe("#123456");
   });
 });

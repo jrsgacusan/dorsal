@@ -168,7 +168,7 @@ function setup(
   const appearanceEvents = new EventEmitter();
   const appearanceState: AppearanceState = {
     appearance: DEFAULT_APPEARANCE,
-    system: { dark: true, accent: null },
+    system: { dark: true, accent: null, reduceTransparency: false },
   };
   const appearance = {
     get: vi.fn((): AppearanceState => appearanceState),
@@ -1248,7 +1248,7 @@ describe("menus", () => {
     const first = iterator.next();
     const changed: AppearanceState = {
       appearance: { ...DEFAULT_APPEARANCE, mode: "light" },
-      system: { dark: false, accent: "#0a84ff" },
+      system: { dark: false, accent: "#0a84ff", reduceTransparency: false },
     };
     appearanceEvents.emit("change", changed);
     expect(await first).toEqual({ done: false, value: changed });
@@ -1259,13 +1259,18 @@ describe("menus", () => {
   });
 
   it("a macOS dark mode switch reaches appearance.onChange", async () => {
-    const nativeTheme = Object.assign(new EventEmitter(), { shouldUseDarkColors: true });
+    const nativeTheme = Object.assign(new EventEmitter(), {
+      shouldUseDarkColors: true,
+      prefersReducedTransparency: false,
+    });
     const system = createSystemAppearance({
       nativeTheme,
       systemPreferences: {
         getAccentColor: () => "0a84ffff",
         subscribeNotification: () => 1,
         unsubscribeNotification: () => undefined,
+        subscribeWorkspaceNotification: () => 2,
+        unsubscribeWorkspaceNotification: () => undefined,
       },
     });
     const source = createAppearanceSource(createAppearanceSettings(createMemoryStore()), system);

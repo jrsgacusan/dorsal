@@ -106,7 +106,7 @@ const BASE = {
   onMenuAnswersChange: () => undefined,
   onRename: async () => ({ ok: true as const }),
   appearance: DEFAULT_APPEARANCE,
-  system: { dark: true, accent: null },
+  system: { dark: true, accent: null, reduceTransparency: false },
   onAppearanceChange: () => Promise.resolve(),
   onDraft: () => undefined,
 };
@@ -388,6 +388,17 @@ describe("Overlay", () => {
     renderOverlay();
     expect(shape().style.getPropertyValue("--motion-open-ms")).toBe("360ms");
     expect(shape().style.getPropertyValue("--motion-close-ms")).toBe("225ms");
+  });
+
+  it("the shape draws the theme edge", () => {
+    renderOverlay();
+    expect(drawn().style.boxShadow).toContain("var(--color-edge)");
+  });
+
+  it("the capsule keeps its shadow with the edge", () => {
+    renderOverlay({ layout: CAPSULE });
+    expect(drawn().style.boxShadow).toContain("rgba(0,0,0,0.4)");
+    expect(drawn().style.boxShadow).toContain("var(--color-edge)");
   });
 
   it("the capsule root has an 8 pt inset", () => {
