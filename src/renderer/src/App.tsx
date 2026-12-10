@@ -7,6 +7,7 @@ import { Overlay } from "@/components/Overlay";
 import { useAgentsView } from "@/hooks/useAgentsView";
 import { useConversation } from "@/hooks/useConversation";
 import { useLayout } from "@/hooks/useLayout";
+import { useMenu } from "@/hooks/useMenu";
 import { useNudge } from "@/hooks/useNudge";
 import { usePrefersReducedMotion } from "@/hooks/usePrefersReducedMotion";
 import { useVisibility } from "@/hooks/useVisibility";
@@ -73,6 +74,17 @@ function Connected() {
         ]),
     }),
   );
+  const menuAnswers = useQuery(trpc.settings.menuAnswers.queryOptions());
+  const setMenuAnswers = useMutation(
+    trpc.settings.setMenuAnswers.mutationOptions({
+      onError: (error) => console.error("menu answers change failed", error),
+      onSuccess: () =>
+        Promise.all([
+          queryClient.invalidateQueries({ queryKey: trpc.settings.menuAnswers.queryKey() }),
+          queryClient.invalidateQueries({ queryKey: trpc.agents.menu.pathKey() }),
+        ]),
+    }),
+  );
   const openAgent = useMutation(trpc.agents.open.mutationOptions());
   const { mutateAsync: openTerminal } = openAgent;
   const onOpen = useCallback(
@@ -87,6 +99,11 @@ function Connected() {
   );
   const [chatSession, setChatSession] = useState<string | null>(null);
   const conversation = useConversation(chatSession);
+  const chatAgent =
+    view.status === "ready" && chatSession !== null
+      ? (view.agents.find((agent) => agent.sessionId === chatSession) ?? null)
+      : null;
+  const menu = useMenu(chatAgent, menuAnswers.data === true);
   const openLink = useMutation(
     trpc.links.open.mutationOptions({
       onSuccess: (result) => {
@@ -176,6 +193,9 @@ function Connected() {
       onSeen={onSeen}
       replies={replies}
       setKeyboard={setKeyboard}
+      menu={menu}
+      menuAnswers={menuAnswers.data}
+      onMenuAnswersChange={(on) => setMenuAnswers.mutate({ on })}
     />
   );
 }

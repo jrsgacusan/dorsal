@@ -3,17 +3,22 @@ import { z } from "zod";
 import { findOrcaBinary } from "./binary";
 import {
   agentReadArgs,
+  menuEnterArgs,
+  menuKeyArgs,
   ORCA_COMMANDS,
   RAISE_ORCA,
   replyArgs,
+  screenReadArgs,
   switchTerminalArgs,
   type OrcaCommand,
 } from "./commands";
 import {
   AgentReadResultSchema,
   EnvelopeSchema,
+  MenuSendResultSchema,
   RESULT_SCHEMAS,
   SendResultSchema,
+  TerminalReadResultSchema,
   type AgentReadResult,
   type OrcaResultFor,
 } from "./schema";
@@ -167,6 +172,57 @@ export function createOrcaRunner(
     return { ok: true };
   }
 
+  async function readScreen(handle: string): Promise<OrcaResult<string[]>> {
+    const binary = findBinary();
+    if (!binary) return failure("not-installed", "Orca CLI not found");
+    const read = await invoke(
+      "terminal read",
+      binary,
+      screenReadArgs(handle),
+      TerminalReadResultSchema,
+    );
+    if (!read.ok) return read;
+    const parsed = TerminalReadResultSchema.safeParse(read.result);
+    if (!parsed.success) return failure("schema", "Orca returned an unexpected reply");
+    const { terminal } = parsed.data;
+    if (terminal.source !== "screen") {
+      return failure("schema", "Orca couldn't render that terminal");
+    }
+    return { ok: true, result: terminal.tail };
+  }
+
+  async function sendMenuInput(
+    label: string,
+    args: readonly string[],
+    refused: string,
+  ): Promise<{ ok: true } | OrcaFailure> {
+    const binary = findBinary();
+    if (!binary) return failure("not-installed", "Orca CLI not found");
+    const sent = await invoke(label, binary, args, MenuSendResultSchema);
+    if (!sent.ok) {
+      if (sent.kind === "timeout") {
+        return failure(
+          "timeout",
+          "Orca didn't confirm in time. Check the agent's terminal before you retry",
+        );
+      }
+      return sent;
+    }
+    const parsed = MenuSendResultSchema.safeParse(sent.result);
+    const accepted = parsed.success ? (parsed.data.send?.accepted ?? parsed.data.accepted) : null;
+    if (accepted !== true) return failure("orca", refused);
+    return { ok: true };
+  }
+
+  async function sendKey(handle: string, key: string): Promise<{ ok: true } | OrcaFailure> {
+    if (!/^[1-9]$/.test(key)) return failure("orca", "That option can't be sent");
+    return sendMenuInput("terminal send key", menuKeyArgs(handle, key), "Orca didn't take the key");
+  }
+
+  function sendEnter(handle: string): Promise<{ ok: true } | OrcaFailure> {
+    return sendMenuInput("terminal send enter", menuEnterArgs(handle), "Orca didn't take Enter");
+  }
+
   function run<K extends OrcaCommand>(key: K): Promise<OrcaResult<OrcaResultFor<K>>> {
     const running = inFlight.get(key);
     if (running) return running as Promise<OrcaResult<OrcaResultFor<K>>>;
@@ -191,7 +247,7 @@ export function createOrcaRunner(
     return call;
   }
 
-  return { run, openTerminal, sendReply, readAgent };
+  return { run, openTerminal, sendReply, readAgent, readScreen, sendKey, sendEnter };
 }
 
 export type OrcaRunner = ReturnType<typeof createOrcaRunner>;

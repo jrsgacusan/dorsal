@@ -25,6 +25,7 @@ const agent: AgentRow = {
   terminal: "term_a",
   sessionId: null,
   menu: false,
+  agent: "claude",
 };
 
 function mount(

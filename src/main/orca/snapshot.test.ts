@@ -63,6 +63,7 @@ describe("toAgentRows", () => {
       terminal: "term_a1",
       sessionId: "session-a1",
       menu: false,
+      agent: "claude",
     });
   });
 
@@ -87,6 +88,7 @@ describe("toAgentRows", () => {
       terminal: "term_a1",
       sessionId: null,
       menu: false,
+      agent: "",
     });
     expect(rows[2]).toMatchObject({ repo: "", worktree: "" });
   });
@@ -115,8 +117,14 @@ describe("toAgentRows", () => {
         terminal: null,
         sessionId: null,
         menu: false,
+        agent: "codex",
       },
     ]);
+  });
+
+  it("rows carry the agent type", () => {
+    expect(toAgentRows(loadPs("ps-ready.json"))[0]?.agent).toBe("claude");
+    expect(toAgentRows(psWith({ address: "t1", state: "working" }))[0]?.agent).toBe("");
   });
 
   it("carries the orca session id", () => {

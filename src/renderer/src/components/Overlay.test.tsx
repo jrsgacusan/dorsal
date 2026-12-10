@@ -85,6 +85,9 @@ const BASE = {
   onSeen: () => undefined,
   replies: createReplyStore(async () => ({ ok: true as const })),
   setKeyboard: () => undefined,
+  menu: { view: { status: "off" } as const, pick: async () => ({ ok: true as const }) },
+  menuAnswers: false,
+  onMenuAnswersChange: () => undefined,
 };
 const TAB: Layout = { anchor: "menu-bar", shape: "tab", maxHeight: 600, notch: null };
 const NOTCH: Layout = {
@@ -122,6 +125,7 @@ const view: AgentsView = {
       terminal: null,
       sessionId: null,
       menu: false,
+      agent: "claude",
     },
   ],
   at: 0,
@@ -696,6 +700,7 @@ describe("Overlay", () => {
             terminal: "term_k",
             sessionId: "session-k",
             menu: false,
+            agent: "claude",
           },
         ],
         at: 0,
@@ -872,6 +877,7 @@ describe("Overlay", () => {
       terminal: "term_q",
       sessionId: null,
       menu: false,
+      agent: "claude",
     };
     const askingView: AgentsView = { status: "ready", agents: [asking], at: 5000 };
     const nudge = { agent: asking, id: "q:1000" };

@@ -22,6 +22,7 @@ import { createPillWindow } from "./overlay/window";
 import { makeKeyWindow, resignKeyWindow } from "./panel";
 import { watchRenderer } from "./recover";
 import {
+  createMenuSettings,
   createPlacementSettings,
   createShortcutSettings,
   openSettingsStore,
@@ -130,6 +131,7 @@ start({
       trackDisplays(screen, () => overlay.relayout()),
       settings.onChange(() => overlay.relayout()),
     );
+    const menuSettings = createMenuSettings(settingsStore());
     const seenStore = createSeenStore(settingsStore(), Date.now);
     seen = seenStore;
     ipcHandler = createIPCHandler({
@@ -140,6 +142,8 @@ start({
         visibility,
         commands,
         orca,
+        menuSettings,
+        wait: (ms) => new Promise((resolve) => setTimeout(resolve, ms)),
         conversation: {
           watch: (id, signal) =>
             watchConversation(

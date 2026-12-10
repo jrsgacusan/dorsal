@@ -1,0 +1,27 @@
+{
+  "ok": true,
+  "result": {
+    "terminal": {
+      "handle": "term_menu",
+      "status": "running",
+      "tail": [
+        " ▐▛███▛█   Claude Code v2.1.341",
+        "❯ Use the AskUserQuestion tool once",
+        "───────────────────────────────────",
+        "  Ask · Colour",
+        "  Which colour?",
+        "  ❯ 1. Green",
+        "       Choose green.",
+        "    2. Amber",
+        "       Choose amber.",
+        "    3. Red",
+        "       Choose red.",
+        "    4. Type something else",
+        "  ↑/↓ to navigate · enter to select · esc to cancel"
+      ],
+      "truncated": false,
+      "nextCursor": null,
+      "source": "screen"
+    }
+  }
+}
