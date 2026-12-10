@@ -1,0 +1,12 @@
+id: loops-gated
+valid:
+  - "[data-loops] .a { animation: x 1s infinite; }"
+  - "@media (prefers-reduced-motion: no-preference) { [data-loops] .a { animation: x 1s infinite; } }"
+  - "@keyframes x { to { transform: rotate(1turn); } }"
+  - "[data-loops] .a, [data-loops] .b { animation: y 1s infinite; }"
+invalid:
+  - ".a { animation: x 1s infinite; }"
+  - "@media (prefers-reduced-motion: no-preference) { .a { animation-name: x; } }"
+  - ".g, [data-loops] .h { animation: y 1s infinite; }"
+  - ":not([data-loops]) .x { animation: y 1s infinite; }"
+  - ".a { -webkit-animation: y 1s infinite; }"

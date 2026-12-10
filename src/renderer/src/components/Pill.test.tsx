@@ -239,4 +239,22 @@ describe("Pill", () => {
     render(<Pill layout={TAB} view={ready("done")} expanded={false} onToggle={() => undefined} />);
     expect(screen.getByRole("button").className.split(" ")).toContain("h-[34px]");
   });
+
+  it("spins the working mark and moves the mascot while an agent works", () => {
+    const { container } = render(
+      <Pill layout={TAB} view={ready("working")} expanded={false} onToggle={() => undefined} />,
+    );
+    expect(container.querySelector(".loop-spin")).not.toBeNull();
+    expect(container.querySelector(".loop-bob")).not.toBeNull();
+    expect(container.querySelector(".loop-ripple")).not.toBeNull();
+  });
+
+  it("is still when no agent works", () => {
+    const { container } = render(
+      <Pill layout={TAB} view={ready("done")} expanded={false} onToggle={() => undefined} />,
+    );
+    expect(container.querySelector(".loop-spin")).toBeNull();
+    expect(container.querySelector(".loop-bob")).toBeNull();
+    expect(container.querySelector(".loop-ripple")).toBeNull();
+  });
 });

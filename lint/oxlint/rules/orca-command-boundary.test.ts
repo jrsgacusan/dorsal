@@ -41,6 +41,11 @@ ruleTester.run("orca-command-boundary", orcaCommandBoundary, {
       options,
     },
     {
+      code: 'const c = ["terminal", "close", "--terminal", handle, "--json"]',
+      filename: inModule,
+      options,
+    },
+    {
       code: 'const c = ["terminal", "read", "--terminal", h, "--screen", "--json"]',
       filename: inModule,
       options,
@@ -164,19 +169,31 @@ ruleTester.run("orca-command-boundary", orcaCommandBoundary, {
       errors: [{ messageId: "notAllowlisted" }],
     },
     {
-      code: 'const c = ["terminal", "close"]',
-      filename: inRunner,
+      code: 'const c = ["terminal", "close", "--terminal", h, "--tab", "--json"]',
+      filename: inModule,
       options,
-      errors: [{ messageId: "notAllowlisted" }],
+      errors: [{ messageId: "wholeTab" }],
     },
     {
-      code: 'const c = ["terminal", "close", "--terminal", t]',
+      code: 'const c = ["terminal", "close", "--worktree", "active", "--all"]',
+      filename: inModule,
+      options,
+      errors: [{ messageId: "wholeTab" }],
+    },
+    {
+      code: 'const c = ["terminal", "split", "--terminal", h]',
       filename: inModule,
       options,
       errors: [{ messageId: "notAllowlisted" }],
     },
     {
       code: 'const c = ["terminal", "switch", "--terminal", h]',
+      filename: outside,
+      options,
+      errors: [{ messageId: "outsideModule" }],
+    },
+    {
+      code: 'const c = ["terminal", "close", "--terminal", h, "--json"]',
       filename: outside,
       options,
       errors: [{ messageId: "outsideModule" }],

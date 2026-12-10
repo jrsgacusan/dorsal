@@ -20,6 +20,10 @@ export function renameTerminalArgs(handle: string, title: string): readonly stri
   return ["terminal", "rename", "--terminal", handle, "--title", title, "--json"];
 }
 
+export function closeTerminalArgs(handle: string): readonly string[] {
+  return ["terminal", "close", "--terminal", handle, "--json"];
+}
+
 export function replyArgs(handle: string, text: string): readonly string[] {
   return [
     "terminal",

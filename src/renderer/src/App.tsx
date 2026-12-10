@@ -2,7 +2,7 @@ import { QueryClientProvider, useMutation, useQuery, useQueryClient } from "@tan
 import { MotionConfig } from "motion/react";
 import { useSubscription } from "@trpc/tanstack-react-query";
 import { useCallback, useEffect, useRef, useState } from "react";
-import type { AgentRow, OpenResult } from "../../shared/agents";
+import type { AgentRow, CloseResult, OpenResult } from "../../shared/agents";
 import type { Appearance, Palette } from "../../shared/theme";
 import { Overlay } from "@/components/Overlay";
 import { useAgentsView } from "@/hooks/useAgentsView";
@@ -107,6 +107,19 @@ function Connected() {
     },
     [openTerminal],
   );
+  const closeAgent = useMutation(trpc.agents.close.mutationOptions());
+  const { mutateAsync: closeTerminal } = closeAgent;
+  const onClose = useCallback(
+    async (key: string): Promise<CloseResult> => {
+      try {
+        return await closeTerminal({ key });
+      } catch (error) {
+        console.error("close agent failed", key, error);
+        return { ok: false, message: error instanceof Error ? error.message : "Unknown error" };
+      }
+    },
+    [closeTerminal],
+  );
   const [chatSession, setChatSession] = useState<string | null>(null);
   const conversation = useConversation(chatSession);
   const chatAgent =
@@ -204,6 +217,7 @@ function Connected() {
       onSettingsOpened={refreshPlacement}
       onPlacementChange={(next) => setPlacement.mutate(next)}
       onOpen={onOpen}
+      onClose={onClose}
       conversation={conversation}
       onChatOpen={setChatSession}
       onLink={onLink}

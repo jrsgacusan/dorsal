@@ -41,6 +41,7 @@ const ORCA_TOP_LEVEL = new Set([
 
 const BANNED_VERBS = new Set(["launch", "create", "rm", "hooks", "install"]);
 const READ_FLAGS = new Set(["--read", "--unread"]);
+const WHOLE_TAB_FLAGS = new Set(["--tab", "--all", "--worktree"]);
 const CHILD_PROCESS_SOURCES = new Set(["node:child_process", "child_process"]);
 const VALUE_PARENTS = new Set([
   "VariableDeclarator",
@@ -100,7 +101,13 @@ function isAllowlisted(elements: ReadonlyArray<ESTree.Node | null>): boolean {
   if (first === "worktree") return second === "ps";
   if (first === "agent") return second === "list" || second === "read";
   if (first === "terminal")
-    return second === "switch" || second === "send" || second === "read" || second === "rename";
+    return (
+      second === "switch" ||
+      second === "send" ||
+      second === "read" ||
+      second === "rename" ||
+      second === "close"
+    );
   return false;
 }
 
@@ -117,9 +124,10 @@ export const orcaCommandBoundary = defineRule({
         "Only the Orca module and the system module may import child_process.",
       deepImport: "Import the Orca module through its index, not a file inside it.",
       notAllowlisted:
-        "Only the read commands status, worktree ps, agent list and agent read, and terminal read, terminal switch, terminal send and terminal rename, are allowed in the Orca module.",
+        "Only the read commands status, worktree ps, agent list and agent read, and terminal read, terminal switch, terminal send, terminal rename and terminal close, are allowed in the Orca module.",
       bannedVerb: "The Orca module never uses launch, create, rm, hooks or install.",
       markRead: "Dorsal never changes Orca's own unread flag.",
+      wholeTab: "Dorsal closes one terminal pane only, never a whole tab or workspace.",
     },
     schema: [
       {
@@ -200,6 +208,10 @@ export const orcaCommandBoundary = defineRule({
         if (!isOrcaCommand(elements)) return;
         if (elements.some((element) => READ_FLAGS.has(staticString(element) ?? ""))) {
           context.report({ messageId: "markRead", node });
+          return;
+        }
+        if (elements.some((element) => WHOLE_TAB_FLAGS.has(staticString(element) ?? ""))) {
+          context.report({ messageId: "wholeTab", node });
           return;
         }
         if (!inModule) {
