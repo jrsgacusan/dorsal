@@ -133,8 +133,8 @@ describe("glass", () => {
 
   it("glass is the only preset with a tint", () => {
     expect(PRESETS.filter((p) => p.glass).map((p) => p.id)).toEqual(["glass"]);
-    expect(glassPreset.glass?.dark).toEqual({ opacity: 0.78, edge: 0.22 });
-    expect(glassPreset.glass?.light).toEqual({ opacity: 0.8, edge: 0.7 });
+    expect(glassPreset.glass?.dark).toEqual({ opacity: 0.82, edge: 0.22 });
+    expect(glassPreset.glass?.light).toEqual({ opacity: 0.84, edge: 0.7 });
   });
 
   it.each(["dark", "light"] as const)(
@@ -161,9 +161,10 @@ describe("glass", () => {
       ];
       for (const backdrop of glassBackdrops(p, g)) {
         for (const colour of colours) {
-          expect(contrastRatio(colour, backdrop), `${colour} on ${backdrop}`).toBeGreaterThanOrEqual(
-            MIN_CONTRAST,
-          );
+          expect(
+            contrastRatio(colour, backdrop),
+            `${colour} on ${backdrop}`,
+          ).toBeGreaterThanOrEqual(MIN_CONTRAST);
         }
       }
     },
@@ -178,10 +179,35 @@ describe("glass", () => {
   });
 
   it("glass tokens are translucent with a light edge", () => {
-    const tokens = themeTokens(glassPreset.dark, { opacity: 0.78, edge: 0.22 });
-    expect(tokens["--color-tab"]).toBe("color-mix(in srgb, #0b0d12 78%, transparent)");
+    const tokens = themeTokens(glassPreset.dark, { opacity: 0.82, edge: 0.22 });
+    expect(tokens["--color-tab"]).toBe("color-mix(in srgb, #0b0d12 82%, transparent)");
     expect(tokens["--color-edge"]).toBe("color-mix(in srgb, #ffffff 22%, transparent)");
-    expect(tokens["--color-row-hover"]).toBe("color-mix(in srgb, #f5f6f9 7%, transparent)");
+    const overlay = (n: number) => `color-mix(in srgb, #f5f6f9 ${n}%, transparent)`;
+    expect(tokens["--color-field"]).toBe(overlay(5));
+    expect(tokens["--color-row-hover"]).toBe(overlay(7));
+    expect(tokens["--color-quiet"]).toBe(overlay(8));
+    expect(tokens["--color-you"]).toBe(overlay(9));
+    expect(tokens["--color-code"]).toBe(overlay(10));
+    expect(tokens["--color-quiet-hover"]).toBe(overlay(12));
+  });
+
+  it("glassBackdrops covers the tint and every overlay over white and black", () => {
+    expect(glassBackdrops(glassPreset.dark, { opacity: 0.82, edge: 0.22 })).toHaveLength(14);
+  });
+
+  it("resolveGlass takes the variant from the mode, not the system", () => {
+    expect(resolveGlass(appearance({ preset: "glass", mode: "light" }), system(true))).toEqual({
+      opacity: 0.84,
+      edge: 0.7,
+    });
+    expect(resolveGlass(appearance({ preset: "glass", mode: "dark" }), system(false))).toEqual({
+      opacity: 0.82,
+      edge: 0.22,
+    });
+    expect(resolveGlass(appearance({ preset: "glass", mode: "system" }), system(false))).toEqual({
+      opacity: 0.84,
+      edge: 0.7,
+    });
   });
 
   it("solid themes have a transparent edge", () => {
@@ -220,7 +246,11 @@ describe("colour maths", () => {
 
 describe("resolving", () => {
   it("resolveVariant", () => {
-    const v = (dark: boolean): SystemAppearance => ({ dark, accent: null, reduceTransparency: false });
+    const v = (dark: boolean): SystemAppearance => ({
+      dark,
+      accent: null,
+      reduceTransparency: false,
+    });
     expect(resolveVariant("system", v(true))).toBe("dark");
     expect(resolveVariant("system", v(false))).toBe("light");
     expect(resolveVariant("light", v(true))).toBe("light");
@@ -235,7 +265,11 @@ describe("resolving", () => {
       "#0f8a7e",
     );
     expect(
-      resolvePalette(appearance({ accent: "system" }), { dark: true, accent: "#112233", reduceTransparency: false }).accent,
+      resolvePalette(appearance({ accent: "system" }), {
+        dark: true,
+        accent: "#112233",
+        reduceTransparency: false,
+      }).accent,
     ).toBe("#112233");
     expect(resolvePalette(appearance({ accent: "system" }), SYSTEM).accent).toBe("#0a84ff");
     expect(resolvePalette(appearance({ accent: "system", mode: "light" }), SYSTEM).accent).toBe(
@@ -247,9 +281,13 @@ describe("resolving", () => {
     const system: SystemAppearance = { dark: true, accent: null, reduceTransparency: false };
     expect(resolveAccent("theme", "#123456", "dark", system)).toBe("#123456");
     expect(resolveAccent("nope", "#123456", "dark", system)).toBe("#123456");
-    expect(resolveAccent("system", "#123456", "dark", { dark: true, accent: "#112233", reduceTransparency: false })).toBe(
-      "#112233",
-    );
+    expect(
+      resolveAccent("system", "#123456", "dark", {
+        dark: true,
+        accent: "#112233",
+        reduceTransparency: false,
+      }),
+    ).toBe("#112233");
     expect(resolveAccent("system", "#123456", "dark", system)).toBe("#0a84ff");
     expect(resolveAccent("system", "#123456", "light", system)).toBe("#007aff");
     expect(resolveAccent("teal", "#123456", "light", system)).toBe("#0f8a7e");

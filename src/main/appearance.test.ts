@@ -118,7 +118,11 @@ describe("createSystemAppearance", () => {
     });
     system.onChange(later);
     f.nativeTheme.emit("updated");
-    expect(later).toHaveBeenCalledWith({ dark: true, accent: "#0a84ff", reduceTransparency: false });
+    expect(later).toHaveBeenCalledWith({
+      dark: true,
+      accent: "#0a84ff",
+      reduceTransparency: false,
+    });
     expect(error).toHaveBeenCalledWith("system appearance listener failed", expect.any(Error));
     error.mockRestore();
     system.dispose();

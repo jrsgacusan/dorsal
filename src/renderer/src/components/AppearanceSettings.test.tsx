@@ -118,7 +118,10 @@ describe("AppearanceSettings", () => {
   });
 
   it("cards follow the system in system mode", () => {
-    mount({ ...DEFAULT_APPEARANCE, mode: "system" }, { dark: false, accent: null, reduceTransparency: false });
+    mount(
+      { ...DEFAULT_APPEARANCE, mode: "system" },
+      { dark: false, accent: null, reduceTransparency: false },
+    );
     const preview = screen
       .getByRole("radio", { name: "Midnight theme" })
       .querySelector("span") as HTMLElement;

@@ -111,6 +111,13 @@ describe("createAppearanceSettings", () => {
     expect(settings.get()).toEqual(graphite);
   });
 
+  it("the glass preset round-trips", () => {
+    const settings = createAppearanceSettings(createMemoryStore());
+    const glass: Appearance = { ...DEFAULT_APPEARANCE, preset: "glass" };
+    settings.set(glass);
+    expect(settings.get()).toEqual(glass);
+  });
+
   it("the store schema rejects a bad appearance", () => {
     const { store } = fakeStore({ appearance: { mode: "sepia" } as unknown as Appearance });
     expect(createAppearanceSettings(store).get()).toEqual(DEFAULT_APPEARANCE);
