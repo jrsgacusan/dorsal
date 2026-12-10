@@ -12,21 +12,47 @@ const DISPLAYS: DisplayOption[] = [
 
 const PLACEMENT: Placement = { anchor: "menu-bar", displayId: null, displayLabel: null };
 
-function mount(overrides: { placement?: Placement | undefined; displays?: DisplayOption[] } = {}) {
+function mount(
+  overrides: {
+    placement?: Placement | undefined;
+    displays?: DisplayOption[];
+    menuAnswers?: boolean | undefined;
+  } = {},
+) {
   const onChange = vi.fn();
+  const onMenuAnswersChange = vi.fn();
   const onClose = vi.fn();
   const view = render(
     <PlacementSettings
       displays={overrides.displays ?? DISPLAYS}
       placement={"placement" in overrides ? overrides.placement : PLACEMENT}
       onChange={onChange}
+      menuAnswers={"menuAnswers" in overrides ? overrides.menuAnswers : false}
+      onMenuAnswersChange={onMenuAnswersChange}
       onClose={onClose}
     />,
   );
-  return { onChange, onClose, ...view };
+  return { onChange, onMenuAnswersChange, onClose, ...view };
 }
 
 describe("PlacementSettings", () => {
+  it("the menu switch is off by default and reports a change", () => {
+    const { onMenuAnswersChange } = mount();
+    const toggle = screen.getByRole("switch", { name: "Answer Claude menus from Dorsal" });
+    expect(toggle.getAttribute("aria-checked")).toBe("false");
+    expect(screen.getByRole("heading", { name: "Menus" })).not.toBeNull();
+    fireEvent.click(toggle);
+    expect(onMenuAnswersChange.mock.calls.map(([value]) => value)).toEqual([true]);
+  });
+
+  it("the menu switch is disabled until the setting loads", () => {
+    mount({ menuAnswers: undefined });
+    const toggle = screen.getByRole("switch", { name: "Answer Claude menus from Dorsal" });
+    expect(toggle.hasAttribute("disabled") || toggle.getAttribute("aria-disabled") === "true").toBe(
+      true,
+    );
+  });
+
   it("renders two pickers and no native select", () => {
     const { container } = mount();
     expect(container.querySelector("select")).toBeNull();

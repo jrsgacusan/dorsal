@@ -11,10 +11,12 @@ import type { Layout } from "../../../shared/layout";
 import { FADE_IN, INSTANT, OPEN_SPRING } from "../../../shared/motion";
 import { bodyMaxHeight, GROUP_LABEL } from "@/components/AgentList";
 import { ChatMarkdown } from "@/components/ChatMarkdown";
+import { MenuAnswers, showsMenu } from "@/components/MenuAnswers";
 import { markKind, StateMark } from "@/components/StateMark";
 import { Button } from "@/components/ui/button";
 import { REPLY_BAR_MAX, ReplyBox, ReplyReceipt } from "@/components/ReplyBox";
 import { ScrollArea } from "@/components/ui/scroll-area";
+import type { MenuControl } from "@/hooks/useMenu";
 import { usePrefersReducedMotion } from "@/hooks/usePrefersReducedMotion";
 import { useReply } from "@/hooks/useReply";
 import { useStickToBottom } from "@/hooks/useStickToBottom";
@@ -256,6 +258,7 @@ export function ChatView({
   onLink,
   replies,
   keyboard,
+  menu,
 }: {
   agent: AgentRow;
   view: ChatViewState;
@@ -266,6 +269,7 @@ export function ChatView({
   onLink: (url: string) => void;
   replies: ReplyStore;
   keyboard: (take: boolean) => void;
+  menu?: MenuControl;
 }) {
   const reduceMotion = usePrefersReducedMotion();
   const ref = useRef<HTMLElement>(null);
@@ -388,7 +392,9 @@ export function ChatView({
         <Body view={view} atBottom={atBottom} instant={reduceMotion} onLink={onLink} sent={sent} />
       </ScrollArea>
       <div className="border-t border-white/8 px-3 pt-2.5 pb-3">
-        {agent.menu ? (
+        {agent.menu && menu && showsMenu(menu.view) ? (
+          <MenuAnswers control={menu} onOpen={() => void open()} opening={opening.pending} />
+        ) : agent.menu ? (
           <div className="flex items-center gap-2">
             <p className="m-0 min-w-0 flex-1 text-[11px] text-text-3">Menus are answered in Orca</p>
             <Button

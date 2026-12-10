@@ -5,9 +5,11 @@ import type {
   AgentRow,
   ChatTurn,
   ChatView as ChatViewState,
+  MenuView,
   ReplyResult,
 } from "../../../shared/agents";
 import type { Layout } from "../../../shared/layout";
+import type { MenuControl } from "@/hooks/useMenu";
 import { createReplyStore, type Outgoing, type SendReply } from "@/lib/replies";
 import { ChatView, confirmedBy, retainTurns, turnKeys } from "./ChatView";
 
@@ -31,6 +33,7 @@ const AGENT: AgentRow = {
   terminal: "term_a",
   sessionId: "s-1",
   menu: false,
+  agent: "claude",
 };
 
 function ready(turns: ChatTurn[], limited = false): ChatViewState {
@@ -50,6 +53,7 @@ function renderChat(
     onOpen: (terminal: string) => Promise<{ ok: true } | { ok: false; message: string }>;
     onLink: (url: string) => void;
     send: SendReply;
+    menu: MenuControl;
   }> = {},
 ) {
   const { send = async () => ({ ok: true as const }), ...rest } = overrides;
@@ -417,6 +421,41 @@ describe("ChatView reply", () => {
       fireEvent.click(screen.getByRole("button", { name: "Answer in Orca" }));
     });
     expect(props.onOpen).toHaveBeenCalledWith("term_a");
+  });
+
+  const MENU_VIEW: MenuView = {
+    status: "ready",
+    menu: {
+      question: "Which colour?",
+      options: [
+        { key: "1", label: "Green", detail: "Choose green." },
+        { key: "2", label: "Amber", detail: "Choose amber." },
+      ],
+      signature: "Which colour?\n1. Green\n2. Amber",
+    },
+  };
+
+  it("a menu agent with a ready menu shows the options instead of Answer in Orca", () => {
+    renderChat(ready(TURNS), {
+      agent: { ...AGENT, menu: true },
+      menu: { view: MENU_VIEW, pick: async () => ({ ok: true }) },
+    });
+    expect(screen.getByText("Which colour?")).not.toBeNull();
+    expect(screen.getByRole("button", { name: "Answer Green" })).not.toBeNull();
+    expect(screen.getByRole("button", { name: "Answer Amber" })).not.toBeNull();
+    expect(screen.queryByText("Menus are answered in Orca")).toBeNull();
+    expect(screen.queryByRole("button", { name: "Answer in Orca" })).toBeNull();
+    expect(screen.queryByRole("textbox")).toBeNull();
+  });
+
+  it("a menu agent with the menu off shows only Answer in Orca", () => {
+    renderChat(ready(TURNS), {
+      agent: { ...AGENT, menu: true },
+      menu: { view: { status: "off" }, pick: async () => ({ ok: true }) },
+    });
+    expect(screen.getByText("Menus are answered in Orca")).not.toBeNull();
+    expect(screen.getByRole("button", { name: "Answer in Orca" })).not.toBeNull();
+    expect(screen.queryByRole("button", { name: "Answer Green" })).toBeNull();
   });
 
   it("a menu refusal shows Not sent with Answer in Orca and keeps the reply box", async () => {
