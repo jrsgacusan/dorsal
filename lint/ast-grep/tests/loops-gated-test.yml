@@ -1,0 +1,8 @@
+id: loops-gated
+valid:
+  - "[data-loops] .a { animation: x 1s infinite; }"
+  - "@media (prefers-reduced-motion: no-preference) { [data-loops] .a { animation: x 1s infinite; } }"
+  - "@keyframes x { to { transform: rotate(1turn); } }"
+invalid:
+  - ".a { animation: x 1s infinite; }"
+  - "@media (prefers-reduced-motion: no-preference) { .a { animation-name: x; } }"

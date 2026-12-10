@@ -1,0 +1,18 @@
+id: loops-gated
+language: css
+severity: error
+message: Loops run only under [data-loops], which the overlay sets while visible and not reduced.
+files: ["src/renderer/src/loops.css"]
+rule:
+  kind: declaration
+  all:
+    - has:
+        kind: property_name
+        regex: (?i)^(-webkit-)?animation(-name)?$
+    - not:
+        inside:
+          stopBy: end
+          kind: rule_set
+          has:
+            kind: selectors
+            regex: \[data-loops\]
