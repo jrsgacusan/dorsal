@@ -35,7 +35,7 @@ function PowerMark() {
     >
       <path
         d="M5 3.9a5.5 5.5 0 1 0 6 0M8 1.75v5"
-        stroke="#71747D"
+        stroke="var(--color-done)"
         strokeWidth="1.5"
         strokeLinecap="round"
       />
@@ -46,15 +46,15 @@ function PowerMark() {
 function PillIcon({ view, pill }: { view: AgentsView; pill: PillSummary }) {
   if (pill.needCount !== undefined) return null;
   if (view.status === "orca-not-running") return <PowerMark />;
-  if (view.status === "loading") return <Ring color="#71747D" dim />;
-  if (view.status === "error") return <Ring color="#F5B544" />;
+  if (view.status === "loading") return <Ring color="var(--color-done)" dim />;
+  if (view.status === "error") return <Ring color="var(--color-needs)" />;
   if (pill.tone === "blue") return <StateMark kind="working" className="size-3.5" />;
   if (view.status === "ready" && view.agents.length > 0) {
     return (
       <StateMark kind={pill.text === "Your turn" ? "your-turn" : "done"} className="size-3.5" />
     );
   }
-  return <Ring color="#71747D" />;
+  return <Ring color="var(--color-done)" />;
 }
 
 const BASE =

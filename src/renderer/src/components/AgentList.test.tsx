@@ -431,7 +431,7 @@ describe("AgentList", () => {
     expect(onCollapse).toHaveBeenCalledTimes(2);
   });
 
-  it("the header has a Placement settings button", () => {
+  it("the header has a Settings button", () => {
     const onOpenSettings = vi.fn();
     render(
       <AgentList
@@ -445,7 +445,7 @@ describe("AgentList", () => {
         onOpenSettings={onOpenSettings}
       />,
     );
-    fireEvent.click(screen.getByRole("button", { name: "Placement settings" }));
+    fireEvent.click(screen.getByRole("button", { name: "Settings" }));
     expect(onOpenSettings).toHaveBeenCalledTimes(1);
   });
 
@@ -571,7 +571,7 @@ describe("AgentList", () => {
     const stops = Array.from(region.querySelectorAll<HTMLElement>("[tabindex='0'], button"));
     const items = within(region).getAllByRole("listitem");
     expect(stops).toEqual([
-      screen.getByRole("button", { name: "Placement settings" }),
+      screen.getByRole("button", { name: "Settings" }),
       screen.getByRole("button", { name: "Collapse to the tab" }),
       ...items.flatMap((item) => [
         item,

@@ -95,7 +95,7 @@ export function Nudge({
                   disabled={opening.pending || !terminal}
                   aria-busy={opening.pending || undefined}
                   onClick={() => void open()}
-                  className="bg-[#E9EAEE] text-[12px] text-[#16171B] hover:bg-[#E9EAEE]/85"
+                  className="bg-primary text-[12px] text-primary-foreground hover:bg-primary/85"
                 >
                   <ArrowUpRight aria-hidden="true" />
                   Answer in Orca

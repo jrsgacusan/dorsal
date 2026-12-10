@@ -125,7 +125,7 @@ describe("Pill", () => {
     const mascot = button.querySelector('[data-slot="mascot"]');
     expect(mascot).not.toBeNull();
     expect(mascot?.getAttribute("data-mood")).toBe("done");
-    expect(button.querySelector('svg circle[stroke="#71747D"]')).not.toBeNull();
+    expect(button.querySelector('svg circle[stroke="var(--color-done)"]')).not.toBeNull();
   });
 
   it("gives the mascot the busy mood while agents work", () => {
