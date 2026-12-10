@@ -9,6 +9,7 @@ const FIN = "M6 17.5C7.6 12.4 10.6 6.9 16.6 5.2c-1.2 4.2-.6 8.7 2.4 12.3Z";
 const FIN_LOW = "M8.4 19.5c1-2.8 3-5.6 6.4-6.6-.6 2.3-.2 4.5 1.6 6.6Z";
 const WAVE = "M2.5 19.5c1.6-1.2 3.2-1.2 4.8 0s3.2 1.2 4.8 0 3.2-1.2 4.8 0 3.2 1.2 4.8 0";
 const WAKE = "M1.8 13.4h2.6M1.4 10.4h2.2";
+const LONG_WAVE = `M-16.7 19.5${" c1.6-1.2 3.2-1.2 4.8 0s3.2 1.2 4.8 0".repeat(5)}`;
 
 const COLORS: Record<Mood, string> = {
   busy: MARK_COLOR.working,
@@ -30,24 +31,53 @@ function Wave({ color }: { color: string }) {
   );
 }
 
-function drawing(mood: Mood): ReactElement {
+const SVG_PROPS = {
+  width: "22",
+  height: "22",
+  viewBox: "0 0 24 24",
+  fill: "none",
+  "aria-hidden": true,
+  className: "absolute inset-0",
+} as const;
+
+function busyLayers(): ReactElement {
+  const color = COLORS.busy;
+  return (
+    <>
+      <svg data-part="fin" {...SVG_PROPS} className="loop-bob absolute inset-0">
+        <path d={FIN} fill={color} transform="rotate(-8 12 17)" />
+      </svg>
+      <span
+        data-part="wave-clip"
+        className="absolute overflow-hidden"
+        style={{ left: "1.47px", top: "13.75px", width: "19.16px", height: "7.33px" }}
+      >
+        <svg
+          data-part="wave"
+          {...SVG_PROPS}
+          className="loop-ripple absolute overflow-visible"
+          style={{ left: "-1.47px", top: "-13.75px" }}
+        >
+          <path d={LONG_WAVE} stroke={color} strokeWidth="1.5" strokeLinecap="round" fill="none" />
+        </svg>
+      </span>
+      <svg {...SVG_PROPS}>
+        <path
+          data-part="wake"
+          d={WAKE}
+          stroke={color}
+          strokeWidth="1.5"
+          strokeLinecap="round"
+          fill="none"
+        />
+      </svg>
+    </>
+  );
+}
+
+function drawing(mood: Exclude<Mood, "busy">): ReactElement {
   const color = COLORS[mood];
   switch (mood) {
-    case "busy":
-      return (
-        <>
-          <path data-part="fin" d={FIN} fill={color} transform="rotate(-8 12 17)" />
-          <Wave color={color} />
-          <path
-            data-part="wake"
-            d={WAKE}
-            stroke={color}
-            strokeWidth="1.5"
-            strokeLinecap="round"
-            fill="none"
-          />
-        </>
-      );
     case "needs-you":
       return (
         <>
@@ -73,34 +103,44 @@ function drawing(mood: Mood): ReactElement {
   }
 }
 
-const SVG_PROPS = {
-  width: "22",
-  height: "22",
-  viewBox: "0 0 24 24",
-  fill: "none",
-  "aria-hidden": true,
-  className: "absolute inset-0",
+const ENTER = {
+  initial: { y: 3, opacity: 0 },
+  animate: { y: 0, opacity: 1, transition: MASCOT_ENTER },
+  exit: { opacity: 0, transition: FADE_OUT },
 } as const;
+
+function moodLayer(mood: Mood): ReactElement {
+  if (mood === "busy") {
+    return (
+      <motion.span key={mood} className="absolute inset-0" {...ENTER}>
+        {busyLayers()}
+      </motion.span>
+    );
+  }
+  return (
+    <motion.svg key={mood} {...SVG_PROPS} {...ENTER}>
+      {drawing(mood)}
+    </motion.svg>
+  );
+}
 
 export function Mascot({ mood }: { mood: Mood }) {
   const reduce = usePrefersReducedMotion();
   return (
     <span data-slot="mascot" data-mood={mood} className="relative size-[22px] shrink-0">
       {reduce ? (
-        <svg key={mood} {...SVG_PROPS}>
-          {drawing(mood)}
-        </svg>
+        mood === "busy" ? (
+          <span key={mood} className="absolute inset-0">
+            {busyLayers()}
+          </span>
+        ) : (
+          <svg key={mood} {...SVG_PROPS}>
+            {drawing(mood)}
+          </svg>
+        )
       ) : (
         <AnimatePresence initial={false} mode="popLayout">
-          <motion.svg
-            key={mood}
-            {...SVG_PROPS}
-            initial={{ y: 3, opacity: 0 }}
-            animate={{ y: 0, opacity: 1, transition: MASCOT_ENTER }}
-            exit={{ opacity: 0, transition: FADE_OUT }}
-          >
-            {drawing(mood)}
-          </motion.svg>
+          {moodLayer(mood)}
         </AnimatePresence>
       )}
     </span>

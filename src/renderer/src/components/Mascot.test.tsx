@@ -102,4 +102,20 @@ describe("Mascot", () => {
     expect(slot.querySelector('[data-part="alert"]')).not.toBeNull();
     expect(slot.querySelector("svg")?.getAttribute("style")).toBeNull();
   });
+
+  it("bobs the fin and ripples the wave while busy", () => {
+    stubMatchMedia(false);
+    const { container } = render(<Mascot mood="busy" />);
+    expect(container.querySelector('[data-part="fin"].loop-bob')).not.toBeNull();
+    expect(
+      container.querySelector('[data-part="wave-clip"] [data-part="wave"].loop-ripple'),
+    ).not.toBeNull();
+  });
+
+  it.each(["needs-you", "done", "off"] as const)("is still when %s", (mood) => {
+    stubMatchMedia(false);
+    const { container } = render(<Mascot mood={mood} />);
+    expect(container.querySelector(".loop-bob")).toBeNull();
+    expect(container.querySelector(".loop-ripple")).toBeNull();
+  });
 });
