@@ -49,6 +49,7 @@ function takesKeyboard(mode: Mode): boolean {
 
 const CAPSULE_SHADOW =
   "0 2px 6px rgba(0,0,0,0.4), 0 0 0 1px color-mix(in srgb, var(--color-text-1) 8%, transparent)";
+const EDGE = "inset 0 0 0 1px var(--color-edge)";
 const FILLET_LEFT = "radial-gradient(circle at 0 100%, transparent 10px, var(--color-tab) 10.5px)";
 const FILLET_RIGHT =
   "radial-gradient(circle at 100% 100%, transparent 10px, var(--color-tab) 10.5px)";
@@ -72,7 +73,7 @@ function shapeStyle(layout: Layout, mode: Mode): CSSProperties {
     borderTopRightRadius: top,
     borderBottomRightRadius: bottom,
     borderBottomLeftRadius: bottom,
-    boxShadow: capsule ? CAPSULE_SHADOW : undefined,
+    boxShadow: capsule ? `${CAPSULE_SHADOW}, ${EDGE}` : EDGE,
     transformOrigin: originFor(layout),
   };
 }
