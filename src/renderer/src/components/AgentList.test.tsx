@@ -1018,6 +1018,11 @@ describe("AgentList", () => {
         description: rateLimit.message,
       });
       expect(item.querySelector('[data-mark="rate-limited"]')).not.toBeNull();
+      expect(within(item).getByRole("button", { name: "View chat: title limited" })).not.toBeNull();
+      expect(item.querySelector('[data-slot="shine"]')?.textContent).toBe(rateLimit.message);
+      expect(
+        item.querySelector('[data-slot="shine"]')?.classList.contains("group-hover:block"),
+      ).toBe(true);
       const before = stateMarkSpy.mock.calls.length;
       rerender(
         renderView(ready({ ...limited, rateLimit: { ...rateLimit }, openPane: { ...openPane } })),

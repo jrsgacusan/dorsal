@@ -359,13 +359,14 @@ const Row = memo(function Row({
   const done = agent.state === "done";
   const limited = agent.state === "rate-limited";
   const message = limited ? agent.rateLimit?.message : preview;
+  const chatAction = limited ? "View chat" : "Chat";
   const kind = markKind(agent.state, agent.failed);
   const bright = agent.state !== "done";
   const confirming = Boolean(terminal) && (step === "confirm" || step === "closing");
   const previewProps = {
-    text: preview,
+    text: message ?? "",
     needsYou: agent.state === "needs-you",
-    clamp: "line-clamp-2",
+    clamp: limited ? "wrap-anywhere" : "line-clamp-2",
   };
   const labelIds = [`${id}-title`, `${id}-state`];
   if (place) labelIds.push(`${id}-place`);
@@ -500,12 +501,12 @@ const Row = memo(function Row({
                     <Button
                       variant="ghost"
                       size="xs"
-                      aria-label={`Chat: ${agent.title}`}
+                      aria-label={`${chatAction}: ${agent.title}`}
                       onClick={visitRow}
                       className={ACTION_BUTTON}
                     >
                       <MessageCircle aria-hidden="true" />
-                      Chat
+                      {chatAction}
                     </Button>
                   ) : (
                     <CopyTitle key={agent.title} title={agent.title} />
@@ -514,15 +515,7 @@ const Row = memo(function Row({
               ))}
           </div>
         </div>
-        {limited && message && (
-          <p
-            id={`${id}-message`}
-            className="m-0 text-[12.5px] leading-[17px] wrap-anywhere text-text-2 select-text"
-          >
-            {message}
-          </p>
-        )}
-        {!limited && preview && (
+        {message && (
           <div className="relative overflow-hidden text-[12.5px] leading-[17px]">
             <MessagePreview
               {...previewProps}
