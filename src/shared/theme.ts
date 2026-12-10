@@ -38,7 +38,21 @@ export type AccentChoice = {
 
 export type CustomTheme = { name: string; colors: Palette };
 
+export const SKIM_FINISHES = ["Enamel", "Risograph", "Blueprint", "Phosphor", "Die-cut"] as const;
+export type SkimFinish = (typeof SKIM_FINISHES)[number];
+export type SkimPreferences = { enabled: boolean; finish: SkimFinish; still: boolean };
+export const DEFAULT_SKIM: SkimPreferences = { enabled: true, finish: "Enamel", still: false };
+
+export const SKIM_PAINT = {
+  Enamel: { coat: "#d5eeea", seam: "#143448", cap: "#ff8e5f", belly: "#81bdd0", eye: "#102b3b" },
+  Risograph: { coat: "#ffe5b7", seam: "#52334e", cap: "#ff7077", belly: "#e0a0ae", eye: "#3e2941" },
+  Blueprint: { coat: "#224860", seam: "#a8e4f0", cap: "#ffb478", belly: "#376983", eye: "#d6faff" },
+  Phosphor: { coat: "#0d3531", seam: "#86f4c1", cap: "#e5ff8b", belly: "#205f52", eye: "#e3ffa7" },
+  "Die-cut": { coat: "#a7c8f3", seam: "#f8efdb", cap: "#ff895c", belly: "#7296bd", eye: "#193b50" },
+} satisfies Record<SkimFinish, Record<"coat" | "seam" | "cap" | "belly" | "eye", string>>;
+
 export type Appearance = {
+  skim: SkimPreferences;
   mode: ThemeMode;
   preset: string;
   accent: string;
@@ -66,6 +80,7 @@ export const MIN_CONTRAST = 4.5;
 export const HEX_HINT = "Use a six-digit hex colour, like #16171B.";
 
 export const DEFAULT_APPEARANCE: Appearance = {
+  skim: DEFAULT_SKIM,
   mode: "dark",
   preset: "midnight",
   accent: "theme",

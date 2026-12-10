@@ -103,7 +103,21 @@ describe("createAppearanceSettings", () => {
       preset: "midnight",
       accent: "theme",
       custom: null,
+      skim: { enabled: true, finish: "Enamel", still: false },
     });
+  });
+
+  it("adds Skim defaults to existing themes and preserves a saved finish and motion choice", () => {
+    const { skim, ...legacy } = graphite;
+    const { store } = fakeStore({ appearance: legacy as Appearance });
+    const settings = createAppearanceSettings(store);
+    expect(settings.get()).toEqual({ ...legacy, skim });
+    const updated: Appearance = {
+      ...graphite,
+      skim: { enabled: false, finish: "Die-cut", still: true },
+    };
+    settings.set(updated);
+    expect(settings.get()).toEqual(updated);
   });
 
   it("appearance set and get round-trip", () => {

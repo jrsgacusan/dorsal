@@ -7,6 +7,8 @@ import {
   ACCENT_IDS,
   CUSTOM_ID,
   DEFAULT_APPEARANCE,
+  DEFAULT_SKIM,
+  SKIM_FINISHES,
   HEX_PATTERN,
   PALETTE_KEYS,
   PRESET_IDS,
@@ -28,6 +30,9 @@ const hexColour = z.string().regex(new RegExp(HEX_PATTERN));
 
 export const appearanceSchema = z
   .object({
+    skim: z
+      .object({ enabled: z.boolean(), finish: z.enum(SKIM_FINISHES), still: z.boolean() })
+      .default(DEFAULT_SKIM),
     mode: z.enum(["system", "light", "dark"]),
     preset: z.enum([...PRESET_IDS, CUSTOM_ID]),
     accent: z.enum(ACCENT_IDS),
