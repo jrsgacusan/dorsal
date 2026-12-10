@@ -1,0 +1,11 @@
+id: no-layout-without-transition
+valid:
+  - "<motion.div layout transition={OPEN_SPRING} />"
+  - '<motion.li layoutId={k} layout="position" transition={reduce ? INSTANT : OPEN_SPRING}>x</motion.li>'
+  - "<motion.div animate={{ opacity: 1 }} />"
+  - "<motion.span layout transition={shapeTransition}>a</motion.span>"
+invalid:
+  - '<motion.div layout className="a" />'
+  - "<motion.section layoutId={id}>x</motion.section>"
+  - "<motion.span layout transition={reduce ? INSTANT : undefined} />"
+  - "<motion.div layout transition={undefined}>x</motion.div>"
