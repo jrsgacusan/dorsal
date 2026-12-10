@@ -23,6 +23,7 @@ import {
   PILL_FADE_IN,
   RELOCATE_DEADLINE_MS,
 } from "../../../shared/motion";
+import { DEFAULT_APPEARANCE } from "../../../shared/theme";
 import { createReplyStore } from "@/lib/replies";
 import { Overlay } from "./Overlay";
 
@@ -102,6 +103,10 @@ const BASE = {
   menu: { view: { status: "off" } as const, pick: async () => ({ ok: true as const }) },
   menuAnswers: false,
   onMenuAnswersChange: () => undefined,
+  appearance: DEFAULT_APPEARANCE,
+  system: { dark: true, accent: null },
+  onAppearanceChange: () => Promise.resolve(),
+  onDraft: () => undefined,
 };
 const TAB: Layout = { anchor: "menu-bar", shape: "tab", maxHeight: 600, notch: null };
 const NOTCH: Layout = {
@@ -435,9 +440,21 @@ describe("Overlay", () => {
     rerender(
       <Overlay {...BASE} settingsRequest={1} layout={TAB} view={view} setExpanded={setExpanded} />,
     );
-    expect(screen.getByRole("region", { name: "Placement settings" })).not.toBeNull();
+    expect(screen.getByRole("region", { name: "Settings" })).not.toBeNull();
     expect(setExpanded).toHaveBeenCalledTimes(1);
     expect(setExpanded).toHaveBeenCalledWith(true);
+  });
+
+  it("the settings panel shows the Appearance group", () => {
+    const setExpanded = vi.fn();
+    const { rerender } = render(
+      <Overlay {...BASE} layout={TAB} view={view} setExpanded={setExpanded} />,
+    );
+    rerender(
+      <Overlay {...BASE} settingsRequest={1} layout={TAB} view={view} setExpanded={setExpanded} />,
+    );
+    expect(screen.getByRole("heading", { name: "Appearance" })).not.toBeNull();
+    expect(screen.getByRole("radio", { name: "Midnight theme" })).not.toBeNull();
   });
 
   it("closing settings returns to the pill and gives the keyboard back", async () => {
@@ -448,11 +465,9 @@ describe("Overlay", () => {
     rerender(
       <Overlay {...BASE} settingsRequest={1} layout={TAB} view={view} setExpanded={setExpanded} />,
     );
-    fireEvent.click(screen.getByRole("button", { name: "Close placement settings" }));
+    fireEvent.click(screen.getByRole("button", { name: "Close settings" }));
     expect(setExpanded).toHaveBeenLastCalledWith(false);
-    await waitFor(() =>
-      expect(screen.queryByRole("region", { name: "Placement settings" })).toBeNull(),
-    );
+    await waitFor(() => expect(screen.queryByRole("region", { name: "Settings" })).toBeNull());
     expect(screen.getByRole("button", { name: /Show agents/ })).not.toBeNull();
   });
 
@@ -466,11 +481,9 @@ describe("Overlay", () => {
       setExpanded,
     };
     const { rerender } = render(<Overlay {...props} />);
-    fireEvent.click(screen.getByRole("button", { name: "Close placement settings" }));
+    fireEvent.click(screen.getByRole("button", { name: "Close settings" }));
     rerender(<Overlay {...props} />);
-    await waitFor(() =>
-      expect(screen.queryByRole("region", { name: "Placement settings" })).toBeNull(),
-    );
+    await waitFor(() => expect(screen.queryByRole("region", { name: "Settings" })).toBeNull());
   });
 
   it("the list header opens settings and takes the keyboard", async () => {
@@ -486,8 +499,8 @@ describe("Overlay", () => {
       />,
     );
     openListAndSettle();
-    fireEvent.click(screen.getByRole("button", { name: "Placement settings" }));
-    expect(screen.getByRole("region", { name: "Placement settings" })).not.toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Settings" }));
+    expect(screen.getByRole("region", { name: "Settings" })).not.toBeNull();
     await waitFor(() => expect(screen.queryByRole("region", { name: "Dorsal agents" })).toBeNull());
     expect(setExpanded).toHaveBeenLastCalledWith(true);
     expect(onSettingsOpened).toHaveBeenCalledTimes(1);
@@ -505,7 +518,7 @@ describe("Overlay", () => {
     const { rerender } = render(<Overlay {...props} />);
     fireEvent.click(screen.getByRole("button", { name: /Show agents/ }));
     rerender(<Overlay {...props} settingsRequest={1} />);
-    expect(screen.getByRole("region", { name: "Placement settings" })).not.toBeNull();
+    expect(screen.getByRole("region", { name: "Settings" })).not.toBeNull();
     await waitFor(() => expect(screen.queryByRole("region", { name: "Dorsal agents" })).toBeNull());
     expect(onSettingsOpened).toHaveBeenCalledTimes(1);
   });
@@ -516,8 +529,8 @@ describe("Overlay", () => {
     expect(drawn().contains(screen.getByRole("button", { name: /Show agents/ }))).toBe(true);
     openListAndSettle();
     expect(drawn().contains(screen.getByRole("region", { name: "Dorsal agents" }))).toBe(true);
-    fireEvent.click(screen.getByRole("button", { name: "Placement settings" }));
-    expect(drawn().contains(screen.getByRole("region", { name: "Placement settings" }))).toBe(true);
+    fireEvent.click(screen.getByRole("button", { name: "Settings" }));
+    expect(drawn().contains(screen.getByRole("region", { name: "Settings" }))).toBe(true);
     expect(document.querySelectorAll('[data-slot="shape"]')).toHaveLength(1);
   });
 
@@ -537,7 +550,7 @@ describe("Overlay", () => {
     const onSettingsOpened = vi.fn();
     renderOverlay({ onSettingsOpened });
     fireEvent.click(screen.getByRole("button", { name: /Show agents/ }));
-    fireEvent.click(screen.getByRole("button", { name: "Placement settings" }));
+    fireEvent.click(screen.getByRole("button", { name: "Settings" }));
     expect(onSettingsOpened).not.toHaveBeenCalled();
   });
 
@@ -545,8 +558,8 @@ describe("Overlay", () => {
     const setExpanded = vi.fn();
     renderOverlay({ setExpanded });
     openListAndSettle();
-    fireEvent.click(screen.getByRole("button", { name: "Placement settings" }));
-    expect(screen.getByRole("region", { name: "Placement settings" })).not.toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Settings" }));
+    expect(screen.getByRole("region", { name: "Settings" })).not.toBeNull();
     expect(setExpanded).not.toHaveBeenCalledWith(false);
   });
 
@@ -708,7 +721,7 @@ describe("Overlay", () => {
     rerender(
       <Overlay {...BASE} settingsRequest={1} layout={TAB} view={view} setExpanded={setExpanded} />,
     );
-    fireEvent.click(screen.getByRole("button", { name: "Close placement settings" }));
+    fireEvent.click(screen.getByRole("button", { name: "Close settings" }));
     expect(shapeTransitions.at(-1)).toEqual(CLOSE_SPRING);
   });
 

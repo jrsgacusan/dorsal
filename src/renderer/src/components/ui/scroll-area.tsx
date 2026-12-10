@@ -38,7 +38,7 @@ export function ScrollArea({
         keepMounted
         className="pointer-events-none absolute inset-y-1 right-0.5 flex w-1.5 justify-center opacity-0 transition-opacity data-hovering:pointer-events-auto data-hovering:opacity-100 data-scrolling:pointer-events-auto data-scrolling:opacity-100 data-scrolling:duration-0"
       >
-        <ScrollAreaPrimitive.Thumb className="w-1.5 rounded-full bg-white/30" />
+        <ScrollAreaPrimitive.Thumb className="w-1.5 rounded-full bg-text-1/30" />
       </ScrollAreaPrimitive.Scrollbar>
     </ScrollAreaPrimitive.Root>
   );
