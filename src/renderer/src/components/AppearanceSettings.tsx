@@ -1,4 +1,4 @@
-import { Switch } from "@base-ui/react/switch";
+import { Switch } from "@/components/ui/switch";
 import { Mascot } from "./Mascot";
 import { StateMark } from "./StateMark";
 import { SkimContext } from "@/hooks/useSkim";
@@ -239,16 +239,13 @@ export function AppearanceSettings({
         ).map(([key, label]) => (
           <label key={key} className="flex items-center justify-between text-[13px] text-text-1">
             {label}
-            <Switch.Root
+            <Switch
               aria-label={label}
               checked={appearance.skim[key]}
               onCheckedChange={(checked) =>
                 change({ ...appearance, skim: { ...appearance.skim, [key]: checked } })
               }
-              className={`relative h-5 w-9 rounded-full bg-field-line data-checked:bg-accent ${FOCUS}`}
-            >
-              <Switch.Thumb className="block size-4 translate-x-0.5 rounded-full bg-text-1 data-checked:translate-x-[18px] data-checked:bg-tab" />
-            </Switch.Root>
+            />
           </label>
         ))}
         <Label id="skim-finish">Finish</Label>

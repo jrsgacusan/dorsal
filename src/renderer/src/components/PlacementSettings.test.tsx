@@ -56,11 +56,13 @@ describe("PlacementSettings", () => {
   });
 
   it("the menu switch is disabled until the setting loads", () => {
-    mount({ menuAnswers: undefined });
+    const { onMenuAnswersChange } = mount({ menuAnswers: undefined });
     const toggle = screen.getByRole("switch", { name: "Answer Claude menus from Dorsal" });
     expect(toggle.hasAttribute("disabled") || toggle.getAttribute("aria-disabled") === "true").toBe(
       true,
     );
+    fireEvent.click(toggle);
+    expect(onMenuAnswersChange).not.toHaveBeenCalled();
   });
 
   it("renders two pickers and no native select", () => {

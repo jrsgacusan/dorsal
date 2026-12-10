@@ -1,5 +1,4 @@
 import { Select } from "@base-ui/react/select";
-import { Switch } from "@base-ui/react/switch";
 import { Check, ChevronDown, X } from "lucide-react";
 import { useEffect, useRef } from "react";
 import type { Anchor, DisplayOption, Placement } from "../../../shared/layout";
@@ -7,6 +6,7 @@ import type { Appearance, Palette, SystemAppearance } from "../../../shared/them
 import { AppearanceSettings } from "@/components/AppearanceSettings";
 import { Button } from "@/components/ui/button";
 import { ScrollArea } from "@/components/ui/scroll-area";
+import { Switch } from "@/components/ui/switch";
 
 type Change = { anchor: Anchor; displayId: number | null };
 
@@ -205,15 +205,12 @@ export function PlacementSettings({
             </h3>
             <div className="flex items-center justify-between gap-3 text-[13px] text-text-1">
               <span id="menu-answers-label">Answer Claude menus from Dorsal</span>
-              <Switch.Root
+              <Switch
                 aria-labelledby="menu-answers-label"
                 checked={menuAnswers === true}
                 disabled={menuAnswers === undefined}
                 onCheckedChange={(checked) => onMenuAnswersChange(checked)}
-                className="relative h-5 w-9 shrink-0 rounded-full bg-field-line outline-hidden transition-colors focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-offset-2 focus-visible:outline-focus disabled:opacity-50 data-checked:bg-accent"
-              >
-                <Switch.Thumb className="block size-4 translate-x-0.5 rounded-full bg-text-1 transition-transform data-checked:translate-x-[18px] data-checked:bg-tab" />
-              </Switch.Root>
+              />
             </div>
           </div>
           <AppearanceSettings
