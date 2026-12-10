@@ -1,4 +1,4 @@
-import { ArrowUpRight, ChevronUp, Settings2 } from "lucide-react";
+import { ArrowUpRight, ChevronUp, Pencil, Settings2, X } from "lucide-react";
 import { LayoutGroup, motion } from "motion/react";
 import {
   memo,
@@ -425,13 +425,13 @@ const Row = memo(function Row({
                 <div data-row-actions="" className={`col-start-1 row-start-1 ${ROW_ACTIONS}`}>
                   <Button
                     variant="ghost"
-                    size="xs"
+                    size="icon-xs"
                     disabled={!terminal || !onStartRename}
                     aria-label={`Edit title: ${agent.title}`}
                     onClick={startRename}
                     className={ACTION_BUTTON}
                   >
-                    Edit
+                    <Pencil aria-hidden="true" />
                   </Button>
                   <Button
                     variant="ghost"
@@ -449,13 +449,13 @@ const Row = memo(function Row({
                   <Button
                     ref={closeButtonRef}
                     variant="ghost"
-                    size="xs"
+                    size="icon-xs"
                     disabled={!terminal}
                     aria-label={`Close agent: ${agent.title}`}
                     onClick={() => setClosing({ step: "confirm" })}
                     className={ACTION_BUTTON}
                   >
-                    Close
+                    <X aria-hidden="true" />
                   </Button>
                 </div>
               ))}

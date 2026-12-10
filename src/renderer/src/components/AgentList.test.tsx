@@ -2002,10 +2002,15 @@ describe("row interactions across agent states", () => {
         expect(item.classList.contains("focus-within:bg-row-hover")).toBe(true);
         const actions = within(item).getAllByRole("button");
         expect(actions.map((button) => button.textContent?.trim())).toEqual([
-          "Edit",
+          "",
           "Open in Orca",
-          "Close",
+          "",
         ]);
+        for (const [index, icon] of ["pencil", "arrow-up-right", "x"].entries()) {
+          expect(
+            actions[index]?.querySelector(`svg.lucide-${icon}[aria-hidden="true"]`),
+          ).toBeTruthy();
+        }
         expect(actions.map((button) => button.getAttribute("aria-label"))).toEqual(
           ["Edit title", "Open in Orca", "Close agent"].map((name) => `${name}: ${agent.title}`),
         );
